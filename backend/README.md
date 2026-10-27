@@ -1,45 +1,54 @@
 # Shadow Heist Python Backend
 
-Struktur API menggunakan controller, services, dan model berisi SQL langsung.
+Struktur API menggunakan controller, module, dan model berisi SQL langsung.
 
 ```text
 backend/
+  app/
+    __init__.py
+    main.py                     # Entry point ASGI
+    config/
+      settings.py               # Pengaturan aplikasi/AI dan pembaca environment
+      mysql.py                  # Host, port, database, kredensial, pool
+    controller/
+      controller_main.py        # Menggabungkan router HTTP
+      api/
+        auth.py
+        health.py
+        panel.py                # Panel administrator (/panel)
+        rooms.py                # Lobby, start, snapshot privat, aksi/vote, checker
+      realtime/
+        socket_handlers.py      # Controller event Socket.IO (chat)
+      middleware/
+        auth.py                 # Validasi bearer token sebelum controller
+        cors.py                 # Kebijakan cross-origin
+    models/
+      auth_queries.py           # SELECT/INSERT/DELETE akun dan sesi
+      game_queries.py           # SELECT/INSERT/UPDATE pemain dan chat
+    module/                     # Logika password, sesi login, AI, dan game
+      mysql_connector.py        # Engine, connection pool, session, health probe
+      ollama_client.py          # Klien HTTP Ollama
+      openrouter_client.py      # Klien HTTP OpenRouter
+      create_user.py            # CLI akun tambahan untuk multiplayer lokal
+    schemas/                    # Validasi request/response API
   artifacts/
     svm/intent_classifier.pkl   # Model ML privat, terpisah dari model database
-  config/
-    settings.py                 # Pengaturan aplikasi/AI dan pembaca environment
-    mysql.py                    # Host, port, database, kredensial, pool
-  controller/
-    controller_main.py          # Menggabungkan router HTTP
-    api/
-      auth.py
-      health.py
-      panel.py                  # Panel administrator (/panel)
-      rooms.py                  # Lobby, start, snapshot privat, aksi/vote, checker
-    middleware/
-      auth.py                   # Validasi bearer token sebelum controller
-      cors.py                   # Kebijakan cross-origin
+    indobert/                   # Model NLU intent dan target
+  deployment/                   # Dockerfile Azure dan proxy
   migrations/                   # SQL untuk membuat/mengubah struktur tabel
-  models/
-    auth_queries.py             # SELECT/INSERT/DELETE akun dan sesi
-    game_queries.py             # SELECT/INSERT/UPDATE pemain dan chat
-  module/
-    mysql_connector.py          # Engine, connection pool, session, health probe
-    create_user.py              # CLI akun tambahan untuk multiplayer lokal
-  services/                     # Logika password, sesi login, AI, dan game
-  schemas/                      # Validasi request/response API
-  realtime/                     # Controller event Socket.IO
+  public/                       # Panel administrator dan dokumen
+  scripts/                      # Penyiapan deployment, ekspor, dan simulasi
   tests/
-  main.py                       # Entry point ASGI
 ```
 
-Alur: HTTP/Socket.IO -> controller -> service -> models (SQL) -> module (MySQL).
-Model tidak menyimpan aturan HTTP atau menulis respons API. Services mengatur
+Alur: HTTP/Socket.IO -> controller -> module -> models (SQL) -> MySQL.
+Koneksi dan pool MySQL disediakan oleh `app/module/mysql_connector.py`.
+Model tidak menyimpan aturan HTTP atau menulis respons API. Module mengatur
 transaksi agar beberapa query bisa commit/rollback bersama.
 
-Engine murni ada di `services/match_engine.py`: role, fase, skill, cooldown,
-voting, kemenangan, serta snapshot privat. `services/room_service.py` membatasi
-akses anggota/host dan memegang lock. `main.py` menjalankan clock pertandingan;
+Engine murni ada di `app/module/match_engine.py`: role, fase, skill, cooldown,
+voting, kemenangan, serta snapshot privat. `app/module/room_service.py` membatasi
+akses anggota/host dan memegang lock. `app/main.py` menjalankan clock pertandingan;
 frontend hanya menampilkan keputusan server. Lihat [alur dan aturan game](../GAME_CONCEPT.md).
 
 State pertandingan masih di memori satu proses, bukan snapshot MySQL. Reconnect
@@ -51,7 +60,7 @@ akun milik tes. Jangan menjalankannya pada deployment publik.
 ## SQL langsung di model
 
 ```python
-# models/auth_queries.py
+# app/models/auth_queries.py
 from sqlalchemy import text
 
 def account_by_username(database, username):
@@ -62,11 +71,11 @@ def account_by_username(database, username):
     return database.execute(sql, {"username": username}).mappings().one_or_none()
 ```
 
-Pemakaian dari service:
+Pemakaian dari module:
 
 ```python
-from module.mysql_connector import SessionLocal
-from models.auth_queries import account_by_username
+from app.module.mysql_connector import SessionLocal
+from app.models.auth_queries import account_by_username
 
 with SessionLocal.begin() as database:
     account = account_by_username(database, "user1")
@@ -76,14 +85,14 @@ with SessionLocal.begin() as database:
 SQLAlchemy digunakan sebagai konektor/pool dan pengikat parameter SQL; query
 aplikasi ditulis sebagai SQL langsung, bukan query ORM. Jangan interpolasi input
 pengguna ke SQL. Gunakan `:username` dan dictionary parameter, padanan placeholder
-`?` di mysql2. Exception diteruskan ke service untuk rollback dan diterjemahkan
+`?` di mysql2. Exception diteruskan ke module untuk rollback dan diterjemahkan
 controller menjadi respons API. Pool ditutup hanya saat aplikasi berhenti,
 bukan setiap query. Semua perubahan tabel tetap melalui migrations.
 
 ## Config
 
-Environment Docker atau file `.env` di root dibaca oleh `config/settings.py`.
-Pengaturan MySQL didefinisikan di `config/mysql.py`:
+Environment Docker atau file `.env` di root dibaca oleh `app/config/settings.py`.
+Pengaturan MySQL didefinisikan di `app/config/mysql.py`:
 `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`.
 Alias `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` juga diterima;
 jika keduanya diberikan, nama MYSQL_* diprioritaskan. Nilai DB_* harus diteruskan
@@ -98,8 +107,10 @@ setelah mengubah .env; lihat ../OLLAMA.md untuk perintah dan pemeriksaan status.
 
 ## Menjalankan dan menguji
 
-Entry point tetap `uvicorn main:asgi_app --host 0.0.0.0 --port 8000` dari backend.
+Jalankan `uvicorn app.main:asgi_app --host 0.0.0.0 --port 8000` dari backend.
 URL HTTP dan event Socket.IO tidak berubah karena refactor ini.
+Setelah memperbarui kode, jalankan `docker compose up -d --build` dari root repo
+agar image menggunakan entry point `app.main:asgi_app` yang baru.
 
 ```sh
 python -m unittest discover -s tests -v
@@ -111,4 +122,4 @@ Tes MySQL menulis data percobaan; jangan arahkan ke database pengguna. Tes
 controller memakai respons AI mock untuk memeriksa jalur API dan penyimpanan
 SQL, tanpa panggilan berbayar ke OpenAI.
 
-Migration V2 menyediakan akun development `user1 / user132` dengan hash PBKDF2.
+Migration tidak membuat akun; buat akun lewat halaman daftar atau CLI `create_user`.

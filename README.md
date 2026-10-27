@@ -15,11 +15,11 @@ Sudah dapat dimainkan dari awal sampai akhir:
 
 - Login username/email + password, daftar akun, login Google, dan pilihan avatar (6 skin karakter, tersimpan per akun).
 - Main page, buat/gabung ruangan, 4–10 peserta, bot opsional untuk mengisi kursi kosong. Hanya pembuat ruangan yang mengatur bot dan memulai game.
-- Role acak dari server, layar persiapan, timer Day → Night → Tribunal tanpa batas ronde (berakhir hanya saat salah satu kubu menang), skill/cooldown, voting, eksekusi, dan kondisi kemenangan.
+- Role acak dari server, layar persiapan, timer Day → Tribunal → Night (ronde 1 tanpa Tribunal) tanpa batas ronde (berakhir hanya saat salah satu kubu menang), skill/cooldown, voting, eksekusi, dan kondisi kemenangan.
 - Survei singkat setelah pertandingan; jawabannya dipakai untuk menilai bot per metode penalaran.
 - Panel administrator terpadu di `/panel`: Konfigurasi AI, Checker, Riwayat chat, Manajemen user, Otak NPC, Survei, Simulasi, dan Dokumen (ERD dan Proses AI).
 
-Role: **Hitman** (Hostage/Gag Order), **Spy** (Guard), **Stalker** (Peek), dan **Civilian** (observasi). Korban Hostage tetap hidup dan kehilangan chat serta voting permanen, tetapi skill malam tetap tersedia sesuai role/cooldown; identitas target tidak diumumkan.
+Role: **Hitman** (Hostage/Gag Order), **Spy** (Guard), **Stalker** (Peek), dan **Civilian** (observasi). Korban Hostage tetap hidup tetapi kehilangan semua aksi permanen (chat, voting, dan skill malam); identitas target tidak diumumkan.
 
 Engine backend menjadi sumber kebenaran, bukan browser atau AI. Engine memvalidasi setiap aksi/vote/chat bot; fallback aturan mengisi aksi yang kosong jika otak bot gagal. Baca [aturan, alur kode, dan batas implementasi](GAME_CONCEPT.md) serta [panduan membaca kode](CODE_GUIDE.md).
 
@@ -85,7 +85,7 @@ Tanpa model SVM, pesan pemain masih bisa diteruskan dan bot tetap bermain, tetap
 
 ### 4. Siapkan otak NPC (IndoBERT + fuzzy/utility/behavior tree + NLG)
 
-Bot memakai logika notebook skripsi (`training/prethesis/ai_2_dataset_baru`). Kode logikanya sudah ada di `backend/services/npc_brain/generated/` (hasil ekspor, jangan diedit manual). Yang perlu disalin hanyalah dua folder model IndoBERT (±440 MB masing-masing, diabaikan Git):
+Bot memakai logika notebook skripsi (`training/prethesis/ai_2_dataset_baru`). Kode logikanya sudah ada di `backend/app/module/npc_brain/generated/` (hasil ekspor, jangan diedit manual). Yang perlu disalin hanyalah dua folder model IndoBERT (±440 MB masing-masing, diabaikan Git):
 
 ```text
 backend/artifacts/indobert/intent/   ← models/notebook_standalone/intent_classifier_transformer
@@ -202,17 +202,15 @@ Jalankan `docker compose -f docker-compose.gpu.yml up -d --no-deps ai-engine fro
 
 ## Mencoba permainan
 
-Login aplikasi development: **`user1` / `user132`**. Akun ini disiapkan oleh migration saat inisialisasi database baru.
-
-Akun demo tambahan: **`janice` / `user132`** dan **`kimberly` / `user132`** melalui migration `V3__add_demo_players.sql`. Database lama perlu menerapkan V3; startup backend tidak otomatis menjalankan migration. Migration tidak menimpa password akun yang sudah ada. Ketiga akun/password bersama ini hanya untuk development, bukan deployment publik.
+Database baru tidak berisi akun. Buat akun lewat tombol daftar di halaman login, login Google, atau CLI di bawah.
 
 Alur mencoba: **Login → Main page → Enter Tribunal → Buat Ruangan / Gabung → + Bot → Mulai Permainan**. Bot mengisi semua kursi kosong sampai kapasitas pilihan host sehingga bisa dicoba sendiri. Tanpa bot, siapkan minimal 4 akun berbeda. Pemilik ruangan menekan Mulai; anggota lain menekan Masuk Permainan ketika game sudah dimulai.
 
-Di game, buka role privatmu. Saat Day, diskusikan alibi; Hitman dapat memilih target Gag. Saat Night, pilih kartu target lalu kunci Hostage/Guard/Peek jika tersedia. Saat Tribunal, pilih kartu tersangka lalu kunci vote. Pemain yang tidak bisa bertindak tetap dapat menonton. Setelah selesai, isi survei, lalu kembali ke lobby → Keluar ruangan → Buat ruangan baru (satu ruangan hanya untuk satu pertandingan).
+Di game, buka role privatmu. Saat Day, diskusikan alibi; Hitman dapat memilih target Gag. Mulai ronde 2, Tribunal datang setelah Day: pilih kartu tersangka lalu kunci vote. Saat Night, pilih kartu target lalu kunci Hostage/Guard/Peek jika tersedia. Pemain yang tidak bisa bertindak tetap dapat menonton. Setelah selesai, isi survei, lalu kembali ke lobby → Keluar ruangan → Buat ruangan baru (satu ruangan hanya untuk satu pertandingan).
 
-Timer mengikuti jumlah peserta awal. Contoh enam pemain: standar 120/30/45 detik; mode cepat 20/15/15 detik. Empat pemain: standar 80/20/30 detik. Durasi tetap selama pertandingan; rincian ada di GAME_CONCEPT.md. Keputusan atau balasan bot yang baru selesai setelah fase berubah **dibuang, tidak ditampilkan**, agar tidak menerobos malam atau efek bungkam; gunakan durasi standar untuk mencoba chat AI.
+Timer mengikuti jumlah peserta awal. Contoh enam pemain: standar 120/30/75 detik; mode cepat 20/15/15 detik. Empat pemain: standar 80/20/60 detik. Durasi tetap selama pertandingan; rincian ada di GAME_CONCEPT.md. Keputusan atau balasan bot yang baru selesai setelah fase berubah **dibuang, tidak ditampilkan**, agar tidak menerobos malam atau efek bungkam; gunakan durasi standar untuk mencoba chat AI.
 
-Saat Day, tombol **Setuju skip diskusi** mempercepat ke Night setelah seluruh manusia yang masih hidup setuju. Bot tidak dihitung. Pemain dibungkam/disandera tetap boleh menyetujui karena ini bukan chat atau vote Tribunal; status mereka tetap tidak dipublikasikan. Persetujuan tidak bisa ditarik pada ronde itu. Pemain offline belum dianggap setuju; timer normal tetap berjalan.
+Saat Day, tombol **Setuju skip diskusi** mempercepat ke fase berikutnya (Night di ronde 1, Tribunal di ronde berikutnya) setelah seluruh manusia yang masih hidup setuju. Bot tidak dihitung. Pemain dibungkam/disandera tetap boleh menyetujui karena ini bukan chat atau vote Tribunal; status mereka tetap tidak dipublikasikan. Persetujuan tidak bisa ditarik pada ronde itu. Pemain offline belum dianggap setuju; timer normal tetap berjalan.
 
 Selama pertandingan aktif, membuka halaman aplikasi lain/tab baru atau login ulang akan mengembalikan akun ke `/game` berdasarkan data backend, bukan hanya storage tab. Akun tidak bisa membuat/gabung pertandingan lain sebelum match selesai. Ini berlaku dalam aplikasi ini, bukan memaksa browser meninggalkan situs eksternal.
 
@@ -221,7 +219,7 @@ Selama pertandingan aktif, membuka halaman aplikasi lain/tab baru atau login ula
 Akun yang sama di beberapa tab tetap satu pemain. Teman bisa mendaftar sendiri lewat halaman login, ditambahkan dari panel **Manajemen user**, atau dibuat lewat CLI lokal (password diminta tersembunyi dan disimpan sebagai hash; akun lama tidak ditimpa):
 
 ```sh
-docker compose exec ai-engine python -m module.create_user teman1 --name "Teman Satu"
+docker compose exec ai-engine python -m app.module.create_user teman1 --name "Teman Satu"
 ```
 
 Gunakan `-f docker-compose.gpu.yml` jika memakai stack NVIDIA. Setiap teman login dengan akun sendiri, lalu gabung memakai kode room yang sama. Pengujian lintas perangkat/LAN memerlukan konfigurasi CORS/host yang sesuai.
@@ -271,7 +269,7 @@ Panduan resmi: [Google Identity Services setup](https://developers.google.com/id
 
 MySQL menyimpan 14 tabel: akun & sesi login, arsip ruangan/pemain/chat/analisis, konfigurasi & sesi panel, jejak checker, serta survei dan metode bot per pertandingan. Pertandingan yang sedang berjalan (role, vote, timer) **tidak** disimpan di database, tetapi di memori backend.
 
-SQL di `backend/migrations/` (V1–V8) dijalankan otomatis hanya saat volume database pertama kali dibuat. Untuk database lama, terapkan file yang belum dijalankan secara manual sesuai urutan versinya, tanpa menghapus volume; salinan untuk Azure ada di `backend/deployment/mysql/`. Lihat [catatan migration](backend/migrations/README.md).
+SQL di `backend/migrations/` (V01–V10) dipakai lokal dan Azure, dan dijalankan otomatis hanya saat volume database pertama kali dibuat. Untuk database lama, terapkan file yang belum dijalankan secara manual sesuai urutan versinya, tanpa menghapus volume. Lihat [catatan migration](backend/migrations/README.md).
 
 ## Mengelola container dan data
 
@@ -330,18 +328,20 @@ Jika mengubah daftar model lokal yang harus diunduh, jalankan pula `docker compo
 ```text
 frontend/             Angular: login, main page, lobby, game/chat, survei
 backend/              Python FastAPI + Socket.IO
-  config/             Konfigurasi aplikasi, AI, MySQL
-  controller/         Endpoint API dan middleware
-  services/           Logika autentikasi, ruangan, engine pertandingan, analisis AI
-    npc_brain/        Runtime otak NPC; generated/ = ekspor notebook skripsi
-  models/             Query SQL terparameterisasi
-  module/             Konektor MySQL, klien Ollama/OpenRouter, CLI akun
-  realtime/           Event Socket.IO
+  app/                Semua kode aplikasi Python
+    __init__.py       Paket aplikasi
+    main.py           Entry point ASGI (app.main:asgi_app)
+    config/           Konfigurasi aplikasi, AI, MySQL
+    controller/       Pintu masuk: api/ (REST), realtime/ (event Socket.IO), middleware/
+    module/           Logika autentikasi/game, koneksi MySQL, klien AI, dan CLI akun
+      npc_brain/      Runtime otak NPC; generated/ = ekspor notebook skripsi
+    models/           Query SQL terparameterisasi
+    schemas/          Validasi request/response API
   public/panel/       Halaman panel administrator
   artifacts/svm/      Model intent SVM privat, disediakan terpisah
   artifacts/indobert/ Model IndoBERT intent + target untuk otak NPC (disalin manual)
-  migrations/         Skema SQL V1–V8 dan akun development
-  deployment/         Konfigurasi produksi Azure (Caddy, SQL salinan)
+  migrations/         Skema SQL V01–V10 (lokal dan Azure)
+  deployment/         Konfigurasi produksi Azure (Dockerfile, Caddy)
   scripts/            setup_panel.py, ekspor_otak_npc.py, setup_azure.py
 proxy/                Gateway Nginx
 ai-docker/            LLM penulis kalimat bot (Qwen3 4B/14B) di laptop + tunnel untuk VM; jalankan.bat

@@ -12,10 +12,10 @@ import time
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from services.match_engine import Match
-from services.npc_brain.runtime import BrainRuntime, NLUBersama, NLUCadangan
-from services.npc_service import LANTAI_MAKS, NPCService, catat_nlu
-from services.room_service import RoomService
+from app.module.match_engine import Match
+from app.module.npc_brain.runtime import BrainRuntime, NLUBersama, NLUCadangan
+from app.module.npc_service import LANTAI_MAKS, NPCService, catat_nlu
+from app.module.room_service import RoomService
 
 AKSI_RAHASIA = {"gag", "hostage", "guard", "peek"}
 
@@ -118,6 +118,28 @@ class BrainRuntimeTests(unittest.TestCase):
         self.assertEqual(hasil["konteks"][-1]["target"], [{"pemain": "NOX", "relasi": "offend"}])
         self.assertEqual(hasil["daftar_pemain"], roster)
         self.assertEqual(self.runtime.baca_chat([], "human", "Halo.", roster)["konteks"], [])
+
+    # Konteks NLG dari langkah: 12 chat terakhir dan suara Tribunal. Prompt menampilkan tuduhan dan suara ke bot
+    # sebagai pemicu, dan tidak lagi memuat contoh kalimat templat.
+    def test_nlg_context_carries_trigger_chat_and_tribunal_votes(self):
+        match = Match(["human"], ["NOX", "ECHO", "VEIL"], rng=random.Random(1), now=0.0)
+        self.runtime.siapkan_pertandingan(match, "ROOM03")
+        match.round, match.phase = 2, "tribunal"
+        match.deadline = 10.0 + match.durations["tribunal"]
+        match.votes = {"human": "NOX"}
+        for i in range(14):
+            match.add_message("ECHO", f"Obrolan ke-{i}.")
+        match.add_message("human", "Aku curiga NOX, vote NOX.")
+        otak = self.runtime.otak_bot(match.id, "NOX")
+        _, _, konteks = self.runtime.langkah(otak, match.snapshot("NOX"), 10.0)
+        self.assertEqual(len(konteks["chat_terbaru"]), 12)
+        self.assertEqual(konteks["suara_tribunal"], {"human": "NOX"})
+        bela = {"pembicara": "NOX", "aksi": "bela_diri", "intent": "defend", "target": "NOX",
+                "klaim": False, "bukti": ["Aku bukan Hitman; tuduhan ke aku belum punya bukti."]}  # fmt: skip
+        _, pesan = self.runtime.nlg.buat_prompt(bela, konteks, "santai")
+        self.assertIn("<pemicu>\nhuman: Aku curiga NOX, vote NOX.", pesan)
+        self.assertIn("Suara Tribunal ke NOX saat ini: human", pesan)
+        self.assertNotIn("Contoh", pesan)
 
     def test_loaded_runtime_is_not_reloaded_in_background(self):
         # prepare() selalu memanggil mulai_memuat(); NLU yang sedang dipakai tidak boleh tertukar.
@@ -227,11 +249,11 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
         self.match = self.room.match
         self.sio = Mock(emit=AsyncMock())
         self.service = NPCService(self.sio, runtime=self.runtime)
-        self.enterContext(patch("services.npc_service.room_service", self.rooms))
+        self.enterContext(patch("app.module.npc_service.room_service", self.rooms))
         self.persistence = self.enterContext(
-            patch("services.npc_service.PersistenceService")
+            patch("app.module.npc_service.PersistenceService")
         ).return_value
-        self.survey = self.enterContext(patch("services.npc_service.survey_service"))
+        self.survey = self.enterContext(patch("app.module.npc_service.survey_service"))
 
     async def asyncTearDown(self):
         await self.service.close()
@@ -267,7 +289,7 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
         with self.rooms.lock:
             self.match.add_message("human", "Aku curiga NOX, dia Hitman. Ayo vote NOX!")
         self.match.deadline = time.time() + 60
-        with patch("services.npc_service.asyncio.sleep", AsyncMock()):
+        with patch("app.module.npc_service.asyncio.sleep", AsyncMock()):
             otak.sibuk = True
             await self.service.brain_turn(self.room.code, self.match, otak)
         self.assertFalse(otak.sibuk)
@@ -328,7 +350,7 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
             self.match.add_message("human", "NOX dan ECHO mencurigakan, kalian Hitman. Vote NOX!")
         self.match.deadline = time.time() + 60
         nox, echo = (self.runtime.otak_bot(self.match.id, nama) for nama in ("NOX", "ECHO"))
-        with patch("services.npc_service.asyncio.sleep", AsyncMock()):
+        with patch("app.module.npc_service.asyncio.sleep", AsyncMock()):
             nox.sibuk = echo.sibuk = True
             await asyncio.gather(
                 self.service.brain_turn(self.room.code, self.match, nox),
@@ -343,12 +365,15 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
     async def test_scheduler_runs_brain_steps_for_every_live_bot(self):
         await self.service.prepare(self.room.code, self.match)
         self.match.begin(now=time.time() - 30)
-        with patch("services.npc_service.asyncio.sleep", AsyncMock()):
+        with patch("app.module.npc_service.asyncio.sleep", AsyncMock()):
             self.service.schedule()
             self.service.schedule()  # bot yang sibuk tidak dijadwalkan dua kali
             await asyncio.gather(*list(self.service.tasks))
         langkah = {nama: o.langkah for nama, o in self.runtime.pertandingan[self.match.id].items()}
         self.assertEqual(langkah, {nama: 1 for nama in langkah})
+        # Langkah selesai → tahap O di kartu setiap bot (I dan L sudah dilewati).
+        tahap = {p["name"]: p.get("tahap") for p in self.match.snapshot("human")["players"]}
+        self.assertEqual({nama: tahap[nama] for nama in langkah}, {nama: "O" for nama in langkah})
 
     async def test_called_or_accused_bot_steps_promptly_and_answers_once(self):
         await self.service.prepare(self.room.code, self.match)
@@ -374,7 +399,7 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
         # Batas laju tetap ada: langkah segera minimal JEDA_SEGERA_DETIK sesudah langkah terakhir.
         otak["NOX"].langkah_terakhir = sekarang - 0.5
         self.assertFalse(self.service._due(otak["NOX"], self.match, elapsed, sekarang, 0))
-        with patch("services.npc_service.asyncio.sleep", AsyncMock()):
+        with patch("app.module.npc_service.asyncio.sleep", AsyncMock()):
             otak["NOX"].sibuk = True
             await self.service.brain_turn(self.room.code, self.match, otak["NOX"])
             self.assertFalse(otak["NOX"].segera)
@@ -384,6 +409,34 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
             otak["NOX"].sibuk = True
             await self.service.brain_turn(self.room.code, self.match, otak["NOX"])
         self.assertEqual([a["aksi"] for a in otak["NOX"].ingatan.aksi_bot].count("jawab"), 1)
+
+
+class HostageResultTests(unittest.TestCase):
+    # Bot Hitman memakai hasil Hostage pasti dari server (me.syndicate_hostages), bukan dugaan dari aktivitas
+    # target: ingatan yang baru melihat snapshot siang tetap tahu korban berhasil dan target yang dijaga.
+    def test_hitman_brains_use_certain_hostage_results(self):
+        import importlib
+
+        names = ["hitman", "spy", "stalker", "civilian", "civilian2", "civilian3"]
+        game = Match(names, [], now=0, rng=random.Random(1))
+        for name, player in game.players.items():
+            player.role = name.rstrip("23")
+        game.phase = "night"
+        game.act("hitman", "hostage", "civilian")
+        game.act("spy", "guard", "civilian")
+        game.resolve_night()
+        game.round, game.phase = 2, "night"
+        game.actions.clear()
+        game.act("hitman", "hostage", "civilian2")
+        game.resolve_night()
+        game.round, game.phase = 3, "day"
+        for modul in ("otak_fuzzy", "otak_utility", "otak_bt"):
+            M = importlib.import_module(f"app.module.npc_brain.generated.{modul}")
+            ingatan = M.Ingatan("hitman")
+            view = ingatan.sinkron_snapshot(game.snapshot("hitman"), time.time())
+            tahu = M.pengetahuan_peran(ingatan, view)
+            self.assertEqual(tahu["korban_saya"], {"civilian2"}, modul)
+            self.assertEqual(tahu["dijaga"], {"civilian": 1}, modul)
 
 
 class ExportFreshnessTests(unittest.TestCase):

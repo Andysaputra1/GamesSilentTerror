@@ -5,10 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
-from controller.api.rooms import router
-from controller.middleware.auth import require_authenticated_user
-from services.match_engine import Match
-from services.room_service import RoomService
+from app.controller.api.rooms import router
+from app.controller.middleware.auth import require_authenticated_user
+from app.module.match_engine import Match
+from app.module.room_service import RoomService
 
 
 class SkipTests(unittest.TestCase):
@@ -56,8 +56,9 @@ class SkipTests(unittest.TestCase):
         self.game.phase = "tribunal"
         # Fokus pada reset consent tanpa eksekusi. Vote bot acak dapat membunuh
         # Hitman dan mengakhiri match secara sah sebelum ronde berikutnya.
-        self.game.bot_vote_done = True
-        self.game.tick(120)
+        self.game.bot_vote_done = self.game.bot_night_done = True
+        self.game.tick(120)  # Tribunal → malam
+        self.game.tick(self.game.deadline)  # malam → siang ronde 2
         self.assertEqual(self.game.round, 2)
         self.assertEqual(self.game.skip_consents, set())
 
@@ -105,7 +106,7 @@ class ActiveRoomTests(unittest.TestCase):
         app.dependency_overrides[require_authenticated_user] = lambda x_user=Header(
             "alice"
         ): SimpleNamespace(username=x_user)
-        with patch("controller.api.rooms.room_service", self.rooms), TestClient(app) as client:
+        with patch("app.controller.api.rooms.room_service", self.rooms), TestClient(app) as client:
             self.assertEqual(
                 client.get("/api/rooms/active").json()["active"]["code"], self.room.code
             )

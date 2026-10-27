@@ -21,7 +21,7 @@ export interface Preparation {
   required: number;
   consented: boolean;
   bots: number;
-  // Buka kartu role: ronde 1 menunggu semua manusia (opsional agar cocok dengan backend versi lama).
+  // Status pembukaan role; tidak mempercepat countdown bersama (opsional untuk backend lama).
   elapsed?: number;
   revealed?: boolean;
   unrevealed?: number;
@@ -65,6 +65,8 @@ export interface MatchView {
     metode?: string;
     /** Bot sedang menyusun chat (lantai bicara); ditampilkan sebagai awan berpikir. */
     thinking?: boolean;
+    /** Tahap langkah terakhir bot: I input diterima, L logika berjalan, O output/aksi selesai. */
+    tahap?: 'I' | 'L' | 'O';
     bot?: boolean;
     alive: boolean;
     /** Keluar di tengah pertandingan: tidak hidup seperti dieksekusi, tetapi ditampilkan "Keluar". */
@@ -83,10 +85,14 @@ export interface MatchView {
     gagged?: boolean;
     can_chat: boolean;
     can_vote: boolean;
+    // Suara Tribunal boleh ditarik selama Tribunal (opsional agar cocok dengan backend versi lama).
+    can_cancel_vote?: boolean;
     vote: string | null;
     ability: string | null;
     can_act: boolean;
     action: { ability: string; target: string } | null;
+    // Aksi malam (Hostage/Guard/Peek) boleh ditarik selama malam; Gag tidak karena langsung berlaku.
+    can_cancel_action?: boolean;
     // Cooldown Gag bersama Syndicate (sama untuk semua Hitman).
     next_gag: number;
     next_peek: number;
@@ -99,6 +105,8 @@ export interface MatchView {
     // korban Hostage tim malam ini.
     ally_gags?: string[];
     syndicate_target?: string | null;
+    // Hanya untuk Hitman: hasil Hostage tim tiap malam (gagal = target dijaga Guard).
+    syndicate_hostages?: { round: number; name: string; success: boolean }[];
   };
 }
 export interface GameSnapshot {
@@ -143,15 +151,15 @@ export interface SurveyAnswer {
 export class GameService {
   constructor(private readonly http: HttpClient) {}
 
-  // Kirim aksi atau ambil snapshot privat pertandingan dengan token sesi dan timeout.
-  request(code: string, body?: unknown, action = 'play') {
+  // Kirim aksi atau ambil snapshot privat pertandingan dengan token sesi dan timeout (ms).
+  request(code: string, body?: unknown, action = 'play', batas = 10000) {
     const base = `${backendUrl()}/api/rooms/${encodeURIComponent(code)}`;
     return this.http
       .request<GameSnapshot>(body ? 'POST' : 'GET', base + (body ? '/' + action : '/game'), {
         body,
         headers: authHeaders(),
       })
-      .pipe(timeout(10000));
+      .pipe(timeout(batas));
   }
 
   // Keluar dari room. Di tengah pertandingan server menganggap pemain tereliminasi (status `left`);

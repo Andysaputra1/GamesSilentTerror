@@ -227,6 +227,12 @@
   font: 13px/1.6 var(--font-body);
 }
 
+.survey-dialog__date {
+  margin: 6px 0 0;
+  color: #6b7162;
+  font: 11px/1.6 var(--font-body);
+}
+
 .survey-dialog__close {
   display: inline-flex;
   flex: none;

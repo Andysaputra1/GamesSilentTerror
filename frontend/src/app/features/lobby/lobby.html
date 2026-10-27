@@ -2,7 +2,17 @@
   <div class="room-desk__content">
     <header class="room-header">
       <a class="desk-brand" routerLink="/main" aria-label="Silent Terror, halaman utama">
-        <span>Silent <i aria-hidden="true">◆</i> Terror</span>
+        <span
+          >Silent
+          <img
+            class="brand-emblem"
+            src="/assets/brand/silent-terror-logo.png"
+            width="256"
+            height="256"
+            alt=""
+          />
+          Terror</span
+        >
         <small>PRIVATE CASE FILES</small>
       </a>
       <app-profile-menu
@@ -220,9 +230,6 @@
     </section>
 
     <footer class="room-footer">
-      <p class="room-footer__tag">
-        <b>Silent Terror</b><span class="room-footer__extra"> · Social deduction party game</span>
-      </p>
       <button
         class="desk-chip room-guide-trigger"
         type="button"

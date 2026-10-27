@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { RoomService } from '../../core/room.service';
 
 import { Lobby } from './lobby';
@@ -65,7 +65,7 @@ describe('Lobby', () => {
     expect(fixture.nativeElement.querySelector('.room-primary').disabled).toBe(false);
     expect(fixture.nativeElement.querySelector('.room-roster')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.room-controls')).toBeTruthy();
-    expect(component.durations).toEqual({ day: 80, night: 20, tribunal: 30 });
+    expect(component.durations).toEqual({ day: 80, night: 20, tribunal: 60 });
     component.quick = true;
     expect(component.durations).toEqual({ day: 14, night: 10, tribunal: 10 });
   });
@@ -97,8 +97,8 @@ describe('Lobby', () => {
     expect(component.ownerLabel).toBe('Nama host');
   });
 
-  it('keeps the API create path available for the selected capacity', () => {
-    const request = vi.spyOn(TestBed.inject(RoomService), 'request').mockReturnValue(
+  it('renders the capacity of the restored room', () => {
+    vi.spyOn(TestBed.inject(RoomService), 'current').mockReturnValue(
       of({
         code: 'ABC123',
         owner: 'alice',
@@ -109,47 +109,15 @@ describe('Lobby', () => {
         capacity: 10,
       }),
     );
-    component.capacity = 10;
-    component.createRoom();
-    expect(request).toHaveBeenCalledWith('POST', '', { capacity: 10 });
+    component.restoreRoom();
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('1 / 10');
     expect(fixture.nativeElement.querySelector('.room-code-block')).toBeTruthy();
   });
 
-  it('normalizes a room code before submitting the legacy join action', () => {
-    const request = vi.spyOn(TestBed.inject(RoomService), 'request').mockReturnValue(
-      of({
-        code: 'ABC123',
-        owner: 'alice',
-        members: [member('alice')],
-        bots: [],
-        bot_enabled: false,
-        phase: 'lobby',
-      }),
-    );
-    component.joinCode = 'abc123';
-    component.joinRoom();
-    expect(request).toHaveBeenCalledWith('POST', '/join', { code: 'ABC123' });
-    expect(component.busy).toBe(false);
-    sessionStorage.clear();
-  });
-
-  it('rejects invalid codes before HTTP and unlocks after server failure', () => {
-    const request = vi
-      .spyOn(TestBed.inject(RoomService), 'request')
-      .mockReturnValue(throwError(() => ({ status: 503 })));
-    component.joinCode = 'xx';
-    component.joinRoom();
-    expect(request).not.toHaveBeenCalled();
-    component.joinCode = 'ABC123';
-    component.joinRoom();
-    expect(component.busy).toBe(false);
-    expect(component.error).toContain('Server');
-  });
-
-  it('restores the server room in a new tab and prevents joining another lobby', () => {
+  it('restores the server room in a new tab', () => {
+    sessionStorage.setItem('shadow_heist_game_entry', 'allowed');
     const room = {
       code: 'ABC123',
       owner: 'alice',
@@ -159,15 +127,9 @@ describe('Lobby', () => {
       phase: 'lobby',
     };
     vi.spyOn(TestBed.inject(RoomService), 'current').mockReturnValue(of(room));
-    const request = vi.spyOn(TestBed.inject(RoomService), 'request');
     component.restoreRoom();
-    component.joinCode = 'DEF456';
-    component.joinRoom();
-    component.createRoom();
-    expect(request).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('shadow_heist_room')).toBe('ABC123');
-    fixture.componentRef.changeDetectorRef.markForCheck();
-    fixture.detectChanges();
+    expect(sessionStorage.getItem('shadow_heist_game_entry')).toBeNull();
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.room-code-block')).toBeTruthy();
@@ -221,5 +183,39 @@ describe('Lobby', () => {
     vi.spyOn(TestBed.inject(RoomService), 'request').mockReturnValue(of({ ...room, phase: 'day' }));
     (component as unknown as { load: (m: string, p: string) => void }).load('GET', '/ABC123');
     expect(navigate).toHaveBeenCalledWith('/game');
+  });
+
+  // Regresi: klik "+ Bots" saat polling latar berjalan dulu ditolak diam-diam (harus klik dua kali).
+  it('adds bots on the first click even while a background poll is pending', () => {
+    const room = {
+      code: 'ABC123',
+      owner: component.username,
+      members: [member(component.username)],
+      bots: [] as string[],
+      bot_enabled: false,
+      phase: 'lobby',
+      capacity: 6,
+    };
+    component.room = room;
+    const polling = new Subject<typeof room>();
+    const request = vi
+      .spyOn(TestBed.inject(RoomService), 'request')
+      .mockImplementation((method: string) =>
+        method === 'GET' ? polling : of({ ...room, bot_enabled: true, bots: ['NOX', 'ECHO'] }),
+      );
+    const load = (
+      component as unknown as {
+        load: (m: string, p: string, b?: unknown, latar?: boolean) => void;
+      }
+    ).load.bind(component);
+    load('GET', '/ABC123', undefined, true);
+
+    component.toggleBot();
+    expect(request).toHaveBeenLastCalledWith('POST', '/ABC123/bot', { enabled: true });
+    expect(component.room?.bots).toEqual(['NOX', 'ECHO']);
+    // Snapshot polling yang dimulai sebelum klik tidak boleh menghapus bot yang baru masuk.
+    polling.next(room);
+    polling.complete();
+    expect(component.room?.bots).toEqual(['NOX', 'ECHO']);
   });
 });

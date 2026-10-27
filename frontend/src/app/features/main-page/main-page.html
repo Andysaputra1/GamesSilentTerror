@@ -2,7 +2,17 @@
   <div class="home-desk__content">
     <header class="home-header">
       <a class="desk-brand" routerLink="/main" aria-label="Silent Terror, halaman utama">
-        <span>Silent <i aria-hidden="true">◆</i> Terror</span>
+        <span
+          >Silent
+          <img
+            class="brand-emblem"
+            src="/assets/brand/silent-terror-logo.png"
+            width="256"
+            height="256"
+            alt=""
+          />
+          Terror</span
+        >
         <small>PRIVATE CASE FILES</small>
       </a>
       <app-profile-menu [username]="username" (profileChanged)="username = $event.username" />
@@ -173,9 +183,6 @@
     </section>
 
     <footer class="home-footer">
-      <p class="home-footer__tag">
-        <b>Silent Terror</b><span class="home-footer__extra"> · Social deduction party game</span>
-      </p>
       <button
         class="desk-chip home-guide"
         type="button"

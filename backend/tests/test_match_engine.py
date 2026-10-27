@@ -7,12 +7,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
-from controller.api.rooms import router
-from controller.middleware.auth import require_authenticated_user
-from realtime.socket_handlers import SocketGameController
-from services.match_engine import KOMPOSISI_PERAN, Match, label_unik, snapshot_berlabel
-from services.skin_constants import ALL_SKINS
-from services.room_service import RoomService
+from app.controller.api.rooms import router
+from app.controller.middleware.auth import require_authenticated_user
+from app.controller.realtime.socket_handlers import SocketGameController
+from app.module.match_engine import KOMPOSISI_PERAN, Match, label_unik, snapshot_berlabel
+from app.module.skin_constants import ALL_SKINS
+from app.module.room_service import RoomService
 
 
 class EngineTests(unittest.TestCase):
@@ -32,7 +32,8 @@ class EngineTests(unittest.TestCase):
         self.game.actions.clear()
 
     def test_idle_match_keeps_running_without_a_round_limit(self):
-        for _ in range(60):
+        # Ronde 1: siang → malam (2 tick sampai siang ronde 2); ronde berikutnya siang → Tribunal → malam (3 tick).
+        for _ in range(2 + 3 * 19):
             self.game.tick(self.game.deadline)
         self.assertEqual((self.game.round, self.game.phase, self.game.winner), (21, "day", None))
         self.assertTrue(all("role" not in p for p in self.game.snapshot("spy")["players"]))
@@ -113,11 +114,16 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(room.match.durations, preview)
 
     def test_tied_votes_continue_into_next_round_without_a_winner(self):
-        for round_number in range(1, 26):
+        self.game.tick(self.game.deadline)
+        self.assertEqual((self.game.phase, self.game.round), ("night", 1))  # ronde 1 tanpa Tribunal
+        self.game.tick(self.game.deadline)
+        for round_number in range(2, 27):
             self.game.tick(self.game.deadline)
-            self.game.tick(self.game.deadline)
+            self.assertEqual((self.game.phase, self.game.round), ("tribunal", round_number))
             self.game.vote("spy", "hitman")
             self.game.vote("hitman", "spy")
+            self.game.tick(self.game.deadline)
+            self.assertEqual((self.game.phase, self.game.round), ("night", round_number))
             self.game.tick(self.game.deadline)
             self.assertEqual((self.game.phase, self.game.round), ("day", round_number + 1))
             self.assertIsNone(self.game.winner)
@@ -169,7 +175,8 @@ class EngineTests(unittest.TestCase):
         self.game.phase = "tribunal"
         self.game.vote("civilian", "spy")
         self.game.vote("hitman", "civilian")
-        self.game.tick(self.game.deadline)
+        self.game.tick(self.game.deadline)  # Tribunal → malam
+        self.game.tick(self.game.deadline)  # malam → siang ronde 2: Gag berakhir
         self.assertEqual(self.game.round, 2)
         self.assertTrue(self.game.can_chat("civilian"))
         with self.assertRaises(ValueError):
@@ -195,6 +202,17 @@ class EngineTests(unittest.TestCase):
             self.assertNotIn("civilian", " ".join(snapshot["events"]))
             self.assertNotIn("actions", snapshot)
             self.assertNotIn("votes", snapshot)
+
+    def test_hostage_loses_every_action(self):
+        self.night()
+        self.game.act("hitman", "hostage", "spy")
+        self.game.resolve_night()
+        self.game.round = 2
+        self.night()
+        me = self.game.snapshot("spy")["me"]
+        self.assertEqual((me["ability"], me["can_act"], me["can_chat"]), ("guard", False, False))
+        with self.assertRaises(ValueError):
+            self.game.act("spy", "guard", "civilian")
 
     def test_wrong_role_phase_target_and_duplicate_rejected(self):
         for name, ability, target in [
@@ -301,6 +319,30 @@ class SyndicateTests(unittest.TestCase):
         self.game.resolve_night()
         self.assertFalse(self.game.players["civilian4"].hostage)
 
+    def test_hostage_results_per_night_are_private_to_the_syndicate(self):
+        self.night()
+        self.game.act("hitman", "hostage", "civilian")
+        self.game.resolve_night()
+        self.game.round = 2
+        self.night()
+        self.game.act("hitman2", "hostage", "civilian4")
+        self.game.act("spy", "guard", "civilian4")
+        self.game.resolve_night()
+        hasil = [
+            {"round": 1, "name": "civilian", "success": True},
+            {"round": 2, "name": "civilian4", "success": False},
+        ]
+        self.game.phase = "day"
+        for hitman in ("hitman", "hitman2", "hitman3"):
+            self.assertEqual(self.game.snapshot(hitman)["me"]["syndicate_hostages"], hasil)
+        for viewer in ("spy", "stalker", "civilian", "civilian4"):
+            self.assertEqual(self.game.snapshot(viewer)["me"]["syndicate_hostages"], [])
+        # Malam tanpa pilihan Hostage tidak menambah catatan.
+        self.game.round = 3
+        self.night()
+        self.game.resolve_night()
+        self.assertEqual(len(self.game.syndicate_log), 2)
+
     def test_syndicate_cannot_hostage_or_gag_allies_but_may_vote_them(self):
         for phase, ability in (("day", "gag"), ("night", "hostage")):
             self.game.phase = phase
@@ -309,6 +351,68 @@ class SyndicateTests(unittest.TestCase):
         self.game.phase = "tribunal"
         self.game.vote("hitman", "hitman2")
         self.assertEqual(self.game.votes["hitman"], "hitman2")
+
+    def test_vote_can_be_cancelled_and_recast_during_tribunal(self):
+        self.game.phase = "tribunal"
+        self.game.vote("civilian", "spy")
+        me = self.game.snapshot("civilian")["me"]
+        self.assertEqual((me["can_vote"], me["can_cancel_vote"], me["vote"]), (False, True, "spy"))
+        self.game.cancel_vote("civilian")
+        me = self.game.snapshot("civilian")["me"]
+        self.assertEqual((me["can_vote"], me["can_cancel_vote"], me["vote"]), (True, False, None))
+        self.game.vote("civilian", "hitman")
+        self.game.vote("civilian2", "hitman")
+        self.game.resolve_votes()
+        self.assertFalse(self.game.players["hitman"].alive)
+        self.assertTrue(self.game.players["spy"].alive)
+
+    def test_cancel_vote_needs_own_vote_in_tribunal_and_a_voice(self):
+        self.game.phase = "tribunal"
+        with self.assertRaisesRegex(ValueError, "Tidak ada suara"):
+            self.game.cancel_vote("civilian")
+        self.game.vote("civilian", "spy")
+        self.game.phase = "day"
+        with self.assertRaisesRegex(ValueError, "Tidak ada suara"):
+            self.game.cancel_vote("civilian")
+        self.game.phase = "tribunal"
+        self.game.players["civilian"].hostage = True
+        with self.assertRaisesRegex(ValueError, "Tidak ada suara"):
+            self.game.cancel_vote("civilian")
+        self.assertFalse(self.game.snapshot("civilian")["me"]["can_cancel_vote"])
+
+    # Aksi malam bisa ditarik lalu dipilih ulang; yang diresolusikan pilihan saat malam habis.
+    def test_night_action_can_be_cancelled_and_rechosen(self):
+        self.night()
+        self.game.act("hitman", "hostage", "civilian")
+        self.game.act("spy", "guard", "civilian")
+        me = self.game.snapshot("hitman")["me"]
+        self.assertEqual((me["can_act"], me["can_cancel_action"]), (False, True))
+        self.assertEqual(me["action"], {"ability": "hostage", "target": "civilian"})
+        with self.assertRaisesRegex(ValueError, "sudah dikunci"):
+            self.game.act("hitman", "hostage", "civilian2")
+        self.game.cancel_action("hitman")
+        me = self.game.snapshot("hitman")["me"]
+        self.assertEqual((me["can_act"], me["can_cancel_action"], me["action"]), (True, False, None))
+        self.assertEqual(self.game.snapshot("hitman2")["me"]["ally_actions"], [])
+        self.game.act("hitman", "hostage", "civilian2")
+        self.game.resolve_night()
+        self.assertTrue(self.game.players["civilian2"].hostage)
+        self.assertFalse(self.game.players["civilian"].hostage)
+
+    def test_cancel_action_needs_own_night_action_and_no_hostage(self):
+        self.night()
+        with self.assertRaisesRegex(ValueError, "Tidak ada aksi malam"):
+            self.game.cancel_action("spy")
+        self.game.act("spy", "guard", "civilian")
+        self.game.players["spy"].hostage = True
+        with self.assertRaisesRegex(ValueError, "Tidak ada aksi malam"):
+            self.game.cancel_action("spy")
+        self.assertFalse(self.game.snapshot("spy")["me"]["can_cancel_action"])
+        # Gag Order langsung berlaku, jadi tidak ada yang bisa dibatalkan di siang hari.
+        self.game.phase = "day"
+        self.game.act("hitman", "gag", "civilian")
+        with self.assertRaisesRegex(ValueError, "Tidak ada aksi malam"):
+            self.game.cancel_action("hitman")
 
     def test_gag_order_is_shared_by_the_syndicate(self):
         self.game.act("hitman", "gag", "civilian")
@@ -498,8 +602,8 @@ class RoomGameTests(unittest.TestCase):
             username="host"
         )
         with (
-            patch("controller.api.rooms.room_service", self.rooms),
-            patch("controller.api.rooms.PersistenceService"),
+            patch("app.controller.api.rooms.room_service", self.rooms),
+            patch("app.controller.api.rooms.PersistenceService"),
             TestClient(app) as client,
         ):
             for body in [{"capacity": 3}, {"capacity": 11}]:
@@ -543,6 +647,14 @@ class RoomGameTests(unittest.TestCase):
                 target="NOX",
                 ability="gag",
             )
+        with self.assertRaisesRegex(ValueError, "Fase sudah berubah"):
+            self.rooms.cancel_vote(
+                self.room.code, "alice", match_id="old", round_number=1, phase="tribunal"
+            )
+        with self.assertRaisesRegex(ValueError, "Fase sudah berubah"):
+            self.rooms.cancel_action(
+                self.room.code, "alice", match_id="old", round_number=1, phase="night"
+            )
         with self.assertRaises(ValueError):
             self.rooms.state(self.room.code, "outsider")
 
@@ -560,7 +672,7 @@ class RoomGameTests(unittest.TestCase):
         app.dependency_overrides[require_authenticated_user] = lambda x_user=Header(
             "alice"
         ): SimpleNamespace(username=x_user)
-        with patch("controller.api.rooms.room_service", self.rooms), TestClient(app) as client:
+        with patch("app.controller.api.rooms.room_service", self.rooms), TestClient(app) as client:
             base = "/api/rooms/" + self.room.code
             self.assertEqual(
                 client.post(
@@ -587,14 +699,14 @@ class RoomGameTests(unittest.TestCase):
 
 class SocketGameTests(unittest.IsolatedAsyncioTestCase):
     async def test_revoked_socket_token_cannot_send(self):
-        from services.auth_service import SessionValidationError
+        from app.module.auth_service import SessionValidationError
 
         sio = Mock(emit=AsyncMock())
         controller = SocketGameController(sio, Mock())
         controller.socket_players["sid"] = "alice"
         controller.socket_tokens["sid"] = "revoked-test-token"
         with patch(
-            "realtime.socket_handlers.auth_service.user_for_token",
+            "app.controller.realtime.socket_handlers.auth_service.user_for_token",
             side_effect=SessionValidationError(),
         ):
             await controller.send_chat("sid", {"username": "alice", "message": "halo"})
@@ -611,8 +723,8 @@ class SocketGameTests(unittest.IsolatedAsyncioTestCase):
         controller.socket_players["sid"] = "alice"
         controller.socket_rooms["sid"] = room.code
         with (
-            patch("realtime.socket_handlers.room_service", rooms),
-            patch("realtime.socket_handlers.PersistenceService"),
+            patch("app.controller.realtime.socket_handlers.room_service", rooms),
+            patch("app.controller.realtime.socket_handlers.PersistenceService"),
         ):
             for data in [
                 None,
@@ -636,7 +748,7 @@ class SocketGameTests(unittest.IsolatedAsyncioTestCase):
 class ChatOrderTests(unittest.TestCase):
     # Chat yang terbaca bot dalam satu langkah harus tetap kronologis (audit AI 1 Okt: ID UUID mengacak urutan).
     def test_bot_memory_keeps_chat_order_within_one_snapshot(self):
-        from services.npc_brain.generated import otak_fuzzy
+        from app.module.npc_brain.generated import otak_fuzzy
 
         class NLUTiruan:
             ambang = 0.0

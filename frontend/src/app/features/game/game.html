@@ -2,7 +2,7 @@
   class="match-shell"
   [class.night]="game?.phase === 'night'"
   [class.tribunal]="game?.phase === 'tribunal'"
-  [class.preparing]="game?.phase === 'preparing'"
+  [class.preparing]="showPreparation"
   [class.finished]="!!game?.winner"
 >
   <!-- Kartu role pribadi: tertutup sampai pemain membukanya sendiri (dipakai di splash dan panel kiri). -->
@@ -11,7 +11,7 @@
       type="button"
       class="role-flip"
       [class.open]="revealRole || !!state.winner"
-      [disabled]="!!state.winner"
+      [disabled]="!!state.winner || readingRole"
       (click)="toggleRole()"
       [attr.aria-pressed]="revealRole"
       [attr.aria-label]="revealRole ? 'Sembunyikan role' : 'Lihat role saya'"
@@ -22,8 +22,7 @@
           <small>Ketuk untuk melihat role</small>
         </span>
         <span class="flip-face flip-front" [attr.aria-hidden]="!(revealRole || state.winner)">
-          <img class="card-art" [src]="roleCard(state.me.role)" alt="" />
-          <img class="card-skin" [src]="skinFor(state.me.name)" alt="" />
+          <app-role-reveal-card [role]="state.me.role" [skinId]="mySkinId" />
         </span>
       </span>
     </button>
@@ -58,6 +57,64 @@
     </p>
   </ng-template>
 
+  <!-- Tiga kartu panduan (role, aksi, target): dipakai di layar persiapan dan modal "?". -->
+  <ng-template #tigaKartu let-state>
+    <section class="prep-cards" aria-label="Panduan tiga kartu">
+      <article class="paper prep-card prep-role">
+        <span class="prep-number">01 / ROLE</span>
+        <h3>{{ revealRole ? roleNames[state.me.role] : 'Siapa kamu?' }}</h3>
+        <div class="prep-role-art">
+          <ng-container *ngTemplateOutlet="roleFlip; context: { $implicit: state }" />
+        </div>
+        <p>
+          {{ revealRole ? roleSummary[state.me.role] : 'Ketuk kartu untuk membuka identitas rahasiamu.' }}
+        </p>
+        @if (revealRole && allies.length) {
+          <p class="prep-allies">
+            Rekan: <b>{{ namaDaftar(allies) }}</b>
+          </p>
+        }
+      </article>
+      <article class="paper prep-card prep-actions">
+        <span class="prep-number">02 / AKSI</span>
+        <h3>Apa yang bisa kamu lakukan?</h3>
+        <img
+          class="prep-illustration prep-books"
+          src="/assets/decorations/objects/detective-book-stack.png"
+          alt=""
+        />
+        <ul class="prep-action-list">
+          @for (action of preparationActions; track action.label) {
+            <li>
+              <span class="prep-action-label">{{ action.label }}</span>
+              <p>{{ action.text }}</p>
+            </li>
+          }
+        </ul>
+        @if (!revealRole) {
+          <small>Buka kartu untuk melihat aksi khususmu.</small>
+        }
+      </article>
+      <article class="paper prep-card prep-target">
+        <span class="prep-number">03 / TARGET</span>
+        <h3>{{ revealRole ? 'Cara kamu menang' : 'Misi rahasiamu' }}</h3>
+        <img class="prep-illustration" src="/assets/decorations/objects/case-lens.svg" alt="" />
+        <p class="prep-objective">{{ preparationTarget }}</p>
+        @if (revealRole) {
+          <small
+            >{{ state.me.role === 'hitman' ? 'Pilih warga sebagai target. Sandera menghilangkan suara, bukan nyawa.' : 'Suara terbanyak tunggal dieksekusi. Seri: tidak ada eksekusi.' }}</small
+          >
+        }
+        @if (composition.length) {
+          <div class="prep-composition">
+            <small>Komposisi room</small>
+            <ng-container *ngTemplateOutlet="compositionChips; context: { $implicit: '' }" />
+          </div>
+        }
+      </article>
+    </section>
+  </ng-template>
+
   @if (transition; as t) {
     <div class="phase-transition" [attr.data-phase]="t.phase" role="status" aria-live="polite">
       <div class="transition-card">
@@ -69,7 +126,7 @@
   }
 
   @if (game; as state) {
-    @if (state.phase === 'preparing') {
+    @if (showPreparation) {
       <!-- LAYAR PERSIAPAN: panduan singkat sambil menunggu otak bot siap. -->
       <section
         class="splash"
@@ -79,49 +136,23 @@
       >
         <header class="wood-sign splash-sign">
           <p>Persiapan pertandingan · Ruang {{ code }}</p>
-          <h1><span>Silent</span><i aria-hidden="true">◆</i><span>Terror</span></h1>
+          <h1>
+            <span>Silent</span
+            ><img
+              class="brand-emblem"
+              src="/assets/brand/silent-terror-logo.png"
+              width="256"
+              height="256"
+              alt=""
+            /><span>Terror</span>
+          </h1>
         </header>
         <div class="splash-body">
-          <article class="paper briefing">
-            <header class="briefing-head">
-              <h2 id="splash-title">Sebelum lampu dimatikan…</h2>
-              <p>{{ threatLine }}</p>
-              @if (composition.length) {
-                <ng-container *ngTemplateOutlet="compositionChips; context: { $implicit: '' }" />
-              }
-            </header>
-            <!-- Ringkasan satu baris per hal; aturan lengkap ada di tombol "?" saat bermain. -->
-            <ol class="brief-steps">
-              @for (step of briefSteps; track step.title) {
-                <li>
-                  <span class="guide-icon" aria-hidden="true">{{ step.icon }}</span>
-                  <b>{{ step.title }}</b>
-                  <p>{{ step.text }}</p>
-                </li>
-              }
-            </ol>
-          </article>
-          <aside class="splash-side">
-            <div class="splash-role">
-              <ng-container *ngTemplateOutlet="roleFlip; context: { $implicit: state }" />
-              @if (revealRole) {
-                <p class="role-note">
-                  <b>{{ roleNames[state.me.role] || state.me.role }}</b> —
-                  {{ roleHelp[state.me.role] }}
-                </p>
-                @if (allies.length) {
-                  <p class="role-note allies">
-                    Rekan Syndicate: <b>{{ namaDaftar(allies) }}</b>
-                  </p>
-                }
-              } @else {
-                <p class="role-note hand">
-                  Ketuk kartu untuk melihat role. Role hanya untukmu, jangan sampai terlihat pemain
-                  lain!
-                </p>
-              }
-            </div>
-          </aside>
+          <header class="prep-heading">
+            <p class="eyebrow">Berkas rahasia · Hanya untukmu</p>
+            <h2 id="splash-title">Kenali peranmu sebelum bermain</h2>
+          </header>
+          <ng-container *ngTemplateOutlet="tigaKartu; context: { $implicit: state }" />
           <!-- Meja malam ini: karakter semua peserta (skin masing-masing) dan kesiapan AI. -->
           <section class="paper splash-table" aria-labelledby="splash-table-title">
             <div class="splash-cast">
@@ -141,13 +172,10 @@
             @if (state.preparation; as prep) {
               <div class="splash-status" aria-live="polite">
                 <p class="splash-state">
-                  @if (prep.ready && prep.unrevealed) {
-                    Menunggu {{ prep.unrevealed }} pemain membuka kartu role · paling lama
-                    {{ prep.starts_in }} detik
-                  } @else if (prep.ready) {
-                    {{ prep.starts_in ? 'Ronde 1 dimulai dalam ' + prep.starts_in + ' detik' : 'Memulai ronde 1…' }}
+                  @if (prep.ready) {
+                    {{ preparationSeconds ? 'Ronde 1 dimulai dalam ' + preparationSeconds + ' detik' : 'Memulai ronde 1…' }}
                   } @else {
-                    Menyiapkan AI…
+                    Menyiapkan AI · batas tunggu {{ prep.max_wait }} detik
                   }
                 </p>
                 <div
@@ -182,7 +210,7 @@
         </div>
       </section>
       @if (revealPrompt) {
-        <!-- Belum membuka kartu setelah 10 detik: layar meredup, kartu besar di tengah minta diketuk. -->
+        <!-- Sepuluh detik terakhir: ajak membuka kartu; lima detik terakhir dibuka otomatis. -->
         <div
           class="reveal-nudge"
           role="dialog"
@@ -190,19 +218,33 @@
           aria-labelledby="nudge-title"
           animate.leave="splash-leave"
         >
-          <h2 id="nudge-title">Kartu role-mu belum dibuka</h2>
-          <p class="hand">Ketuk kartumu. Pertandingan menunggu semua pemain melihat role-nya.</p>
+          @if (readingRole) {
+            <h2 id="nudge-title">Role kamu: {{ roleNames[state.me.role] || state.me.role }}</h2>
+            <p class="hand">Ingat role-mu sebelum masuk ke permainan.</p>
+          } @else {
+            <h2 id="nudge-title">Kartu role-mu belum dibuka</h2>
+            <p class="hand">Ketuk kartumu. Terbuka otomatis saat tersisa 5 detik.</p>
+          }
           <div class="nudge-card">
             <ng-container *ngTemplateOutlet="roleFlip; context: { $implicit: state }" />
           </div>
-          <span class="nudge-hand" aria-hidden="true">☝</span>
         </div>
       }
     } @else {
       <!-- HUD: papan fase, timer, aturan, dan profil. -->
       <header class="hud" animate.enter="game-enter">
         <div class="wood-sign hud-brand">
-          <b>Silent<i aria-hidden="true">◆</i>Terror</b>
+          <b
+            >Silent
+            <img
+              class="brand-emblem"
+              src="/assets/brand/silent-terror-logo.png"
+              width="256"
+              height="256"
+              alt=""
+            />
+            Terror</b
+          >
           <small>Ruang {{ code }}</small>
         </div>
         <div class="hud-phase">
@@ -215,9 +257,12 @@
           @if (!state.winner) {
             <ol class="round-flow" aria-label="Urutan fase">
               @for (step of phaseSteps; track step.key) {
-                <li [class.current]="state.phase === step.key">
-                  <span aria-hidden="true">{{ step.icon }}</span> {{ step.label }}
-                </li>
+                <!-- Ronde 1 tanpa Tribunal: siang langsung ke malam. -->
+                @if (step.key !== 'tribunal' || state.round > 1) {
+                  <li [class.current]="state.phase === step.key">
+                    <span aria-hidden="true">{{ step.icon }}</span> {{ step.label }}
+                  </li>
+                }
               }
             </ol>
           }
@@ -323,6 +368,10 @@
               <p class="private-status">{{ privateStatus }}</p>
             }
           </div>
+          <!-- Kaca pembesar (dari halaman Main) mengisi sisa tinggi panel kiri di desktop. -->
+          <div class="side-lens" aria-hidden="true">
+            <img src="/assets/decorations/objects/case-lens.svg" alt="" />
+          </div>
           <button type="button" class="wood-button plank rules-open" (click)="showRules = true">
             ❔ Cara bermain
           </button>
@@ -400,6 +449,15 @@
                         <i class="thought__bubble"></i><i class="thought__bubble"></i>
                       </span>
                     }
+                    @if (player.tahap && player.alive && !state.winner) {
+                      <span
+                        class="bot-stage"
+                        [attr.data-tahap]="player.tahap"
+                        [attr.title]="tahapBot[player.tahap]"
+                        ><span aria-hidden="true">{{ player.tahap }}</span
+                        ><span class="sr-only">{{ tahapBot[player.tahap] }}</span></span
+                      >
+                    }
                     <b class="name-tag">{{ nama(player.name) }}</b>
                     <!-- prettier-ignore -->
                     <small class="player-sub">{{ state.winner ? (player.bot ? 'BOT' : 'PEMAIN') : '' }}{{ player.name === state.me.name ? (state.winner ? ' · ' : '') + 'KAMU' : '' }}</small>
@@ -419,7 +477,7 @@
                     @if (player.alive && isGagged(player.name)) {
                       <span class="gag-tag"
                         >GAG<span class="sr-only">
-                          Order: chat terkunci sampai akhir Tribunal</span
+                          Order: chat terkunci sampai siang berikutnya</span
                         ></span
                       >
                     }
@@ -430,6 +488,8 @@
                       }}</span>
                     } @else if (sandera) {
                       <span class="stamp stamp-sandera">Disandera</span>
+                    } @else if (failedHostage(player.name)) {
+                      <span class="stamp stamp-sandera stamp-gagal">Disandera <b>Gagal</b></span>
                     }
                     @if (target === player.name && !sandera) {
                       <span class="stamp stamp-target">Target</span>
@@ -480,49 +540,6 @@
 
           @if (!state.winner) {
             <section class="action-panel" [attr.data-phase]="state.phase">
-              <div class="action-copy">
-                <p class="eyebrow">{{ actionTitle }}</p>
-                <p class="action-text">{{ actionHint }}</p>
-                @if (state.me.action) {
-                  <p class="locked">
-                    🔒 Pilihan malammu terkunci: <b>{{ nama(state.me.action.target) }}</b>
-                  </p>
-                }
-                @if (state.phase === 'tribunal' && state.me.vote) {
-                  <p class="locked">
-                    🔒 Suaramu terkunci: <b>{{ nama(state.me.vote) }}</b>
-                  </p>
-                }
-                @if (allyPlan.length) {
-                  <p class="ally-plan">
-                    <span aria-hidden="true">◆</span> Pilihan rekan:
-                    @for (ally of allyPlan; track ally.name) {
-                      <span class="ally-choice"
-                        ><b>{{ nama(ally.name) }}</b> →
-                        {{ nama(ally.target) || 'belum memilih' }}</span
-                      >
-                    }
-                  </p>
-                  @if (state.me.action && allyTarget && state.me.action.target !== allyTarget) {
-                    <p class="hint">
-                      Pilihanmu berbeda dengan rekan. Syndicate memakai target terbanyak; seri →
-                      pilihan yang masuk lebih dulu.
-                    </p>
-                  }
-                }
-                @if (state.me.role === 'stalker') {
-                  <p class="hint">Peek tersedia mulai ronde {{ state.me.next_peek }}.</p>
-                }
-                @if (state.me.role === 'hitman') {
-                  <p class="hint">
-                    Gag Order{{ allies.length ? ' (dipakai bersama rekan)' : '' }} tersedia mulai
-                    ronde {{ state.me.next_gag }}.
-                  </p>
-                }
-                @if (notice) {
-                  <p class="notice" role="status">{{ notice }}</p>
-                }
-              </div>
               <div class="action-buttons">
                 @if (state.me.can_vote) {
                   <button
@@ -532,6 +549,15 @@
                     (click)="act(true)"
                   >
                     ⚖ Kunci vote: {{ nama(target) || 'pilih pemain' }}
+                  </button>
+                } @else if (state.me.can_cancel_vote) {
+                  <button
+                    type="button"
+                    class="wood-button plank cancel-vote"
+                    [disabled]="busy"
+                    (click)="cancelVote()"
+                  >
+                    ✕ Batalkan vote: {{ nama(state.me.vote) }}
                   </button>
                 } @else if (state.me.can_act) {
                   @if (allyTarget && target !== allyTarget && canTarget(allyTarget)) {
@@ -551,6 +577,17 @@
                   >
                     {{ abilityNames[state.me.ability || ''] || state.me.ability }} →
                     {{ nama(target) || 'pilih pemain' }}
+                  </button>
+                } @else if (state.me.can_cancel_action && state.me.action) {
+                  <button
+                    type="button"
+                    class="wood-button plank cancel-action"
+                    [disabled]="busy"
+                    (click)="cancelAction()"
+                  >
+                    ✕ Batalkan
+                    {{ abilityNames[state.me.action.ability] || state.me.action.ability }}:
+                    {{ nama(state.me.action.target) }}
                   </button>
                 }
                 @if (state.phase === 'day') {
@@ -794,7 +831,7 @@
         </div>
       }
 
-      <!-- ATURAN: dibuka dari tombol "?" di HUD. -->
+      <!-- PANDUAN: tombol "?" dan "Cara bermain" membuka tiga kartu yang sama dengan layar persiapan. -->
       @if (showRules) {
         <div class="modal-backdrop" (click)="showRules = false">
           <section
@@ -817,56 +854,7 @@
               </button>
             </header>
             <div class="rules-body">
-              <div class="guide-grid compact">
-                @for (item of guide; track item.title) {
-                  <article class="guide-card">
-                    <span class="guide-icon" aria-hidden="true">{{ item.icon }}</span>
-                    <h3>{{ item.title }}</h3>
-                    <p>{{ item.text }}</p>
-                  </article>
-                }
-              </div>
-              <p>
-                <b>Komposisi:</b>
-                {{ compositionLabel ? 'room ini berisi ' + compositionLabel + '.' : '' }}
-                Jumlah Hitman dan Spy mengikuti jumlah pemain.
-                @if (hitmanRemaining !== null) {
-                  Karena Hitman lebih dari satu, jumlah Hitman yang tersisa diumumkan setelah setiap
-                  eksekusi; role korban tetap rahasia sampai akhir.
-                }
-              </p>
-              <p>
-                <b>Kubu warga (Spy, Stalker, Civilian):</b> menang jika semua Hitman dieksekusi.
-              </p>
-              <p>
-                <b>Hitman (Syndicate):</b> menang ketika warga hidup yang masih memiliki hak voting
-                tidak lebih banyak dari Hitman yang masih hidup.
-                @if (multiHitman) {
-                  Para Hitman saling mengenal dan tidak bisa menyandera atau membungkam rekan
-                  sendiri.
-                }
-              </p>
-              @if (multiHitman) {
-                <p>
-                  Syndicate hanya menyandera satu pemain per malam: target terbanyak dari pilihan
-                  para Hitman; jika seri, pilihan yang masuk lebih dulu. Gag Order dipakai bersama:
-                  satu kali per siang, lalu jeda satu ronde penuh. Setiap Spy menjaga satu pemain.
-                </p>
-              } @else {
-                <p>
-                  Hitman menyandera satu pemain per malam dan bisa memakai Gag Order satu kali per
-                  siang, lalu jeda satu ronde penuh. Spy menjaga satu pemain.
-                </p>
-              }
-              <p>
-                Hostage tetap hidup dan masih bisa memakai skill malam, tetapi kehilangan chat dan
-                voting permanen. Gag hanya membatasi chat sampai akhir ronde; hak voting tetap ada.
-              </p>
-              <p>
-                Voting seri atau tanpa suara tidak mengeksekusi siapa pun, dan role pemain yang
-                dieksekusi tetap rahasia sampai permainan selesai. Ronde berikutnya dimulai jika
-                belum ada pemenang. Tidak ada batas ronde atau hasil seri pertandingan.
-              </p>
+              <ng-container *ngTemplateOutlet="tigaKartu; context: { $implicit: state }" />
             </div>
           </section>
         </div>

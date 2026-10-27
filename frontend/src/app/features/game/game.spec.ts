@@ -111,9 +111,85 @@ describe('Game', () => {
         ability: 'gag',
       },
       'play',
+      10000,
     );
-    expect(component.notice).toContain('dikunci');
     expect(component.busy).toBe(false);
+  });
+
+  // POLLING: klik saat polling latar berjalan langsung terkirim (dulu harus ditekan berkali-kali);
+  // snapshot polling yang lebih tua dari klik itu dibuang.
+  it('sends an action clicked while a background poll is pending and drops the stale poll', () => {
+    component.game = snapshot().game;
+    component.code = 'ABC123';
+    const poll = new Subject<GameSnapshot>();
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(poll);
+    component.refresh();
+    expect(component.busy).toBe(false);
+    const locked = snapshot();
+    locked.game.me = {
+      ...locked.game.me,
+      can_act: false,
+      action: { ability: 'gag', target: 'NOX' },
+    };
+    request.mockReturnValue(of(locked));
+    component.target = 'NOX';
+    component.act();
+    expect(request).toHaveBeenLastCalledWith(
+      'ABC123',
+      expect.objectContaining({ target: 'NOX' }),
+      'play',
+      10000,
+    );
+    poll.next(snapshot());
+    poll.complete();
+    expect(component.game.me.can_act).toBe(false);
+  });
+
+  // BATAL VOTE: sesudah vote, tombol berubah menjadi "Batalkan vote" yang mengirim token Tribunal.
+  it('turns the vote button into cancel vote and sends the tribunal token', () => {
+    const state = snapshot();
+    state.game.phase = 'tribunal';
+    state.game.me = { ...state.game.me, ability: null, can_act: false, can_vote: false };
+    state.game.me.vote = 'NOX';
+    state.game.me.can_cancel_vote = true;
+    component.game = state.game;
+    component.code = 'ABC123';
+    const tombol = render().querySelector('.cancel-vote') as HTMLButtonElement;
+    expect(tombol.textContent).toContain('Batalkan vote: NOX');
+    expect(render().textContent).not.toContain('Kunci vote');
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    tombol.click();
+    expect(request).toHaveBeenCalledWith(
+      'ABC123',
+      { match_id: 'match-1', round_number: 1, phase: 'tribunal' },
+      'cancel-vote',
+      10000,
+    );
+  });
+
+  // BATAL AKSI MALAM: sesudah Sandera dikunci, tombol aksi berubah menjadi "Batalkan Sandera".
+  it('turns a locked night action into a cancel button that sends the night token', () => {
+    const state = snapshot();
+    state.game.phase = 'night';
+    state.game.me = {
+      ...state.game.me,
+      ability: 'hostage',
+      can_act: false,
+      action: { ability: 'hostage', target: 'NOX' },
+      can_cancel_action: true,
+    };
+    component.game = state.game;
+    component.code = 'ABC123';
+    const tombol = render().querySelector('.cancel-action') as HTMLButtonElement;
+    expect(tombol.textContent).toContain('Batalkan Sandera: NOX');
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    tombol.click();
+    expect(request).toHaveBeenCalledWith(
+      'ABC123',
+      { match_id: 'match-1', round_number: 1, phase: 'night' },
+      'cancel-action',
+      10000,
+    );
   });
 
   it('keeps chat received during polling without duplicates or cross-match messages', () => {
@@ -147,6 +223,54 @@ describe('Game', () => {
     component.refresh();
     expect(component.busy).toBe(false);
     expect(component.error).toBe('Server belum bisa dihubungi.');
+  });
+
+  // TIMER: sisa detik dihitung dari jam browser, jadi tetap turun walau polling berikutnya tersendat.
+  it('keeps the timer counting down locally while a poll is stalled', () => {
+    component.code = 'ABC123';
+    const sekarang = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const request = vi
+      .spyOn(TestBed.inject(GameService), 'request')
+      .mockReturnValue(of(snapshot()));
+    component.refresh();
+    expect(component.seconds).toBe(20);
+    request.mockReturnValue(new Subject<GameSnapshot>());
+    component.refresh();
+    sekarang.mockReturnValue(1_007_500);
+    (component as unknown as { detak(): void }).detak();
+    expect(component.seconds).toBe(13);
+    sekarang.mockRestore();
+  });
+
+  // POLLING: error jaringan dari polling latar hilang sendiri saat polling berikutnya berhasil.
+  it('clears a background poll error once polling recovers', () => {
+    component.code = 'ABC123';
+    const request = vi
+      .spyOn(TestBed.inject(GameService), 'request')
+      .mockReturnValue(throwError(() => ({ status: 0 })));
+    component.refresh();
+    expect(component.error).toBe('Server belum bisa dihubungi.');
+    request.mockReturnValue(of(snapshot()));
+    component.refresh();
+    expect(component.error).toBe('');
+  });
+
+  // AKSI DITOLAK: fase berganti tepat saat pilihan dikirim, jadi snapshot baru diambil tanpa menunggu
+  // polling berikutnya; pesan penolakannya tetap terlihat.
+  it('refreshes right away when an action is rejected', async () => {
+    component.game = snapshot().game;
+    component.code = 'ABC123';
+    component.target = 'NOX';
+    const detail = 'Fase sudah berubah sebelum pilihanmu terkirim.';
+    const request = vi
+      .spyOn(TestBed.inject(GameService), 'request')
+      .mockReturnValue(throwError(() => ({ status: 400, error: { detail } })));
+    component.act();
+    expect(component.error).toBe(detail);
+    request.mockReturnValue(of(snapshot()));
+    await new Promise((selesai) => setTimeout(selesai));
+    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play', 4000);
+    expect(component.error).toBe(detail);
   });
 
   it('returns to the lobby when the server no longer has the current match', () => {
@@ -341,8 +465,6 @@ describe('Game', () => {
     }));
     expect(component.skinFor('alice')).toBe('/assets/characters/skin_kiera.png');
     expect(component.skinFor('NOX')).toBe('/assets/characters/skin_sadie.png');
-    expect(component.roleCard('spy')).toBe('/assets/cards/card_spy.png');
-    expect(component.roleCard('unknown')).toBe('/assets/cards/card_blank.png');
   });
 
   // TIMER: sisa waktu dibandingkan durasi fase dari room snapshot.
@@ -495,7 +617,7 @@ describe('Game', () => {
     expect(splash.textContent).toContain('Memuat NLU IndoBERT');
     expect(fixture.nativeElement.querySelector('.match-grid')).toBeNull();
     component.readyUp();
-    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'ready');
+    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'ready', 10000);
   });
 
   // TRANSISI: overlay muncul saat fase berganti, tidak saat halaman pertama kali dimuat.
@@ -603,22 +725,25 @@ describe('Game', () => {
     };
     component.game = state.game;
     expect(render().querySelector('.composition')).toBeNull();
-    expect(component.threatLine).toBe('Hitman bersembunyi di antara kalian.');
 
     state.game.composition = { hitman: 2, spy: 1, stalker: 1, civilian: 4 };
     const splash = render().querySelector('.splash') as HTMLElement;
     expect(splash.querySelectorAll('.comp-chip').length).toBe(4);
     expect(component.compositionLabel).toBe('2 Hitman · 1 Spy · 1 Stalker · 4 Civilian');
-    expect(splash.textContent).toContain('2 Hitman bersembunyi di antara kalian');
-    // Persiapan diringkas: empat poin satu baris (aturan lengkap ada di modal "?").
-    expect(splash.querySelectorAll('.brief-steps li').length).toBe(4);
+    expect(splash.querySelectorAll('.prep-card').length).toBe(3);
+    expect(splash.querySelector('.prep-target')?.textContent).toContain('Buka kartu role');
+    expect(splash.querySelector('.prep-actions')?.textContent).not.toContain('Sandera');
+    component.revealRole = true;
+    const opened = render();
+    expect(opened.querySelector('.prep-actions')?.textContent).toContain('Sandera');
+    expect(opened.querySelector('.prep-target')?.textContent).toContain('bebas bersuara');
+    expect(opened.querySelector('.nudge-hand')).toBeNull();
 
     state.game.phase = 'day';
     state.game.me.role = 'spy';
     const felt = render().querySelector('.table-felt') as HTMLElement;
     expect(felt.classList).toContain('has-composition');
     expect(felt.querySelector('.felt-composition')?.textContent).toContain('Hitman');
-    expect(component.objective).toContain('semua 2 Hitman');
     const hitmanChip = () =>
       render().querySelector('.felt-composition [data-role="hitman"]') as HTMLElement;
     expect(hitmanChip().textContent?.trim()).toMatch(/^\S*\s*2\s+Hitman$/); // belum diumumkan
@@ -654,9 +779,6 @@ describe('Game', () => {
     expect(fixture.nativeElement.querySelector('.private-card .allies')?.textContent).toContain(
       'NOX',
     );
-    expect(fixture.nativeElement.querySelector('.action-panel').textContent).toContain(
-      'dipakai bersama rekan',
-    );
 
     game.phase = 'tribunal';
     game.me = { ...game.me, ability: null, can_act: false, can_vote: true };
@@ -671,7 +793,7 @@ describe('Game', () => {
   });
 
   // MALAM: pilihan Hostage rekan terlihat, dan target terbanyak (seri → pilihan pertama) bisa disamakan.
-  it('lists ally Hostage choices at night and offers to match them', () => {
+  it('marks ally Hostage choices on cards at night and offers to match them', () => {
     const game = snapshot().game;
     game.phase = 'night';
     game.players = ['alice', 'NOX', 'VEIL', 'bob', 'eka'].map((name) => ({ name, alive: true }));
@@ -684,14 +806,11 @@ describe('Game', () => {
     };
     component.game = game;
     const page = render();
-    expect(component.allyPlan).toEqual([
-      { name: 'NOX', target: null },
-      { name: 'VEIL', target: 'bob' },
-    ]);
     expect(component.allyTarget).toBe('bob');
     const panel = page.querySelector('.action-panel') as HTMLElement;
-    expect(panel.textContent).toContain('belum memilih');
-    expect(panel.textContent).toContain('Syndicate hanya menyandera satu orang');
+    // Baki aksi hanya berisi tombol; pilihan rekan tampil sebagai label di kartu.
+    expect(panel.querySelector('.action-copy')).toBeNull();
+    expect(panel.firstElementChild?.classList).toContain('action-buttons');
     expect(page.querySelectorAll('.player-card')[3].querySelector('.ally-pick')).not.toBeNull();
     (panel.querySelector('.ally-match') as HTMLButtonElement).click();
     expect(component.target).toBe('bob');
@@ -705,19 +824,17 @@ describe('Game', () => {
   });
 
   // ATURAN BARU: semua Hitman harus dieksekusi; Hitman menang saat warga bebas ≤ Hitman hidup.
-  it('explains the multi-Hitman win conditions in the rules and the result', () => {
+  it('explains the multi-Hitman win conditions in the guide cards and the result', () => {
     const game = snapshot().game;
     game.composition = { hitman: 2, spy: 2, stalker: 1, civilian: 5 };
     component.game = game;
+    // Tombol "?" membuka tiga kartu yang sama dengan layar persiapan, termasuk komposisi room.
     component.showRules = true;
-    const rules = (render().querySelector('.rules-modal') as HTMLElement).textContent ?? '';
-    expect(rules).toContain('2 Hitman · 2 Spy · 1 Stalker · 5 Civilian');
-    expect(rules).toContain('menang jika semua Hitman dieksekusi');
-    expect(rules).toContain('tidak lebih banyak dari Hitman yang masih hidup');
-    expect(rules).not.toContain('Hitman yang tersisa diumumkan');
-    game.hitman_remaining = 2;
-    const announced = (render().querySelector('.rules-modal') as HTMLElement).textContent ?? '';
-    expect(announced).toContain('jumlah Hitman yang tersisa diumumkan setelah setiap eksekusi');
+    const rules = render().querySelector('.rules-modal') as HTMLElement;
+    expect(rules.querySelectorAll('.prep-card').length).toBe(3);
+    expect(rules.textContent).toMatch(/2\s*Hitman/);
+    expect(rules.textContent).toMatch(/5\s*Civilian/);
+    component.showRules = false;
 
     game.phase = 'finished';
     game.winner = 'civilians';
@@ -758,23 +875,16 @@ describe('Game', () => {
     expect(render().querySelectorAll('.lineup li').length).toBe(2);
   });
 
-  // Room satu Hitman: teks Syndicate (Hostage/Gag bersama, "para Hitman") tidak ditampilkan.
+  // Room satu Hitman: teks Syndicate ("rekan", "Spy lain") tidak ditampilkan.
   it('keeps single-Hitman wording in rooms with one Hitman', () => {
     const game = snapshot().game;
     game.composition = { hitman: 1, spy: 1, stalker: 1, civilian: 2 };
     game.me.role = 'hitman';
     component.game = game;
-    component.showRules = true;
-    const rules = (render().querySelector('.rules-modal') as HTMLElement).textContent ?? '';
-    expect(rules).not.toContain('Syndicate hanya menyandera');
-    expect(rules).not.toContain('dipakai bersama');
-    expect(rules).toContain('Hitman menyandera satu pemain per malam');
-    expect(component.guide.map((item) => item.text).join(' ')).not.toMatch(/Para Hitman|bersama/);
     expect(component.roleHelp['hitman']).not.toContain('Syndicate');
     expect(component.roleHelp['spy']).not.toContain('Spy lain');
 
     game.composition = { hitman: 2, spy: 2, stalker: 1, civilian: 3 };
-    expect(component.guide.find((item) => item.title === 'Malam')?.text).toContain('Para Hitman');
     expect(component.roleHelp['hitman']).toContain('Syndicate');
     expect(component.roleHelp['spy']).toContain('Spy lain');
   });
@@ -797,12 +907,8 @@ describe('Game', () => {
     ];
     game.me.ally_actions = [{ name: 'NOX', target: 'eka' }];
     component.game = game;
-    expect(component.allyPlan).toEqual([{ name: 'NOX', target: 'eka' }]);
-    expect(render().textContent).not.toContain('Pilihanmu berbeda dengan rekan');
-    // Setelah pilihan sendiri dikunci ke target lain, Hitman diberi tahu aturan target terbanyak.
     game.me.can_act = false;
     game.me.action = { ability: 'hostage', target: 'bob' };
-    expect(render().textContent).toContain('Pilihanmu berbeda dengan rekan');
     const pick = render().querySelector('.ally-pick') as HTMLElement;
     expect(pick.textContent).toContain('◆ Incaran');
     expect(pick.querySelector('.sr-only')?.textContent).toContain('Hostage pilihan rekan: NOX');
@@ -815,7 +921,7 @@ describe('Game', () => {
       ready: true,
       detail: 'AI siap.',
       progress: 1,
-      starts_in: 12,
+      starts_in: Math.max(0, 40 - elapsed),
       max_wait: 80,
       agreed: 0,
       required: 2,
@@ -837,23 +943,22 @@ describe('Game', () => {
       .mockReturnValue(of(preparing()));
     component.code = 'ABC123';
     component.refresh();
-    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play');
+    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play', 4000);
     component.toggleRole();
-    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'reveal');
+    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'reveal', 4000);
     component.refresh(); // belum 4 detik: polling biasa agar layar tetap mengikuti server
-    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play');
+    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play', 4000);
     now += 4000;
     component.refresh(); // server belum mencatat: kirim ulang
-    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'reveal');
+    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'reveal', 4000);
     request.mockReturnValue(of(preparing(true)));
     now += 4000;
     component.refresh();
     now += 4000;
     component.refresh(); // sudah tercatat: kembali polling biasa
-    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play');
-    expect(component.notice).toBe('');
+    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play', 4000);
     expect(render().querySelector('.splash')?.textContent).toContain(
-      'Menunggu 1 pemain membuka kartu role',
+      'Ronde 1 dimulai dalam 37 detik',
     );
   });
 
@@ -874,26 +979,193 @@ describe('Game', () => {
     expect(component.error).toBe('');
     expect(component.busy).toBe(false);
     component.refresh(); // polling berikutnya tetap GET dan membawa fase terbaru
-    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play');
+    expect(request).toHaveBeenLastCalledWith('ABC123', undefined, 'play', 4000);
     expect(component.game?.phase).toBe('day');
   });
 
-  // KARTU ROLE: setelah 10 detik belum dibuka, layar meredup dan kartu besar minta diketuk.
-  it('dims the screen after ten seconds until the role card is opened', () => {
-    component.game = preparing(false, 9).game;
+  // KARTU ROLE: ajakan membuka kartu hanya pada sepuluh detik terakhir.
+  it('keeps the prompted card visible for three seconds after opening it', () => {
+    vi.useFakeTimers();
+    try {
+      component.game = preparing(false, 29).game;
+      expect(component.revealPrompt).toBe(false);
+      component.game = preparing(false, 30).game;
+      expect(component.revealPrompt).toBe(true);
+      const nudge = render().querySelector('.reveal-nudge') as HTMLElement;
+      expect(nudge.textContent).toContain('Ketuk kartumu');
+      vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(preparing(false, 30)));
+      (nudge.querySelector('.role-flip') as HTMLButtonElement).click();
+      expect(component.revealRole).toBe(true);
+      expect(render().querySelector('.reveal-nudge .role-flip')?.classList).toContain('open');
+      expect(render().querySelector('#nudge-title')?.textContent).toContain('Role kamu: Hitman');
+      vi.advanceTimersByTime(2999);
+      expect(render().querySelector('.reveal-nudge')).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(component.readingRole).toBe(false);
+      expect(component.revealPrompt).toBe(false);
+      // Sudah tercatat di server (mis. setelah memuat ulang halaman): tidak ditegur lagi.
+      component.revealRole = false;
+      component.game = preparing(true, 30).game;
+      expect(component.revealPrompt).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('holds the last player’s role before showing the game and start curtain', () => {
+    vi.useFakeTimers();
+    try {
+      const request = vi
+        .spyOn(TestBed.inject(GameService), 'request')
+        .mockReturnValue(of(preparing(false, 34)));
+      component.code = 'ABC123';
+      component.refresh();
+      request.mockReturnValue(of(snapshot()));
+      (render().querySelector('.reveal-nudge .role-flip') as HTMLButtonElement).click();
+      expect(component.game?.phase).toBe('day');
+      expect(component.showPreparation).toBe(true);
+      expect(component.transition).toBeNull();
+      expect(render().querySelector('.hud')).toBeNull();
+      const card = render().querySelector('.reveal-nudge .role-flip') as HTMLButtonElement;
+      expect(card.classList).toContain('open');
+      expect(card.disabled).toBe(true);
+      component.toggleRole();
+      expect(component.revealRole).toBe(true);
+
+      vi.advanceTimersByTime(2000);
+      const latest = snapshot();
+      latest.game.server_time = 102;
+      request.mockReturnValue(of(latest));
+      component.refresh();
+      expect(component.seconds).toBe(18);
+      expect(component.showPreparation).toBe(true);
+      expect(component.transition).toBeNull();
+      vi.advanceTimersByTime(999);
+      expect(component.showPreparation).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(component.showPreparation).toBe(false);
+      expect(component.transition?.phase).toBe('start');
+      expect(render().querySelector('.hud')).not.toBeNull();
+      expect(component.revealRole).toBe(true);
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not add another delay when a role was read before the match starts', () => {
+    vi.useFakeTimers();
+    try {
+      const request = vi
+        .spyOn(TestBed.inject(GameService), 'request')
+        .mockReturnValue(of(preparing()));
+      component.code = 'ABC123';
+      component.refresh();
+      component.toggleRole();
+      vi.advanceTimersByTime(3000);
+      expect(component.readingRole).toBe(false);
+      expect(component.showPreparation).toBe(true);
+      component.toggleRole();
+      component.toggleRole();
+      expect(component.readingRole).toBe(false);
+      request.mockReturnValue(of(snapshot()));
+      component.refresh();
+      expect(component.showPreparation).toBe(false);
+      expect(component.transition?.phase).toBe('start');
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('automatically opens an unread card at five seconds and preserves the reading time', () => {
+    vi.useFakeTimers();
+    try {
+      const request = vi
+        .spyOn(TestBed.inject(GameService), 'request')
+        .mockReturnValue(of(preparing(false, 34)));
+      component.code = 'ABC123';
+      component.refresh();
+      expect(component.revealRole).toBe(false);
+      request.mockReturnValue(of(preparing(false, 35)));
+      component.refresh();
+      expect(component.revealRole).toBe(true);
+      expect(component.readingRole).toBe(true);
+      expect(render().querySelector('.reveal-nudge .role-flip')?.classList).toContain('open');
+      component.refresh();
+      expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'reveal', 4000);
+      vi.advanceTimersByTime(3000);
+      request.mockReturnValue(of(preparing(true, 38)));
+      component.refresh();
+      component.toggleRole();
+      component.refresh();
+      expect(component.revealRole).toBe(false); // Do not reopen a card the player has already read.
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses the fallback countdown when AI is not ready', () => {
+    const state = preparing(false, 80).game;
+    state.preparation!.ready = false;
+    state.preparation!.starts_in = null;
+    state.preparation!.max_wait = 11;
+    component.game = state;
     expect(component.revealPrompt).toBe(false);
-    component.game = preparing(false, 10).game;
+    state.preparation!.max_wait = 10;
     expect(component.revealPrompt).toBe(true);
-    const nudge = render().querySelector('.reveal-nudge') as HTMLElement;
-    expect(nudge.textContent).toContain('Ketuk kartumu');
-    vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(preparing(false, 10)));
-    (nudge.querySelector('.role-flip') as HTMLButtonElement).click();
-    expect(component.revealRole).toBe(true);
-    expect(render().querySelector('.reveal-nudge')).toBeNull();
-    // Sudah tercatat di server (mis. setelah memuat ulang halaman): tidak ditegur lagi.
-    component.revealRole = false;
-    component.game = preparing(true, 30).game;
-    expect(component.revealPrompt).toBe(false);
+  });
+
+  it('opens the role after reconnect if the last five seconds were missed', () => {
+    vi.useFakeTimers();
+    try {
+      const request = vi
+        .spyOn(TestBed.inject(GameService), 'request')
+        .mockReturnValue(of(preparing(false, 28)));
+      component.code = 'ABC123';
+      component.refresh();
+      request.mockReturnValue(of(snapshot()));
+      component.refresh();
+      expect(component.revealRole).toBe(true);
+      expect(component.showPreparation).toBe(true);
+      vi.advanceTimersByTime(3000);
+      expect(component.showPreparation).toBe(false);
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels the role-reading timer when the game component is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      component.game = preparing().game;
+      component.toggleRole();
+      expect(component.readingRole).toBe(true);
+      fixture.destroy();
+      vi.advanceTimersByTime(3000);
+      expect(component.readingRole).toBe(false);
+      expect(component.transition).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows action buttons directly without the discussion heading or explanation', () => {
+    component.game = snapshot().game;
+    component.game.me = { ...component.game.me, role: 'civilian', can_act: false, ability: null };
+    const panel = render().querySelector('.action-panel') as HTMLElement;
+    expect(panel.firstElementChild?.classList).toContain('action-buttons');
+    expect(panel.querySelector('.skip-button')).not.toBeNull();
+    expect(panel.textContent).not.toContain('Diskusi siang');
+    expect(panel.textContent).not.toContain('Bicara di chat:');
+    expect(panel.querySelector('.action-text')).toBeNull();
+
+    component.game.me.can_act = true;
+    component.game.me.ability = 'gag';
+    expect(render().querySelector('.action-buttons .green')?.textContent).toContain('Gag Order');
+    expect(render().querySelector('.action-buttons .skip-button')).not.toBeNull();
   });
 
   // TRANSISI: dari layar persiapan, tirai "Ronde 1 dimulai" menutup splash lalu membuka meja.
@@ -1036,8 +1308,8 @@ describe('Game', () => {
     expect(component.resultExplanation).toContain('Hitman telah tersingkir');
   });
 
-  // SIAP: tombol Siap yang langsung memulai ronde 1 tidak meninggalkan pesan "Pilihan dikunci" di meja.
-  it('does not leave a locked-choice notice when ready starts round 1', () => {
+  // SIAP: tombol Siap yang langsung memulai ronde 1 menampilkan tirai mulai.
+  it('shows the start transition when ready starts round 1', () => {
     const request = vi
       .spyOn(TestBed.inject(GameService), 'request')
       .mockReturnValue(of(preparing(true)));
@@ -1045,14 +1317,15 @@ describe('Game', () => {
     component.refresh();
     request.mockReturnValue(of(snapshot()));
     component.readyUp();
-    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'ready');
+    expect(request).toHaveBeenLastCalledWith('ABC123', { match_id: 'match-1' }, 'ready', 10000);
     expect(component.transition?.phase).toBe('start');
-    expect(component.notice).toBe('');
   });
 
   // CATATAN: panel catatan pertandingan dihapus; hasil Tribunal (publik) tampil di tirai pagi.
-  it('drops the match notes panel and shows the Tribunal verdict on the morning curtain', () => {
+  // Tribunal (mulai ronde 2) berlanjut ke malam: hasil vote tampil di tirai malam.
+  it('drops the match notes panel and shows the Tribunal verdict on the night curtain', () => {
     const state = snapshot();
+    state.game.round = 2;
     state.game.phase = 'tribunal';
     state.game.events = ['Permainan dimulai.', 'Malam selesai.'];
     const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
@@ -1066,11 +1339,16 @@ describe('Game', () => {
     const verdict = 'Tribunal mengeksekusi NOX. Role tetap dirahasiakan sampai permainan selesai.';
     const next = snapshot();
     next.game.round = 2;
-    next.game.events = [...state.game.events, verdict, 'Ronde 2: diskusi siang dimulai.'];
+    next.game.phase = 'night';
+    next.game.events = [
+      ...state.game.events,
+      verdict,
+      'Malam tiba. Chat dikunci; lakukan aksi secara rahasia.',
+    ];
     request.mockReturnValue(of(next));
     component.refresh();
     expect(component.transition).toEqual(
-      expect.objectContaining({ phase: 'day', subtitle: verdict }),
+      expect.objectContaining({ phase: 'night', subtitle: verdict }),
     );
     expect(render().querySelector('.phase-transition')?.textContent).toContain(verdict);
   });
@@ -1210,7 +1488,7 @@ describe('Game', () => {
     expect(cards[2].querySelector('.stamp-sandera')).toBeNull();
     game.me = { ...game.me, syndicate_target: undefined };
 
-    // Setelah malam, server tidak memberi tahu Hitman apakah Hostage berhasil (bisa digagalkan Guard).
+    // Setelah malam tanpa hasil dari server (backend lama tanpa syndicate_hostages): cap hilang.
     game.phase = 'tribunal';
     game.me.action = null;
     component.target = '';
@@ -1235,5 +1513,43 @@ describe('Game', () => {
     cards = render().querySelectorAll('.player-card');
     expect(cards[2].querySelector('.stamp-sandera')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.stamp-sandera').length).toBe(1);
+  });
+
+  // HASIL SANDERA (hanya Hitman): berhasil → cap tetap sampai akhir; gagal (dijaga Guard) → cap
+  // "Disandera" dicap GAGAL pada siang sesudah malamnya (sesudah tirai siang), lalu memudar lewat CSS.
+  it('keeps a successful hostage stamp and shows a fading failed stamp for the Syndicate', () => {
+    const game = snapshot().game;
+    game.players = ['alice', 'NOX', 'bob'].map((name) => ({ name, alive: true }));
+    game.phase = 'day';
+    game.round = 3;
+    game.me = {
+      ...game.me,
+      role: 'hitman',
+      action: null,
+      syndicate_hostages: [
+        { round: 1, name: 'bob', success: true },
+        { round: 2, name: 'NOX', success: false },
+      ],
+    };
+    component.game = game;
+    component.target = '';
+    let cards = render().querySelectorAll('.player-card');
+    expect(cards[2].querySelector('.stamp-sandera')?.textContent).toBe('Disandera');
+    expect(cards[2].querySelector('.player')?.classList).toContain('held');
+    expect(cards[1].querySelector('.stamp-gagal b')?.textContent).toBe('Gagal');
+    expect(cards[1].querySelector('.player')?.classList).not.toContain('held');
+    // Selama tirai siang menutup meja, cap gagal belum dipasang agar animasinya tidak terlewat.
+    component.transition = { phase: 'day', title: 'Siang', subtitle: '' };
+    expect(render().querySelectorAll('.player-card')[1].querySelector('.stamp-gagal')).toBeNull();
+    component.transition = null;
+    // Cap gagal hanya pada siang sesudah malamnya; cap berhasil tetap di fase lain.
+    game.phase = 'tribunal';
+    cards = render().querySelectorAll('.player-card');
+    expect(cards[1].querySelector('.stamp-gagal')).toBeNull();
+    expect(cards[2].querySelector('.stamp-sandera')).not.toBeNull();
+    // Warga tidak pernah menerima data ini, jadi tidak melihat cap apa pun.
+    game.phase = 'day';
+    game.me = { ...game.me, name: 'alice', role: 'civilian', syndicate_hostages: [] };
+    expect(render().querySelector('.stamp-sandera')).toBeNull();
   });
 });

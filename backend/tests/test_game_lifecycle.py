@@ -7,9 +7,9 @@ from unittest.mock import patch
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
 
-from controller.api.rooms import router
-from controller.middleware.auth import require_authenticated_user
-from services.room_service import RoomService
+from app.controller.api.rooms import router
+from app.controller.middleware.auth import require_authenticated_user
+from app.module.room_service import RoomService
 
 
 class GameLifecycleTests(unittest.TestCase):
@@ -21,9 +21,9 @@ class GameLifecycleTests(unittest.TestCase):
         app.dependency_overrides[require_authenticated_user] = lambda x_user=Header(
             "player0"
         ): SimpleNamespace(username=x_user)
-        self.enterContext(patch("controller.api.rooms.room_service", self.rooms))
-        self.enterContext(patch("controller.api.rooms.PersistenceService"))
-        self.enterContext(patch("services.match_engine.time.time", side_effect=lambda: self.now))
+        self.enterContext(patch("app.controller.api.rooms.room_service", self.rooms))
+        self.enterContext(patch("app.controller.api.rooms.PersistenceService"))
+        self.enterContext(patch("app.module.match_engine.time.time", side_effect=lambda: self.now))
         self.client = self.enterContext(TestClient(app))
 
     def create_match(self, count):
@@ -126,13 +126,14 @@ class GameLifecycleTests(unittest.TestCase):
             with self.subTest(count=count):
                 self.create_match(count)
                 for round_number in range(1, 26):
-                    for phase in ("day", "night", "tribunal"):
+                    # Ronde 1 tanpa Tribunal; ronde berikutnya siang → Tribunal → malam.
+                    urutan = ("day", "night") if round_number == 1 else ("day", "tribunal", "night")
+                    for phase in urutan:
                         view = self.state()
                         self.assertEqual((view["round"], view["phase"]), (round_number, phase))
                         self.assertIsNone(view["winner"])
                         self.advance()
                 self.assertEqual((self.state()["round"], self.state()["phase"]), (26, "day"))
-                self.advance()
                 self.advance()
                 self.execute_every_hitman()
                 self.check_result_and_leave("civilians")
@@ -152,9 +153,10 @@ class GameLifecycleTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200)
                 self.assertEqual(self.state()["phase"], "night")
                 self.advance()
+                self.assertEqual(self.advance()["phase"], "tribunal")
                 self.execute_every_hitman()
-                # Satu Hitman per Tribunal: jumlah ronde = jumlah Hitman.
-                self.assertEqual(self.state()["round"], len(self.hitmen()))
+                # Tribunal pertama di ronde 2, lalu satu Hitman per Tribunal.
+                self.assertEqual(self.state()["round"], len(self.hitmen()) + 1)
                 self.check_result_and_leave("civilians")
 
     def test_hitman_victory_finishes_at_night_when_free_citizens_match_hitmen(self):
@@ -166,6 +168,8 @@ class GameLifecycleTests(unittest.TestCase):
                 # Syndicate menang saat warga bebas tinggal sebanyak Hitman yang hidup.
                 nights = len(targets) - len(hitmen)
                 for index, target in enumerate(targets[:nights]):
+                    if index:  # ronde 2 dst: siang → Tribunal (tanpa vote) → malam
+                        self.assertEqual(self.advance()["phase"], "tribunal")
                     self.assertEqual(self.advance()["phase"], "night")
                     for hitman in hitmen:
                         self.play(hitman, target, "hostage")
@@ -173,9 +177,8 @@ class GameLifecycleTests(unittest.TestCase):
                     if index == nights - 1:
                         self.assertEqual(view["phase"], "finished")
                     else:
-                        self.assertEqual(view["phase"], "tribunal")
+                        self.assertEqual(view["phase"], "day")
                         self.assertIsNone(view["winner"])
-                        self.advance()
                 self.assertEqual(self.state()["result"]["civilians_voters"], len(hitmen))
                 self.assertEqual(self.state()["round"], nights)
                 self.check_result_and_leave("hitman")
