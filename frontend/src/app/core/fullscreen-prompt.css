@@ -1,6 +1,6 @@
 :host {
   display: block;
-  font-family: var(--font-hand, Arial, sans-serif);
+  font-family: var(--font-hand, var(--font-body));
 }
 
 .fullscreen-control {
@@ -22,14 +22,14 @@
   background: var(--desk-chip-bg);
   color: var(--desk-text);
   box-shadow: var(--shadow-control);
-  font: 16px/1 var(--font-hand, Arial, sans-serif);
+  font: 16px/1 var(--font-hand, var(--font-body));
   cursor: pointer;
 }
 .fullscreen-toggle:hover:not(:disabled) {
   background: var(--desk-chip-bg-hover);
 }
 .fullscreen-toggle span[aria-hidden='true'] {
-  font: 20px/1 Arial, sans-serif;
+  font: 20px/1 var(--font-body);
 }
 .fullscreen-toggle:disabled {
   opacity: 0.65;
@@ -50,7 +50,7 @@
   border-radius: 7px;
   background: #4a1710;
   color: #fff0e6;
-  font: 12px/1.25 var(--font-hand, Arial, sans-serif);
+  font: 12px/1.25 var(--font-hand, var(--font-body));
   text-align: right;
 }
 

@@ -121,7 +121,7 @@
   top: 92%;
   left: 50%;
   color: #5a321b;
-  font: 400 clamp(13px, 1.25cqw, 18px) / 1 'Patrick Hand', cursive;
+  font: 400 clamp(13px, 1.25cqw, 18px) / 1 var(--font-hand);
   letter-spacing: 0.02em;
   white-space: nowrap;
   transform: translateX(-50%) rotate(-3deg);

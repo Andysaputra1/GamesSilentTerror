@@ -18,7 +18,7 @@ Mulai dari **src/styles.css**, bagian DESIGN TOKENS:
 
 Scrollbar semua halaman bergaya papan kayu (`::-webkit-scrollbar` di akhir **src/styles.css**). Chromium mengabaikan gaya itu pada elemen yang memakai `scrollbar-width` atau `scrollbar-color`, jadi jangan pasang kedua properti itu di komponen; Firefox mendapat warna kayu lewat blok `@supports not selector(::-webkit-scrollbar)`.
 
-Font Fraunces (judul) dan Patrick Hand (tulisan tangan) disimpan sendiri di
+Font Fraunces (judul), Indie Flower (tulisan tangan), dan Tuffy (UI) disimpan sendiri di
 `public/assets/fonts` (lisensi OFL di folder yang sama) dan didaftarkan lewat `@font-face`
 di awal **src/styles.css**, sehingga tampil tanpa internet atau layanan pihak ketiga.
 
@@ -32,8 +32,8 @@ Tidak ada style inline di template Main atau Lobby.
 CSS diformat multiline; bagian responsive ada di bawah file.
 
 Halaman **game** memakai bahasa visual login (meja kayu, kertas 9-slice
-`register-paper.png`, papan `btn-wood.png`, tombol kayu/kulit, font Fraunces dan
-Patrick Hand) dan selalu satu layar (100dvh) tanpa scroll halaman; hanya isi panel
+`register-paper.png`, papan `btn-wood.png`, tombol kayu/kulit, font Fraunces,
+Indie Flower, dan Tuffy) dan selalu satu layar (100dvh) tanpa scroll halaman; hanya isi panel
 yang bergulir. Gayanya dibagi lima berkas karena batas 12 kB per stylesheet komponen:
 `game.css` (token `--pad`/`--game-gap`, kertas, papan, tombol, HUD, panel kiri, kartu role),
 `game-table.css` (papan tersangka, kartu pemain, efek vote, baki aksi, chat, tab HP),

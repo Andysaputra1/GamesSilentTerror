@@ -2,8 +2,8 @@
    Silent Terror — halaman game (persiapan, meja permainan, hasil, kuesioner)
 
    Bahasa visual mengikuti halaman login: meja kayu, kertas sobek (9-slice
-   register-paper), papan kayu, tombol aset kayu/kulit, dan font Fraunces +
-   Patrick Hand. Halaman permainan selalu satu layar (100dvh) tanpa scroll;
+   register-paper), papan kayu, tombol aset kayu/kulit, dan font Fraunces,
+   Indie Flower, serta Tuffy. Halaman permainan selalu satu layar (100dvh) tanpa scroll;
    yang boleh bergulir hanya isi panel (chat, catatan, kuesioner).
    ========================================================================== */
 
@@ -20,7 +20,6 @@
   --green: #3f6b3a;
   --gold: #e8c073;
   --font-display: 'Fraunces', Georgia, serif;
-  --font-hand: 'Patrick Hand', cursive;
   --pad: clamp(10px, 1.6vw, 22px);
   --game-gap: clamp(10px, 1.4vw, 20px);
   display: block;

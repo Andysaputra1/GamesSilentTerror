@@ -24,7 +24,7 @@ import { backendUrl } from '../../core/backend-url';
       padding: 24px;
       color: #dce4ef;
       background: #0c1017;
-      font-family: Inter, Segoe UI, Arial, sans-serif;
+      font-family: var(--font-body);
       text-align: center;
     }
     section { max-width: 30rem; }

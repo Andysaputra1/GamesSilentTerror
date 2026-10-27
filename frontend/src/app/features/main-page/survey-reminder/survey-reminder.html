@@ -52,8 +52,13 @@
     >
       <header class="survey-dialog__head">
         <div>
-          <p>Kuesioner singkat · ruangan {{ active.room_code }}</p>
-          <h2 id="survey-dialog-title">Bagaimana permainanmu?</h2>
+          <p class="survey-dialog__eyebrow">
+            <span aria-hidden="true">◆</span> Catatan akhir · Ruang {{ active.room_code }}
+          </p>
+          <h2 id="survey-dialog-title">Setiap permainan punya cerita.</h2>
+          <p class="survey-dialog__intro">
+            Bagikan pengalamanmu dan bantu penelitian NPC Silent Terror.
+          </p>
         </div>
         <button #closeButton class="survey-dialog__close" type="button" (click)="close()">
           <span>Tutup</span><b aria-hidden="true">×</b>
@@ -62,16 +67,16 @@
       <div class="survey-dialog__body">
         @switch (state) {
           @case ('loading') {
-            <p class="survey-dialog__note">Memuat pertanyaan…</p>
+            <p class="survey-dialog__note" role="status">Menyiapkan catatan pertandinganmu…</p>
           }
           @case ('error') {
             <p class="survey-dialog__note" role="alert">{{ error }}</p>
           }
           @case ('done') {
             <div class="survey-dialog__done" role="status">
-              <span aria-hidden="true">🎉</span>
-              <b>Terima kasih!</b>
-              <p>Jawabanmu membantu penelitian NPC Silent Terror.</p>
+              <span aria-hidden="true">✓</span>
+              <b>Catatanmu sudah diterima.</b>
+              <p>Terima kasih! Jawabanmu membantu penelitian NPC Silent Terror.</p>
             </div>
           }
           @default {

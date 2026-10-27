@@ -737,23 +737,34 @@
           } @else {
             <section class="survey" aria-labelledby="survey-title">
               <header class="survey-head">
-                <p class="hand">Kuesioner singkat · untuk penelitian</p>
-                <h2 id="survey-title">Bagaimana pertandingan tadi?</h2>
+                <div class="survey-heading">
+                  <p class="survey-eyebrow">
+                    <span aria-hidden="true">◆</span> Catatan akhir pertandingan
+                  </p>
+                  <h2 id="survey-title">Setiap permainan punya cerita.</h2>
+                  <p class="survey-intro">
+                    Bagikan pengalamanmu dan bantu penelitian NPC Silent Terror.
+                  </p>
+                </div>
+                <div class="survey-room">
+                  <span>Ruang permainan</span>
+                  <b>{{ code }}</b>
+                </div>
               </header>
               <div class="survey-body">
                 @switch (surveyState) {
                   @case ('loading') {
-                    <p class="hint">Memuat pertanyaan…</p>
+                    <p class="survey-note" role="status">Menyiapkan catatan pertandinganmu…</p>
                   }
                   @case ('unavailable') {
-                    <p class="hint">{{ surveyError }}</p>
+                    <p class="survey-note" role="alert">{{ surveyError }}</p>
                   }
                   @case ('done') {
-                    <div class="survey-done">
-                      <span aria-hidden="true">✉</span>
-                      <p class="survey-thanks">
-                        Terima kasih! Jawabanmu sudah tersimpan untuk penelitian.
-                      </p>
+                    <div class="survey-done" role="status">
+                      <span class="survey-done-icon" aria-hidden="true">✓</span>
+                      <h3>Catatanmu sudah diterima.</h3>
+                      <p>Terima kasih! Jawabanmu membantu penelitian NPC Silent Terror.</p>
+                      <small>Kamu bisa melihat kembali meja atau melanjutkan ke lobby.</small>
                     </div>
                   }
                   @default {
@@ -768,9 +779,15 @@
                 }
               </div>
               <footer class="survey-foot">
-                <button type="button" class="text-link" (click)="showResult()">← Pengumuman</button>
-                <button type="button" class="text-link" (click)="showBoard()">Lihat meja</button>
-                <a class="text-link" routerLink="/lobby">Kembali ke lobby</a>
+                <button type="button" class="survey-nav" (click)="showResult()">
+                  <span aria-hidden="true">←</span> Pengumuman
+                </button>
+                <div class="survey-foot-links">
+                  <button type="button" class="survey-nav" (click)="showBoard()">Lihat meja</button>
+                  <a class="survey-nav survey-nav-lobby" routerLink="/lobby"
+                    >Kembali ke lobby <span aria-hidden="true">↗</span></a
+                  >
+                </div>
               </footer>
             </section>
           }

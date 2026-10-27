@@ -59,15 +59,29 @@ export class SurveyForm {
     this.answers = { ...this.answers, [question.id]: { text } };
   }
 
+  private answered(question: SurveyQuestion): boolean {
+    const answer = this.answers[question.id];
+    return question.kind === 'stars' || question.kind === 'scale'
+      ? answer?.value !== undefined
+      : !!answer?.text?.trim();
+  }
+
+  get requiredCount(): number {
+    return this.survey.questions.filter((question) => question.required).length;
+  }
+
+  get answeredCount(): number {
+    return this.survey.questions.filter((question) => question.required && this.answered(question))
+      .length;
+  }
+
+  get progress(): number {
+    return this.requiredCount ? (this.answeredCount / this.requiredCount) * 100 : 100;
+  }
+
   // Tombol kirim aktif setelah semua pertanyaan wajib dijawab.
   get complete(): boolean {
-    return this.survey.questions.every((question) => {
-      const answer = this.answers[question.id];
-      if (!question.required) return true;
-      return question.kind === 'stars' || question.kind === 'scale'
-        ? answer?.value !== undefined
-        : !!answer?.text?.trim();
-    });
+    return this.answeredCount === this.requiredCount;
   }
 
   // Kirim sekali; skala dan pertanyaan wajib divalidasi ulang di backend.

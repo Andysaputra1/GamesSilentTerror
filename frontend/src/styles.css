@@ -1,4 +1,4 @@
-/* FONTS: Fraunces (judul) dan Patrick Hand (tulisan tangan) dipakai login dan game.
+/* FONTS: Fraunces (judul), Indie Flower (tulisan tangan), dan Tuffy (UI).
    Disimpan sendiri di public/assets/fonts (lisensi OFL ada di folder yang sama) agar tetap
    tampil tanpa internet/pihak ketiga; latin-ext hanya diunduh jika ada hurufnya. */
 @font-face {
@@ -23,25 +23,118 @@
     U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Patrick Hand';
+  font-family: 'Indie Flower';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/assets/fonts/patrick-hand-latin.woff2') format('woff2');
+  src: url('/assets/fonts/indie-flower-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Indie Flower';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/indie-flower-latin.woff2') format('woff2');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
 @font-face {
-  font-family: 'Patrick Hand';
+  font-family: 'Tuffy';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/assets/fonts/patrick-hand-latin-ext.woff2') format('woff2');
+  src: url('/assets/fonts/tuffy-regular-latin-ext.woff2') format('woff2');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
     U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-regular-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-italic-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-italic-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-italic-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-italic-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* DESIGN TOKENS: edit these to tune every page consistently. */
@@ -58,7 +151,7 @@
   --layout-gap: clamp(20px, 3vw, 40px);
   --content-width: 1200px;
   --radius-panel: 22px;
-  --font-body: 'Segoe UI', Arial, sans-serif;
+  --font-body: 'Tuffy', 'Segoe UI', sans-serif;
 }
 *,
 *::before,
@@ -306,7 +399,7 @@ a {
    .stamp-label: label cap tinta di atas kertas; ukurannya lewat --stamp-size. */
 :root {
   --font-display: 'Fraunces', Georgia, serif;
-  --font-hand: 'Patrick Hand', cursive;
+  --font-hand: 'Indie Flower', cursive;
   --desk-text: #fff3dc;
   --desk-muted: rgb(255 232 190 / 0.82);
   --desk-chip-bg: rgb(43 20 8 / 0.62);
@@ -318,9 +411,7 @@ a {
   --danger: #8f2a1c;
   --danger-hover: #a8321f;
   --radius-control: 10px;
-  --shadow-control:
-    inset 0 1px 0 rgb(255 236 200 / 0.14),
-    0 3px 8px rgb(15 5 1 / 0.35);
+  --shadow-control: inset 0 1px 0 rgb(255 236 200 / 0.14), 0 3px 8px rgb(15 5 1 / 0.35);
 }
 .desk-chip,
 .danger-button {
@@ -526,7 +617,7 @@ a {
 .boot-loader__tagline {
   margin: 0;
   color: #f2dbb0;
-  font: 1.05em / 1 'Patrick Hand', cursive;
+  font: 1.05em / 1 var(--font-hand);
   letter-spacing: 0.05em;
   text-shadow: 0 0.08em 0 rgb(34 16 6 / 0.8);
 }
@@ -542,8 +633,7 @@ a {
   border: 1px solid #d9c49b;
   border-radius: 6px;
   background:
-    repeating-linear-gradient(0deg, transparent 0 27px, rgb(122 86 50 / 0.09) 27px 28px),
-    #f6e7c8;
+    repeating-linear-gradient(0deg, transparent 0 27px, rgb(122 86 50 / 0.09) 27px 28px), #f6e7c8;
   box-shadow:
     0 10px 22px rgb(14 6 2 / 0.5),
     inset 0 0 26px rgb(150 105 55 / 0.25);
@@ -566,7 +656,11 @@ a {
   aspect-ratio: 1;
   border: 5px solid #3d2416;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), rgb(200 225 240 / 0.18) 60%);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgb(255 255 255 / 0.55),
+    rgb(200 225 240 / 0.18) 60%
+  );
   box-shadow:
     0 4px 10px rgb(14 6 2 / 0.35),
     inset 0 0 0 2px rgb(232 192 115 / 0.7);
@@ -587,7 +681,7 @@ a {
 .boot-loader__hint {
   margin: 0;
   color: #f2dbb0;
-  font: 20px/1 'Patrick Hand', cursive;
+  font: 20px/1 var(--font-hand);
   letter-spacing: 0.06em;
   text-shadow: 0 2px 3px #241006;
 }
