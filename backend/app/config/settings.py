@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -17,8 +16,6 @@ PROJECT_DIR = BACKEND_DIR.parent
 
 # Jalur rantai penulis kalimat NPC yang dipakai game (bagian dari JALUR_PENULIS notebook npc_nlg).
 JALUR_PENULIS_NPC = ("openrouter", "tautan")
-# Jalur Claude yang sudah dihapus: diabaikan bila masih ada di .env atau konfigurasi tersimpan.
-JALUR_PENULIS_LAMA = ("claude_bedrock", "claude_api")
 # penyedia/model (mis. qwen/qwen3-14b); segmen tidak boleh diawali titik agar path URL tetap lurus.
 POLA_MODEL_OPENROUTER = re.compile(r"[a-z0-9][a-z0-9._-]*/[A-Za-z0-9_:-][A-Za-z0-9._:-]*")
 
@@ -33,7 +30,9 @@ class Settings(MySQLSettings):
     )
 
     app_name: str = "Shadow Heist Python Backend"
-    app_environment: str = "development"
+    # /docs, /redoc, dan /openapi.json. Produksi mematikannya (API_DOCS=false di docker-compose.azure.yml) karena
+    # memuat peta semua endpoint panel; lokal tetap aktif.
+    api_docs: bool = True
     panel_encryption_key: SecretStr | None = None
     panel_username: str = "administrator"
     panel_password_hash: SecretStr | None = None
@@ -51,10 +50,7 @@ class Settings(MySQLSettings):
     cors_origins: str = "http://localhost:4200,http://127.0.0.1:4200"
     ai_provider: Literal["api", "docker"] = "api"
     ollama_base_url: str = "http://localhost:11435"
-    ollama_model: str = "qwen3:8b"
-    ollama_timeout_seconds: float = Field(default=180.0, gt=0)
-    ollama_max_output_tokens: int = Field(default=160, ge=1, le=2000)
-    ollama_context_length: int = Field(default=2048, ge=512)
+    ollama_model: str = "qwen3:14b"
 
     @field_validator("ollama_model", mode="before")
     @classmethod
@@ -73,21 +69,15 @@ class Settings(MySQLSettings):
             raise ValueError("OLLAMA_MODEL harus 4, 8, atau 14.")
         return models[selected]
 
-    openai_timeout_seconds: float = Field(default=30.0, gt=0)
-    openai_max_output_tokens: int = Field(default=320, ge=64, le=2_000)
-    intent_model_path: Path = BACKEND_DIR / "artifacts" / "svm" / "intent_classifier.pkl"
 
-    # OTAK NPC (hasil ekspor notebook skripsi): metode penalaran, penulis kalimat, dan lokasi IndoBERT.
-    # campuran = bot dalam satu room dibagi bergiliran ke fuzzy, utility, dan behavior tree.
-    npc_method: Literal["campuran", "fuzzy", "utility", "bt", "llm"] = "campuran"
+    # OTAK NPC: penulis kalimat dan lokasi IndoBERT (kode bot di app/bot/).
     # otomatis = rantai penulis LLM (urutan di bawah, bisa diubah di panel), semua gagal → templat;
-    # templat = tanpa LLM sama sekali; claude = nilai lama, diperlakukan seperti otomatis.
-    npc_writer: Literal["otomatis", "claude", "templat"] = "otomatis"
+    # templat = tanpa LLM sama sekali.
+    npc_writer: Literal["otomatis", "templat"] = "otomatis"
     # Prioritas awal rantai penulis: OpenRouter → LLM sendiri lewat link (Docker/tunnel).
     npc_writer_order: str = ",".join(JALUR_PENULIS_NPC)
     # Model OpenRouter penulis kalimat; kosong = openrouter_model (qwen/qwen3-14b).
     npc_openrouter_model: str = ""
-    npc_validate_nlg: bool = True
     npc_intent_model_dir: Path | None = None
     npc_target_model_dir: Path | None = None
     npc_nlu_device: Literal["cpu", "cuda"] = "cpu"
@@ -104,7 +94,6 @@ class Settings(MySQLSettings):
     # VALIDATOR: daftar jalur dipisah koma tanpa duplikat; nama yang tidak dikenal ditolak saat startup.
     def validate_writer_order(cls, value: object) -> str:
         jalur = [j.strip() for j in str(value or "").split(",") if j.strip()]
-        jalur = [j for j in jalur if j not in JALUR_PENULIS_LAMA]
         if not set(jalur) <= set(JALUR_PENULIS_NPC) or len(set(jalur)) != len(jalur):
             raise ValueError("NPC_WRITER_ORDER hanya boleh berisi " + ", ".join(JALUR_PENULIS_NPC))
         return ",".join(jalur)
@@ -120,8 +109,6 @@ class Settings(MySQLSettings):
 
     auth_session_hours: int = Field(default=24, ge=1, le=24 * 30)
 
-    default_room_code: str = "local-lobby"
-
     # Pilih kunci bawaan atau kustom sesuai konfigurasi panel tanpa fallback diam-diam.
     @property
     def openrouter_api_key_value(self) -> str | None:
@@ -133,15 +120,10 @@ class Settings(MySQLSettings):
         return key.get_secret_value().strip() or None if key else None
 
     @property
-    # PROPERTY: pecah konfigurasi CORS menjadi daftar origin browser yang diizinkan.
+    # Mengubah pengaturan CORS dari satu teks menjadi daftar alamat web.
+    # Dipakai di 3 tempat (Socket.IO, middleware CORS, login Google), jadi rumusnya cukup ditulis sekali.
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
-@lru_cache
-# FUNCTION CACHE: buat konfigurasi tervalidasi sekali, lalu gunakan ulang hasilnya.
-def get_settings() -> Settings:
-    return Settings()
-
-
-settings = get_settings()
+settings = Settings()

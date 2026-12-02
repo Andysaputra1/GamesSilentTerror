@@ -9,11 +9,11 @@ from unittest.mock import patch
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
 
-from app.controller.api.rooms import router
-from app.controller.middleware.auth import require_authenticated_user
-from app.module.match_engine import PREPARATION_MIN_SECONDS, Match, snapshot_berlabel
-from app.module.npc_service import npc_context
-from app.module.room_service import RoomService
+from app.controllers.rooms import router
+from app.middleware.auth import require_authenticated_user
+from app.game.match_engine import PREPARATION_MIN_SECONDS, Match, snapshot_berlabel
+from app.services.room_service import RoomService
+from tests.palsu.bot_lobby import isi_kursi_bot
 
 RAHASIA = " Role tetap dirahasiakan sampai permainan selesai."
 KUNCI_PUBLIK = {"name", "label", "alive", "skin_id"}
@@ -123,7 +123,9 @@ class LeaveEngineTests(unittest.TestCase):
         tally = {row["target"]: row["voters"] for row in view["tribunal_votes"]}
         self.assertEqual((tally["civilian"], tally["hitman"]), ([], ["stalker"]))
         self.game.vote("spy", "civilian2")
-        self.game.tick(self.game.deadline)  # seri: tanpa eksekusi, lanjut ke malam
+        self.game.tick(self.game.deadline)  # seri: waktu ditambah sekali
+        self.assertEqual(self.game.phase, "tribunal")
+        self.game.tick(self.game.deadline)  # masih seri: tanpa eksekusi, lanjut ke malam
         self.assertEqual((self.game.round, self.game.phase, self.game.winner), (1, "night", None))
 
     def test_last_hitman_leaving_ends_the_game_for_the_civilians(self):
@@ -206,7 +208,7 @@ class LeavePreparationAndBotTests(unittest.TestCase):
         match.mark_ai_ready(now=2)
         match.leave("bob", now=5)
         prep = match.snapshot("alice")["preparation"]
-        self.assertEqual((prep["required"], prep["unrevealed"]), (1, 0))
+        self.assertEqual(prep["required"], 1)
         match.tick(PREPARATION_MIN_SECONDS)  # waktu baca minimal lewat; tidak menunggu kartu bob
         self.assertEqual(match.phase, "day")
 
@@ -233,7 +235,7 @@ class LeaveRoomTests(unittest.TestCase):
         self.rooms = RoomService()
         self.room = self.rooms.create("alice")
         self.rooms.join(self.room.code, "bob")
-        self.rooms.set_bot(self.room.code, "alice", True)
+        isi_kursi_bot(self.rooms, self.room.code, "alice")
         self.rooms.start(self.room.code, "alice")
         self.match = self.room.match
         roles = {"NOX": "hitman", "ECHO": "spy", "VEIL": "stalker"}
@@ -276,38 +278,31 @@ class LeaveRoomTests(unittest.TestCase):
         self.assertNotIn(self.room.code, self.rooms.rooms)
 
     def test_npc_views_show_the_left_player_as_not_alive(self):
-        from app.module.npc_brain.generated import otak_bt, otak_fuzzy, otak_utility
+        from app.bot import ingatan as ingatan_bot
 
         self.rooms.leave(self.room.code, "alice")
-        context = npc_context(self.match, "NOX")
-        self.assertIn({"name": "alice", "alive": False}, context["players"])
-        self.assertNotIn("alice", context["legal_actions"]["gag"])
         snapshot = snapshot_berlabel(self.match.snapshot("NOX"), self.match.labels)
         alice = next(p for p in snapshot["players"] if p["name"] == "alice")
         self.assertEqual((alice["alive"], alice["left"]), (False, True))
-        for modul in (otak_fuzzy, otak_utility, otak_bt):
-            with self.subTest(modul=modul.__name__):
-                view = modul.Ingatan("NOX").sinkron_snapshot(snapshot, time.time())
-                self.assertIn({"nama": "alice", "hidup": False}, view["pemain"])
+        view = ingatan_bot.Ingatan("NOX").sinkron_snapshot(snapshot, time.time())
+        self.assertIn({"nama": "alice", "hidup": False, "sandera": None}, view["pemain"])
 
     def test_bot_memory_records_leaver_without_tribunal_blame(self):
-        from app.module.npc_brain.generated import otak_bt, otak_fuzzy, otak_utility
+        from app.bot import ingatan as ingatan_bot
 
         sebelum = snapshot_berlabel(self.match.snapshot("ECHO"), self.match.labels)
         self.rooms.leave(self.room.code, "alice")
         sesudah = snapshot_berlabel(self.match.snapshot("ECHO"), self.match.labels)
-        for modul in (otak_fuzzy, otak_utility, otak_bt):
-            with self.subTest(modul=modul.__name__):
-                ingatan = modul.Ingatan("ECHO")
-                ingatan.sinkron_snapshot(sebelum, time.time())
-                view = ingatan.sinkron_snapshot(sesudah, time.time())
-                # Keluar bukan eksekusi Tribunal: tidak ada bukti "mendorong eksekusi warga" untuk siapa pun.
-                self.assertEqual(ingatan.eksekusi, [])
-                self.assertEqual(ingatan.keluar, [{"ronde": 1, "pemain": "alice", "hitman": None}])
-                tabel, _ = modul.hitung_bukti(ingatan, view)
-                self.assertTrue((tabel["dorong_salah_eksekusi"] == 0).all())
-                # Room 1 Hitman dan game berlanjut: yang keluar pasti bukan Hitman.
-                self.assertIn("alice", modul.pengetahuan_peran(ingatan, view)["bersih"])
+        ingatan = ingatan_bot.Ingatan("ECHO")
+        ingatan.sinkron_snapshot(sebelum, time.time())
+        view = ingatan.sinkron_snapshot(sesudah, time.time())
+        # Keluar bukan eksekusi Tribunal: tidak ada bukti "mendorong eksekusi warga" untuk siapa pun.
+        self.assertEqual(ingatan.eksekusi, [])
+        self.assertEqual(ingatan.keluar, [{"ronde": 1, "pemain": "alice", "hitman": None}])
+        tabel, _ = ingatan_bot.hitung_bukti(ingatan, view)
+        self.assertTrue((tabel["ikut_salah_eksekusi"] == 0).all())
+        # Room 1 Hitman dan game berlanjut: yang keluar pasti bukan Hitman.
+        self.assertIn("alice", ingatan_bot.pengetahuan_peran(ingatan, view)["pasti_orang_baik"])
 
     def test_http_leave_returns_left_twice_and_rejects_outsiders(self):
         app = FastAPI()
@@ -316,7 +311,7 @@ class LeaveRoomTests(unittest.TestCase):
             "alice"
         ): SimpleNamespace(username=x_user)
         base = f"/api/rooms/{self.room.code}"
-        with patch("app.controller.api.rooms.room_service", self.rooms), TestClient(app) as client:
+        with patch("app.controllers.rooms.room_service", self.rooms), TestClient(app) as client:
             for _ in range(2):
                 response = client.post(base + "/leave", headers={"x-user": "alice"})
                 self.assertEqual((response.status_code, response.json()), (200, {"left": True}))

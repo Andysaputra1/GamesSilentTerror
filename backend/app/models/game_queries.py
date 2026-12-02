@@ -1,4 +1,4 @@
-"""Game SQL functions. Related writes share a transaction supplied by the service."""
+"""Fungsi SQL game. Penulisan yang saling terkait memakai satu transaksi dari service."""
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -21,33 +21,33 @@ def ensure_room(database: Session, room_code: str) -> int:
     )
 
 
+# Catat ruangan baru sebagai lobby. Hasil 0 berarti kodenya sudah pernah dipakai di arsip.
+def insert_lobby_room(database: Session, room_code: str) -> int:
+    return database.execute(
+        text("INSERT IGNORE INTO game_sessions(room_code,phase) VALUES(:code,'lobby')"),
+        {"code": room_code},
+    ).rowcount
+
+
 # QUERY UPSERT: pastikan pemain tercatat sekali dalam ruangan, lalu kembalikan ID pemain.
 def ensure_player(database: Session, room_id: int, username: str) -> int:
-    params = {"room_id": room_id, "username": username}
+    nilai_sql = {"room_id": room_id, "username": username}
     database.execute(
         text("""
         INSERT INTO players (game_session_id, username, display_name, role, status)
         VALUES (:room_id, :username, :username, 'civilian', 'active')
         ON DUPLICATE KEY UPDATE id = id
     """),
-        params,
+        nilai_sql,
     )
     return int(
         database.execute(
             text("""
         SELECT id FROM players WHERE game_session_id = :room_id AND username = :username
     """),
-            params,
+            nilai_sql,
         ).scalar_one()
     )
-
-
-# QUERY UPDATE: ubah status pemain berdasarkan ID dan kembalikan jumlah baris terpengaruh.
-def update_player_status(database: Session, player_id: int, status: str):
-    return database.execute(
-        text("UPDATE players SET status = :status WHERE id = :player_id"),
-        {"player_id": player_id, "status": status},
-    ).rowcount
 
 
 # QUERY INSERT: simpan pesan (pemain atau bot) dan kembalikan ID pesan. Kolom lama intent/suspicion_score
@@ -60,13 +60,13 @@ def insert_message(
     username: str,
     message: str,
 ) -> int:
-    sql = text("""
+    perintah_sql = text("""
         INSERT INTO chat_messages (game_session_id, player_id, sender_name, message)
         VALUES (:room_id, :player_id, :username, :message)
     """)
     return int(
         database.execute(
-            sql,
+            perintah_sql,
             {
                 "room_id": room_id,
                 "player_id": player_id,
@@ -77,20 +77,12 @@ def insert_message(
     )
 
 
-# QUERY UPDATE: ubah fase ruangan yang ditunjuk ID; tidak menjalankan engine ronde.
-def set_phase(database: Session, room_id: int, phase: str):
-    return database.execute(
-        text("UPDATE game_sessions SET phase = :phase WHERE id = :room_id"),
-        {"room_id": room_id, "phase": phase},
-    ).rowcount
-
-
 # Lengkapi pesan tersimpan dengan konteks pertandingan, ronde, dan fase.
-def set_message_context(database, message_id, *, sender_kind, context, reply_to_id=None):
+def set_message_context(database, message_id, *, sender_kind, context):
     database.execute(
         text("""
         UPDATE chat_messages SET sender_kind=:sender_kind, match_id=:match_id,
-            round_number=:round_number, phase=:phase, reply_to_id=:reply_to_id
+            round_number=:round_number, phase=:phase
         WHERE id=:id
     """),
         dict(
@@ -99,6 +91,24 @@ def set_message_context(database, message_id, *, sender_kind, context, reply_to_
             match_id=context.get("match_id"),
             round_number=context.get("round_number"),
             phase=context.get("phase"),
-            reply_to_id=reply_to_id,
         ),
+    )
+
+
+# Simpan bacaan NLU satu pesan (kolom migrasi V9).
+def set_message_nlu(database, message_id, nlu):
+    database.execute(
+        text("UPDATE chat_messages SET nlu=:nlu WHERE id=:id"),
+        {"id": message_id, "nlu": nlu},
+    )
+
+
+# Simpan jejak checker; jejak ber-ID sama ditimpa.
+def save_checker_trace(database, trace_id, room_code, trace):
+    database.execute(
+        text("""
+            INSERT INTO checker_traces(id,room_code,trace) VALUES(:id,:room,:trace)
+            ON DUPLICATE KEY UPDATE trace=:trace
+        """),
+        {"id": trace_id, "room": room_code, "trace": trace},
     )

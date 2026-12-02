@@ -1,446 +1,208 @@
-/* Shared by the post-match debrief and the survey reminder dialog. */
+/* Formulir survei akhir. Warna sama dengan layar akhir game; variabel diulang di :host karena
+   komponen ini juga dipakai di halaman Main (di luar .match-shell). */
 :host {
-  --survey-ink: #343b31;
-  --survey-muted: #6b7162;
-  --survey-olive: #4c5d43;
-  --survey-line: #deddd1;
   display: block;
-  color: var(--survey-ink);
-  font: 14px/1.5 var(--font-body);
+  --ink: #422719;
+  --cream: #fff7e5;
+  --green: #3f6b3a;
+  --line: rgb(139 90 43 / 0.45);
 }
-
-.survey-progress {
-  margin-bottom: 24px;
-}
-
-.progress-copy {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 10px;
-}
-
-.progress-label {
-  color: var(--survey-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-}
-
-.progress-count {
-  color: var(--survey-muted);
-  font-size: 12px;
-}
-
-.progress-count b {
-  color: var(--survey-olive);
-  font-weight: 700;
-}
-
-.progress-track {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #e5e3d8;
-}
-
-.progress-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--survey-olive);
-  transition: width 200ms ease;
-}
-
-.question-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.survey-question {
-  min-width: 0;
-  margin: 0;
-  padding: 20px;
-  border: 1px solid var(--survey-line);
+/* Sama dengan pesan galat di meja permainan. */
+.alert {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #9a6a32;
   border-radius: 10px;
-  background: rgb(255 255 250 / 0.68);
-  transition: border-color 160ms ease;
+  background: #ffebc1;
+  color: #382417;
 }
-
-.survey-question.question-answered {
-  border-color: #b6c0aa;
+.survey-question {
+  margin: 0;
+  padding: 10px 0 14px;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
 }
-
-.question-wide {
-  grid-column: 1 / -1;
-}
-
-/* Float the legend into the card while retaining native fieldset semantics. */
 .survey-question legend {
-  float: left;
   display: flex;
   align-items: baseline;
-  gap: 9px;
-  width: 100%;
-  min-height: 52px;
-  margin-bottom: 16px;
+  gap: 8px;
   padding: 0;
+  font: 700 16px/1.35 var(--font-display);
+  color: var(--ink);
 }
-
-.survey-question legend + * {
-  clear: both;
+.survey-question legend small {
+  font: 14px var(--font-hand);
+  color: #7a5230;
 }
-
 .q-number {
   flex: none;
-  color: #8b6848;
-  font: 600 12px/1.5 var(--font-body);
-  font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 13px;
 }
-
-.q-prompt {
-  font: 600 16px/1.5 var(--font-display);
-  overflow-wrap: anywhere;
-}
-
-.optional-label {
-  flex: none;
-  margin-left: auto;
-  color: var(--survey-muted);
-  font: 11px/1.5 var(--font-body);
-}
-
-.question-wide legend {
-  min-height: auto;
-}
-
 .scale {
-  display: grid;
-  grid-template-columns: repeat(var(--rating-columns, 6), minmax(0, 1fr));
-  gap: 6px;
-}
-
-.rating-option {
-  position: relative;
-  min-width: 0;
-  cursor: pointer;
-}
-
-/* Native radios preserve arrow-key navigation and a single tab stop per group. */
-.rating-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-}
-
-.rating-tile {
   display: flex;
-  min-height: 60px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border: 1px solid #dddcd0;
-  border-radius: 7px;
-  background: #f8f7f0;
-  color: #68705f;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.scale button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fffaf0;
+  color: var(--ink);
+  font: 800 16px var(--font-display);
+  cursor: pointer;
   transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    transform 160ms ease;
+    transform 0.15s ease,
+    background 0.15s ease;
 }
-
-.rating-star {
-  width: 23px;
-  height: 23px;
-  fill: #d8d5c5;
-  stroke: #b9b8aa;
-  stroke-width: 1;
-  stroke-linejoin: round;
-  transition: fill 160ms ease;
+.scale button:hover {
+  transform: translateY(-2px);
 }
-
-.rating-value {
-  font-size: 17px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.scale button.selected {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--cream);
 }
-
-.stars .rating-value {
-  font-size: 10px;
-  font-weight: 500;
+.scale.stars {
+  gap: 2px;
 }
-
-.rating-option.selected .rating-tile {
-  border-color: #aebba1;
-  background: #eaf0e3;
-  color: var(--survey-olive);
+.scale.stars button {
+  min-width: 42px;
+  border: 0;
+  background: transparent;
+  color: #cbb28c;
+  font-size: 34px;
+  line-height: 1;
 }
-
-.rating-option.selected .rating-star {
-  fill: var(--survey-olive);
-  stroke: var(--survey-olive);
+.scale.stars button:hover {
+  transform: scale(1.18) rotate(-6deg);
 }
-
-.rating-input:checked + .rating-tile {
-  border-color: var(--survey-olive);
-  box-shadow: inset 0 0 0 1px var(--survey-olive);
-  background: #e4ebda;
-  color: #35452e;
+.scale.stars button.selected {
+  color: #e3a43a;
+  background: transparent;
+  text-shadow: 0 2px 0 #8c5a12;
 }
-
-.rating-input:focus-visible + .rating-tile {
-  outline: 2px solid var(--survey-olive);
-  outline-offset: 3px;
-}
-
 .scale-labels {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  margin: 10px 0 0;
-  color: var(--survey-muted);
-  font-size: 10px;
-  line-height: 1.5;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 6px 0 0;
+  font: 15px var(--font-hand);
+  color: #7a5230;
 }
-
-.scale-labels span {
-  max-width: 48%;
-}
-
-.scale-labels span:last-child {
-  text-align: right;
-}
-
-.scale-labels b {
-  margin-right: 3px;
-  font-weight: 600;
-}
-
 .choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+  margin-top: 8px;
 }
-
 .choices label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 1px solid var(--survey-line);
-  border-radius: 7px;
-  background: #f8f7f0;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #fffaf0;
+  font: 16px var(--font-hand);
   cursor: pointer;
 }
-
 .choices label:has(input:checked) {
-  border-color: var(--survey-olive);
-  background: #eaf0e3;
+  border-color: var(--green);
+  background: #e3eed6;
 }
-
-.choices label:has(input:focus-visible) {
-  outline: 2px solid var(--survey-olive);
-  outline-offset: 3px;
-}
-
 .choices input {
-  accent-color: var(--survey-olive);
+  accent-color: var(--green);
 }
-
 textarea {
   display: block;
   width: 100%;
-  min-height: 104px;
-  margin: 0;
-  padding: 12px 14px;
-  resize: vertical;
-  border: 1px solid #d5d5c7;
-  border-radius: 7px;
-  background: #fcfbf6;
-  color: var(--survey-ink);
-  font: 14px/1.7 var(--font-body);
-}
-
-textarea::placeholder {
-  color: #6b7162;
-}
-
-textarea:focus {
-  border-color: var(--survey-olive);
-  outline: 2px solid rgb(76 93 67 / 0.18);
-  outline-offset: 1px;
-}
-
-.comment-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
   margin-top: 8px;
-  color: var(--survey-muted);
-  font-size: 11px;
+  padding: 2px 10px;
+  resize: vertical;
+  border: 1.5px solid rgb(139 90 43 / 0.5);
+  border-radius: 0.35em;
+  outline: 0;
+  background:
+    repeating-linear-gradient(transparent 0 27px, rgb(139 90 43 / 0.22) 27px 28px), #fffaf0;
+  color: var(--ink);
+  font: 18px/28px var(--font-hand);
 }
-
+textarea:focus {
+  border-color: #8c3f2b;
+  box-shadow: 0 0 0 0.16em rgb(140 63 43 / 0.22);
+}
 .counter {
-  flex: none;
-  font-size: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-.alert {
-  margin: 18px 0 0;
-  padding: 12px 16px;
-  border: 1px solid #d7aa95;
-  border-radius: 7px;
-  background: #fbefe6;
-  color: #813d27;
-}
-
-.submit-area {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--survey-line);
-}
-
-.submit-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--survey-muted);
-  font-size: 11px;
-}
-
-.submit-note svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  color: var(--survey-olive);
-}
-
-.submit-note b {
   display: block;
-  margin-bottom: 2px;
-  color: var(--survey-ink);
+  margin-top: 2px;
+  text-align: right;
   font-size: 12px;
-  font-weight: 600;
+  color: #7a5230;
 }
-
+/* Tautan kecil untuk mengosongkan jawaban pertanyaan opsional. */
+.clear-answer {
+  display: block;
+  margin: 6px 0 0 auto;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #7a5230;
+  font: 14px var(--font-hand);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.incomplete-note {
+  margin: 12px 0 0;
+  text-align: center;
+  font: 15px var(--font-hand);
+  color: #8c3f2b;
+}
+/* Papan kayu hijau, sama dengan .wood-button.green di meja permainan (gaya Game tidak menembus
+   komponen ini). */
 .submit-survey {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
   min-height: 46px;
-  padding: 12px 22px;
-  border: 1px solid var(--survey-olive);
-  border-radius: 7px;
-  background: var(--survey-olive);
-  color: #fffdf4;
-  box-shadow: 0 3px 6px rgb(45 56 36 / 0.12);
-  font: 600 13px/1.5 var(--font-body);
-  transition:
-    background 160ms ease,
-    transform 160ms ease;
+  margin: 16px auto 6px;
+  padding: 0.65em 1.5em;
+  border: 0;
+  background: url('/assets/buttons/btn-greenwood.png') center / 100% 100% no-repeat;
+  color: var(--cream);
+  font: 800 15px/1.15 var(--font-display);
+  letter-spacing: 0.03em;
+  text-shadow:
+    0 0.08em 0 rgb(30 14 6 / 0.75),
+    0 0.12em 0.2em rgb(0 0 0 / 0.35);
+  filter: drop-shadow(0 0.25em 0.3em rgb(20 9 3 / 0.4));
+  cursor: pointer;
+  transition: transform 0.18s ease;
 }
-
-.submit-survey svg {
-  width: 18px;
-  height: 18px;
+.submit-survey:hover:not(:disabled) {
+  transform: translateY(-2px);
 }
-
-.submit-survey:focus-visible {
-  outline: 2px solid var(--survey-olive);
-  outline-offset: 4px;
-}
-
 .submit-survey:disabled {
-  border-color: #d8dcd0;
-  background: #e1e5d9;
-  color: #6c7662;
-  box-shadow: none;
+  opacity: 0.55;
+  filter: grayscale(0.35);
+  cursor: not-allowed;
 }
-
-.survey-question:disabled {
-  opacity: 0.65;
-}
-
-@media (hover: hover) {
-  .rating-option:hover .rating-tile {
-    border-color: var(--survey-olive);
-    background: #f0f2e9;
-    transform: translateY(-2px);
-  }
-
-  .submit-survey:hover:not(:disabled) {
-    background: #3b4c33;
-    transform: translateY(-1px);
-  }
-}
-
-@media (max-width: 780px) {
-  .survey-progress {
-    margin-bottom: 18px;
-  }
-
-  .progress-copy {
-    gap: 6px;
-  }
-
-  .progress-label {
-    font-size: 9px;
-  }
-
-  .question-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .survey-question {
-    padding: 16px;
-  }
-
-  .survey-question legend {
-    min-height: auto;
-    margin-bottom: 16px;
-  }
-
-  .q-prompt {
-    font-size: 16px;
-  }
-
-  .submit-area {
-    gap: 18px;
-    margin-top: 20px;
-  }
-
-  .submit-survey {
-    width: 100%;
-  }
-
-  textarea {
-    font-size: 16px;
-  }
-}
-
-@media (max-width: 360px) {
-  .survey-question {
-    padding: 12px;
-  }
-
-  .scale {
-    gap: 4px;
+/* Target sentuh tablet dan HP: seluruh label pilihan bisa diketuk. */
+@media (max-width: 1099px) {
+  .choices label,
+  .clear-answer {
+    min-height: 44px;
   }
 }

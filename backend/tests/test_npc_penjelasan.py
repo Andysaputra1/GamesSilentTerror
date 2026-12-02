@@ -1,5 +1,5 @@
-"""Penjelasan keputusan bot untuk panel checker: isi per metode, toleransi data rusak, batas ukuran,
-penyimpanan di trace, dan akses hanya lewat panel admin.
+"""Penjelasan keputusan bot untuk panel checker: isi penalaran fuzzy, toleransi data rusak, batas ukuran,
+penyimpanan di trace, jejak lama metode yang sudah diarsipkan, dan akses hanya lewat panel admin.
 
 Otak memakai modul hasil ekspor notebook dengan NLU pengganti (tanpa IndoBERT), sama seperti
 tests/test_npc_brain.py.
@@ -16,16 +16,27 @@ import pandas as pd
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.module.checker_service import CheckerService, checker_service
-from app.module.match_engine import Match
-from app.module.npc_brain.penjelasan import BATAS_BYTE, batasi, jelaskan, lengkapi, ringkas, ukuran
-from app.module.npc_service import NPCService
-from app.module.room_service import RoomService
+from app.services.checker_service import CheckerService, checker_service
+from app.game.match_engine import Match
+from app.bot.penjelasan import (
+    BATAS_BYTE,
+    _sistem_fuzzy,
+    batasi,
+    jelaskan,
+    lengkapi,
+    ringkas,
+    ukuran,
+)
+from app.bot.bot_controller import NPCService
+from app.services.room_service import RoomService
+from tests.palsu.bot_lobby import isi_kursi_bot
+from tests.palsu.arsip_palsu import arsip_bot_palsu
 from tests.test_npc_brain import AKSI_RAHASIA, runtime_siap
 
 
-# Satu pertandingan bot singkat: kumpulkan penjelasan lengkap setiap langkah yang menghasilkan jejak.
-def kumpulkan(runtime, seed=3, jumlah=6, ronde_maks=3):
+# Satu pertandingan bot singkat: kumpulkan penjelasan lengkap setiap langkah yang menghasilkan jejak. Seed dipilih supaya
+# pertandingan memuat vote, Hostage, dan Guard; sejak seri Hostage diacak, seed 3 berakhir tanpa satu vote pun.
+def kumpulkan(runtime, seed=4, jumlah=6, ronde_maks=3):
     nama = ["NOX", "ECHO", "VEIL", "RAVEN", "ASH", "DUSK"][:jumlah]
     match = Match([], nama, rng=random.Random(seed), now=0.0)
     runtime.siapkan_pertandingan(match, f"PJ{seed}")
@@ -37,20 +48,19 @@ def kumpulkan(runtime, seed=3, jumlah=6, ronde_maks=3):
                 otak = runtime.otak_bot(match.id, bot)
                 if not match.players[bot].alive or match.winner:
                     continue
-                view, hasil, konteks = runtime.langkah(
-                    otak, match.snapshot(bot), t + durasi * k / 4
-                )
+                waktu = t + durasi * k / 4
+                view, hasil, konteks = runtime.langkah(otak, match.snapshot(bot), waktu)
                 npc, tulisan, penolakan = hasil["npc_decision"], None, None
                 try:
                     if hasil["nlg"] is not None:
                         tulisan = runtime.tulis(otak, hasil["nlg"], konteks)
-                        match.add_message(bot, tulisan["teks"])
+                        match.add_message(bot, tulisan["teks"], now=waktu)
                         runtime.catat_chat(otak, view, hasil["rencana_chat"], tulisan["teks"])
                     if npc["action"] == "vote":
                         match.vote(bot, npc["target"])
+                        runtime.catat_vote(otak, view, hasil["rencana_vote"])
                     elif npc["action"] in AKSI_RAHASIA:
                         match.act(bot, npc["action"], npc["target"])
-                        runtime.catat_aksi(otak, match.round, npc["action"], npc["target"])
                 except ValueError as error:
                     penolakan = str(error)
                 if tulisan or npc["action"] != "wait" or penolakan:
@@ -71,10 +81,9 @@ class PenjelasanMetodeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.langkah = {}
-        for metode in ("fuzzy", "utility", "bt"):
-            runtime = runtime_siap(metode)
-            cls.langkah[metode] = kumpulkan(runtime)
-            runtime.tutup()
+        runtime = runtime_siap()
+        cls.langkah["fuzzy"] = kumpulkan(runtime)
+        runtime.tutup()
 
     def test_every_trace_is_small_serializable_and_matches_the_engine_decision(self):
         for metode, langkah in self.langkah.items():
@@ -108,23 +117,6 @@ class PenjelasanMetodeTests(unittest.TestCase):
         self.assertIn("keyakinan_vote", {s["nama"] for s in sistem})
         self.assertTrue(any(b.get("hierarki") for b in blok))
 
-    def test_utility_shows_considerations_weights_and_noisy_or_components(self):
-        blok = blok_penalaran(self.langkah["utility"])
-        kolom = [b["kandidat"]["kolom"] for b in blok if b.get("kandidat")]
-        self.assertIn(["aksi", "target", "bobot", "pertimbangan", "utilitas"], kolom)
-        self.assertTrue(any("utilitas" in k and "pilihan" in k for k in kolom))  # vote vs abstain
-        self.assertTrue(any(b.get("komponen") for b in blok))
-
-    def test_behavior_tree_shows_the_evaluated_path_and_red_flags(self):
-        blok = blok_penalaran(self.langkah["bt"])
-        jalur = [b for b in blok if b.get("jalur")]
-        self.assertTrue(jalur)
-        for b in jalur:
-            self.assertIn(b["status_akar"], {"SUKSES", "GAGAL", "BERJALAN"})
-            self.assertEqual(b["jalur"]["kolom"], ["node", "jenis", "status"])
-            self.assertEqual(b["jalur"]["baris"][-1][1], "aksi")  # jalur berakhir di aksi terpilih
-        self.assertTrue(any(b.get("bendera") for b in blok))
-
     def test_role_specific_tables_for_hitman_and_spy(self):
         semua = [p for langkah in self.langkah.values() for *_, p in langkah]
         hitman = [p for p in semua if p["bot"]["role"] == "hitman" and p.get("khusus_peran")]
@@ -144,8 +136,57 @@ class PenjelasanMetodeTests(unittest.TestCase):
         self.assertIn(f"vote → {npc['target']}", r["keputusan"])
         self.assertIsNone(ringkas(None))
 
+    # Hostage dan Guard tidak punya sistem fuzzy, tetapi tetap tampil di daftar jejak dan membawa nilainya.
+    def test_hostage_and_guard_show_a_plain_value_without_fuzzy_system(self):
+        for aksi in ("hostage", "guard"):
+            with self.subTest(aksi=aksi):
+                semua = [x for langkah in self.langkah.values() for x in langkah]
+                _, npc, _, p = next(x for x in semua if x[1]["action"] == aksi)
+                blok = p["penalaran"]["aksi"]
+                self.assertEqual(blok["sistem"], [])
+                self.assertIn(f"{aksi} → {npc['target']} (nilai ", blok["hasil"])
+                self.assertIn("Tanpa sistem fuzzy", blok["catatan"])
+                self.assertIn("prioritas", blok["kandidat"]["kolom"])
+                self.assertIn(f"{aksi} → {npc['target']}", ringkas(p)["keputusan"])
+
 
 class PenjelasanToleransiTests(unittest.TestCase):
+    def test_only_gag_peek_and_chat_actions_map_to_a_fuzzy_system(self):
+        semua = dict.fromkeys(("gag", "intip", "tuduh", "h_tuduh", "bela_orang"))
+        modul = SimpleNamespace(SEMUA_SISTEM=semua)
+        for aksi, peran, sistem in (("gag", "hitman", "gag"), ("peek", "stalker", "intip"),
+                                    ("tuduh", "hitman", "h_tuduh"), ("tuduh", "spy", "tuduh"),
+                                    ("bela_orang", "hitman", "bela_orang"), ("hostage", "hitman", None),
+                                    ("guard", "spy", None), ("bela_diri", "hitman", None),
+                                    ("jawab", "civilian", None)):  # fmt: skip
+            with self.subTest(aksi=aksi, peran=peran):
+                self.assertEqual(_sistem_fuzzy(modul, aksi, peran), sistem)
+
+    # Gali tersangka tanpa nilai, walau kandidat lain dengan target sama dinilai sistem: panel menjelaskannya sebagai cadangan.
+    def test_gali_tersangka_is_explained_as_a_fallback_without_a_system(self):
+        bot = SimpleNamespace(
+            nama="NOX", metode="fuzzy", persona="santai", peran="civilian", langkah=1
+        )
+        view = {"ronde": 2, "fase": "day", "saya": {"nama": "NOX", "role": "civilian"}}
+        hasil = {
+            "jejak_chat": pd.DataFrame([
+                {"aksi": "tanya_info", "jenis": "pemain_diam", "sistem": "ajak_bicara", "target": "ASH",
+                 "prioritas": 15.0, "input": {"diam": 1.0, "kecurigaan": 0.15}},
+                {"aksi": "tanya_info", "jenis": "gali_tersangka", "sistem": None, "target": "ASH",
+                 "prioritas": None, "input": {}},
+            ]),  # fmt: skip
+            "rencana_chat": {"kirim": True, "aksi": "tanya_info", "jenis": "gali_tersangka",
+                             "target": "ASH", "skor": None, "alasan": ["ASH aneh."]},  # fmt: skip
+        }
+        modul = SimpleNamespace(SEMUA_SISTEM={"ajak_bicara": {"input": ("diam", "kecurigaan")}})
+        p = jelaskan(bot, modul, view, hasil)
+        blok = p["penalaran"]["chat"]
+        self.assertEqual(p["keputusan"]["chat"]["jenis"], "gali_tersangka")
+        self.assertEqual(blok["sistem"], [])
+        self.assertEqual(blok["hasil"], "tanya_info → ASH")
+        self.assertIn("Tanpa nilai", blok["catatan"])
+        self.assertIn("jenis", blok["kandidat"]["kolom"])
+
     def test_missing_columns_and_empty_traces_do_not_raise(self):
         bot = SimpleNamespace(
             nama="NOX", metode="fuzzy", persona="santai", peran="civilian", langkah=1
@@ -173,7 +214,7 @@ class PenjelasanToleransiTests(unittest.TestCase):
             def to_dict(self, *_):
                 raise RuntimeError("rusak")
 
-        bot = SimpleNamespace(nama="NOX", metode="utility", persona="kalem", peran="spy", langkah=2)
+        bot = SimpleNamespace(nama="NOX", metode="fuzzy", persona="kalem", peran="spy", langkah=2)
         p = jelaskan(bot, None, {"saya": {"nama": "NOX", "role": "spy"}}, {"tabel": TabelRusak()})
         self.assertIsNone(p["tersangka"])
         self.assertTrue(any("tersangka" in c for c in p["catatan"]))
@@ -191,7 +232,7 @@ class PenjelasanToleransiTests(unittest.TestCase):
         rencana = {"kirim": True, "aksi": "tuduh", "intent": "offend", "target": "ASH",
                    "alasan": ["ASH vote aneh."]}  # fmt: skip
         payload = {"pembicara": "NOX", "aksi": "tuduh", "intent": "offend", "target": "ASH",
-                   "klaim": False, "bukti": ["ASH vote aneh."], "gaya": "santai", "batasan": [],
+                   "bukti": ["ASH vote aneh."],
                    "cadangan": "Aku makin curiga sama ASH."}  # fmt: skip
         p = lengkapi({"bot": {"nama": "NOX"}, "catatan": []}, {"action": "wait", "target": None},
                      rencana, None, None, ditunda=True,
@@ -206,9 +247,9 @@ class PenjelasanToleransiTests(unittest.TestCase):
     def test_oversized_explanations_are_trimmed_below_the_limit(self):
         besar = {"kolom": ["pemain", "catatan"], "baris": [[f"P{i}", "x" * 200] for i in range(80)]}
         p = {"versi": 1, "bot": {"nama": "NOX"}, "catatan": [], "tersangka": besar,
-             "penalaran": {"chat": {"judul": "Chat", "jenis": "bt", "hasil": "tuduh",
-                                    "jalur": {"kolom": ["node", "jenis", "status"],
-                                              "baris": [["n" * 150, "kondisi", "GAGAL"]] * 80}}}}  # fmt: skip
+             "penalaran": {"chat": {"judul": "Chat", "jenis": "fuzzy", "hasil": "tuduh",
+                                    "kandidat": {"kolom": ["aksi", "target", "prioritas"],
+                                                 "baris": [["n" * 150, "ECHO", 50]] * 80}}}}  # fmt: skip
         hasil = batasi(p)
         self.assertLessEqual(ukuran(hasil), BATAS_BYTE)
         self.assertTrue(hasil["catatan"])
@@ -227,27 +268,28 @@ class CheckerPenjelasanTests(unittest.TestCase):
         )
 
     def test_room_summary_uses_live_match_then_traces_then_archive(self):
-        runtime = runtime_siap("campuran")
+        runtime = runtime_siap()
         rooms = RoomService()
         room = rooms.create("human")
-        rooms.set_bot(room.code, "human", True)
+        isi_kursi_bot(rooms, room.code, "human")
         rooms.start(room.code, "human")
         runtime.siapkan_pertandingan(room.match, room.code)
         with (
-            patch("app.module.room_service.room_service", rooms),
-            patch("app.module.npc_brain.runtime.brain_runtime", runtime),
+            patch("app.services.room_service.room_service", rooms),
+            patch("app.bot.bot_controller.brain_runtime", runtime),
         ):
             live = CheckerService().ringkasan_room(room.code)
+            # Jejak lama boleh memuat metode yang sudah diarsipkan.
             jejak = [{"sender": "NOX", "provider": "otak:bt", "model": "persona:gaul"},
                      {"ringkas": {"bot": {"nama": "ECHO", "role": "spy", "metode": "fuzzy",
                                           "persona": "kalem"}}}]  # fmt: skip
-            with patch("app.module.checker_service._bot_arsip", return_value=[]) as arsip:
+            with patch("app.services.checker_service._bot_arsip", return_value=[]) as arsip:
                 dari_jejak = CheckerService().ringkasan_room("ARSIP1", jejak)
                 kosong = CheckerService().ringkasan_room("ARSIP2", [])
         runtime.tutup()
         self.assertEqual(live["status"], "live")
         self.assertEqual(sum(live["komposisi"].values()), len(room.match.players))
-        self.assertEqual({b["metode"] for b in live["bot"]}, {"fuzzy", "utility", "bt"})
+        self.assertEqual({b["metode"] for b in live["bot"]}, {"fuzzy"})
         self.assertTrue(all(b["persona"] and b["status"] == "aktif" for b in live["bot"]))
         self.assertEqual(dari_jejak["sumber_bot"], "jejak")
         self.assertEqual(
@@ -260,18 +302,16 @@ class CheckerPenjelasanTests(unittest.TestCase):
 
 class NPCServicePenjelasanTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.runtime = runtime_siap("bt")
+        self.runtime = runtime_siap()
         self.rooms = RoomService()
         self.room = self.rooms.create("human")
-        self.rooms.set_bot(self.room.code, "human", True)
+        isi_kursi_bot(self.rooms, self.room.code, "human")
         self.rooms.start(self.room.code, "human")
         self.match = self.room.match
         self.service = NPCService(Mock(emit=AsyncMock()), runtime=self.runtime)
-        self.enterContext(patch("app.module.npc_service.room_service", self.rooms))
-        self.persistence = self.enterContext(
-            patch("app.module.npc_service.PersistenceService")
-        ).return_value
-        self.enterContext(patch("app.module.npc_service.survey_service"))
+        self.enterContext(patch("app.bot.bot_controller.room_service", self.rooms))
+        self.persistence = self.enterContext(arsip_bot_palsu()).return_value
+        self.enterContext(patch("app.bot.bot_controller.survey_service"))
 
     async def asyncTearDown(self):
         await self.service.close()
@@ -284,15 +324,19 @@ class NPCServicePenjelasanTests(unittest.IsolatedAsyncioTestCase):
         with self.rooms.lock:
             self.match.add_message("human", "Aku curiga NOX, dia Hitman. Ayo vote NOX!")
         self.match.deadline = time.time() + 60
-        with patch("app.module.npc_service.asyncio.sleep", AsyncMock()):
+        with patch("app.bot.bot_controller.asyncio.sleep", AsyncMock()):
             otak.sibuk = True
             await self.service.brain_turn(self.room.code, self.match, otak)
         trace = checker_service.list(self.room.code, penjelasan=True)[0]
         p = trace["penjelasan"]
-        self.assertEqual((p["bot"]["nama"], p["bot"]["metode"]), ("NOX", "bt"))
+        self.assertEqual((p["bot"]["nama"], p["bot"]["metode"]), ("NOX", "fuzzy"))
         self.assertEqual(p["nlg"]["status"], "terkirim")
         self.assertEqual(p["nlg"]["teks"], self.match.messages[-1]["message"])
-        self.assertEqual(p["penalaran"]["chat"]["cabang"], "bela_diri")
+        self.assertEqual(p["keputusan"]["chat"]["aksi"], "bela_diri")
+        self.assertIsNone(p["keputusan"]["chat"]["skor"])
+        self.assertEqual(p["penalaran"]["chat"]["hasil"], "bela_diri → NOX")
+        self.assertIn("Tanpa nilai", p["penalaran"]["chat"]["catatan"])
+        self.assertNotIn("ambang", p["penalaran"]["chat"])
         self.assertIn("chat bela_diri → NOX", trace["ringkas"]["keputusan"])
         stored = self.persistence.record_trace.call_args.args[0]
         self.assertLessEqual(len(json.dumps(stored["penjelasan"]).encode()), BATAS_BYTE)
@@ -301,7 +345,7 @@ class NPCServicePenjelasanTests(unittest.IsolatedAsyncioTestCase):
 
 class PanelCheckerEndpointTests(unittest.TestCase):
     def setUp(self):
-        from app.controller.api.panel import require_panel, router
+        from app.controllers.panel import require_panel, router
 
         self.app = FastAPI()
         self.app.include_router(router)
@@ -309,7 +353,9 @@ class PanelCheckerEndpointTests(unittest.TestCase):
         self.require_panel = require_panel
         self.code = f"PJ{random.randrange(10**6):06d}"
         self.trace = checker_service.begin(self.code, "NOX", "vote")
-        self.trace.update(penjelasan={"bot": {"nama": "NOX", "role": "hitman"}},
+        # Metode "bt": jejak lama dari sebelum Behavior Tree diarsipkan harus tetap bisa dibuka.
+        self.trace.update(penjelasan={"bot": {"nama": "NOX", "role": "hitman", "metode": "bt"},
+                                      "penalaran": {"chat": {"jenis": "bt", "cabang": "tuduh"}}},
                           ringkas={"bot": {"nama": "NOX", "role": "hitman", "metode": "bt"}})  # fmt: skip
 
     def test_checker_requires_panel_session(self):
@@ -321,18 +367,20 @@ class PanelCheckerEndpointTests(unittest.TestCase):
 
     def test_list_has_room_summary_without_explanations_and_detail_has_them(self):
         self.app.dependency_overrides[self.require_panel] = lambda: "fixture-token"
-        with patch("app.controller.api.panel.transaction", return_value=[]):
+        with patch("app.services.panel_service.transaction", return_value=[]):
             data = self.client.get(f"/api/panel/checker/{self.code}").json()
         self.assertNotIn("penjelasan", data["traces"][0])
         self.assertEqual(data["room"]["bot"][0]["nama"], "NOX")
         self.assertEqual(data["room"]["sumber_bot"], "jejak")
         detail = self.client.get(f"/api/panel/checker/{self.code}/jejak/{self.trace['id']}").json()
         self.assertEqual(detail["penjelasan"]["bot"]["role"], "hitman")
+        self.assertEqual(data["room"]["bot"][0]["metode"], "bt")
+        self.assertEqual(detail["penjelasan"]["penalaran"]["chat"]["cabang"], "tuduh")
         stored = json.dumps({"id": "a" * 32, "penjelasan": {"bot": {"nama": "ECHO"}}})
-        with patch("app.controller.api.panel.transaction", return_value=stored):
+        with patch("app.services.panel_service.transaction", return_value=stored):
             arsip = self.client.get(f"/api/panel/checker/{self.code}/jejak/{'a' * 32}")
         self.assertEqual(arsip.json()["penjelasan"]["bot"]["nama"], "ECHO")
-        with patch("app.controller.api.panel.transaction", return_value=None):
+        with patch("app.services.panel_service.transaction", return_value=None):
             self.assertEqual(
                 self.client.get(f"/api/panel/checker/{self.code}/jejak/{'b' * 32}").status_code, 404
             )

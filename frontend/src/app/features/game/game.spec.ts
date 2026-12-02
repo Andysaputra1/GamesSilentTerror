@@ -42,7 +42,8 @@ describe('Game', () => {
         owner: 'alice',
         members: [member('alice')],
         bots: ['NOX'],
-        bot_enabled: true,
+        bot_count: 1,
+        bot_max: 5,
         phase: 'day',
       },
       game: {
@@ -85,7 +86,7 @@ describe('Game', () => {
     const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
     component.code = 'ABC123';
     component.refresh();
-    expect(component.seconds).toBe(20);
+    expect(component.sisaDetik).toBe(20);
     component.target = 'NOX';
     request.mockReturnValue(of({ ...state, game: { ...state.game, phase: 'night' } }));
     component.refresh();
@@ -100,7 +101,7 @@ describe('Game', () => {
     const request = vi
       .spyOn(TestBed.inject(GameService), 'request')
       .mockReturnValue(of(snapshot()));
-    component.act();
+    component.kirimPilihanTarget();
     expect(request).toHaveBeenCalledWith(
       'ABC123',
       {
@@ -133,7 +134,7 @@ describe('Game', () => {
     };
     request.mockReturnValue(of(locked));
     component.target = 'NOX';
-    component.act();
+    component.kirimPilihanTarget();
     expect(request).toHaveBeenLastCalledWith(
       'ABC123',
       expect.objectContaining({ target: 'NOX' }),
@@ -233,12 +234,12 @@ describe('Game', () => {
       .spyOn(TestBed.inject(GameService), 'request')
       .mockReturnValue(of(snapshot()));
     component.refresh();
-    expect(component.seconds).toBe(20);
+    expect(component.sisaDetik).toBe(20);
     request.mockReturnValue(new Subject<GameSnapshot>());
     component.refresh();
     sekarang.mockReturnValue(1_007_500);
-    (component as unknown as { detak(): void }).detak();
-    expect(component.seconds).toBe(13);
+    (component as unknown as { perbaruiSisaDetik(): void }).perbaruiSisaDetik();
+    expect(component.sisaDetik).toBe(13);
     sekarang.mockRestore();
   });
 
@@ -265,7 +266,7 @@ describe('Game', () => {
     const request = vi
       .spyOn(TestBed.inject(GameService), 'request')
       .mockReturnValue(throwError(() => ({ status: 400, error: { detail } })));
-    component.act();
+    component.kirimPilihanTarget();
     expect(component.error).toBe(detail);
     request.mockReturnValue(of(snapshot()));
     await new Promise((selesai) => setTimeout(selesai));
@@ -310,7 +311,7 @@ describe('Game', () => {
     vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(
       throwError(() => ({ status: 400, error: { detail: 'Fase sudah berubah.' } })),
     );
-    component.act();
+    component.kirimPilihanTarget();
     expect(component.code).toBe('ABC123');
     expect(component.game).not.toBeNull();
     expect(component.error).toBe('Fase sudah berubah.');
@@ -335,17 +336,11 @@ describe('Game', () => {
     expect((cards[1] as HTMLElement).querySelector('.voter-badges')?.getAttribute('title')).toBe(
       'Alice Wonder',
     );
-    expect(component.nama('alice')).toBe('Alice Wonder');
-    expect(component.nama('tamu')).toBe('tamu'); // snapshot lama tanpa label
-    state.game.players[1].metode = 'fuzzy';
-    expect(component.nama('NOX')).toBe('NOX · FL');
-    state.game.players[1].metode = 'utility';
-    expect(component.nama('NOX')).toBe('NOX · UA');
-    state.game.players[1].metode = 'bt';
-    expect(component.nama('NOX')).toBe('NOX · BT');
+    expect(component.ambilNamaTampilan('alice')).toBe('Alice Wonder');
+    expect(component.ambilNamaTampilan('tamu')).toBe('tamu'); // snapshot lama tanpa label
     component.target = 'NOX';
     const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
-    component.act();
+    component.kirimPilihanTarget();
     expect(request.mock.calls[0][1]).toMatchObject({ target: 'NOX' });
   });
 
@@ -380,13 +375,142 @@ describe('Game', () => {
     expect(button.textContent).not.toContain('bob123');
   });
 
-  it('only allows self target for Guard and excludes consecutive target', () => {
+  it('only allows self target for Guard and allows repeating the last target', () => {
     component.game = snapshot().game;
     expect(component.canTarget('alice')).toBe(false);
     component.game.me.ability = 'guard';
     expect(component.canTarget('alice')).toBe(true);
     component.game.me.last_guard = 'alice';
-    expect(component.canTarget('alice')).toBe(false);
+    expect(component.canTarget('alice')).toBe(true);
+    component.game.me.last_guard = 'NOX';
+    expect(component.canTarget('NOX')).toBe(true);
+  });
+
+  // SERI: waktu tambahan dari server tampil sebagai keterangan, dan timer mengikuti deadline baru.
+  it('shows the tie note and follows the extended deadline', () => {
+    const state = snapshot();
+    state.room.match_durations = { day: 120, night: 30, tribunal: 45 };
+    state.game.phase = 'tribunal';
+    state.game.round = 2;
+    state.game.me = { ...state.game.me, role: 'civilian', can_act: false, ability: null };
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    component.code = 'ABC123';
+    component.refresh();
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tribunal-extra')).toBeNull();
+    component.target = 'NOX';
+    const extended = snapshot();
+    extended.room.match_durations = state.room.match_durations;
+    extended.game = {
+      ...state.game,
+      tribunal_extra: true,
+      deadline: 130,
+      server_time: 100,
+    };
+    request.mockReturnValue(of(extended));
+    component.refresh();
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(component.sisaDetik).toBe(30);
+    expect(component.timerFraction).toBeCloseTo(30 / 45);
+    expect(component.target).toBe('NOX');
+    const note = fixture.nativeElement.querySelector('.tribunal-extra') as HTMLElement;
+    expect(note.textContent).toContain('Suara seri');
+    expect(component.chatHint).toContain('Suara seri');
+    // Penanda fase lain diabaikan.
+    component.game = { ...extended.game, phase: 'night' };
+    expect(component.tribunalExtra).toBe(false);
+  });
+
+  // REKAN SPY: tampil seperti rekan Syndicate, dengan penanda pilihan Guard rekan malam ini.
+  it('shows spy allies and their guard choices only from private data', () => {
+    const state = snapshot();
+    state.game.phase = 'night';
+    state.game.players.push({ name: 'bob', bot: false, alive: true });
+    state.game.me = {
+      ...state.game.me,
+      role: 'spy',
+      ability: 'guard',
+      spy_allies: ['NOX'],
+      spy_actions: [{ name: 'NOX', target: 'bob' }],
+    };
+    component.game = state.game;
+    component.kartuRoleTerbuka = true;
+    expect(component.isSpyAlly('NOX')).toBe(true);
+    expect(component.isSpyAlly('bob')).toBe(false);
+    expect(component.isAlly('NOX')).toBe(false);
+    expect(component.spyPicks('bob')).toEqual(['NOX']);
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('.player-card');
+    expect((cards[1] as HTMLElement).querySelector('.ally-tag')?.textContent).toContain('Rekan');
+    expect((cards[2] as HTMLElement).querySelector('.ally-pick')?.textContent).toContain('Dijaga');
+    expect(fixture.nativeElement.querySelector('.allies')?.textContent).toContain('Rekan Spy');
+    // Pilihan Guard rekan hanya saat malam; tombol Samakan khusus Hitman tidak muncul untuk Spy.
+    expect(component.allyTarget).toBe('');
+    component.game = { ...state.game, phase: 'day' };
+    expect(component.spyPicks('bob')).toEqual([]);
+  });
+
+  it('shows no spy markers without private spy data', () => {
+    const state = snapshot();
+    state.game.phase = 'night';
+    component.game = state.game;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(component.spyAllies).toEqual([]);
+    expect(fixture.nativeElement.querySelector('.ally-pick')).toBeNull();
+  });
+
+  // CHAT TIM: panel hanya bagi yang berhak; pesan lewat HTTP dengan token fase, bukan socket publik.
+  it('offers team chat only to entitled players and sends it with the phase token', () => {
+    const state = snapshot();
+    state.game.phase = 'night';
+    state.game.me = {
+      ...state.game.me,
+      can_chat: false,
+      can_team_chat: true,
+      team_messages: [{ id: 't1', sender: 'NOX', message: 'Sandera bob' }],
+    };
+    component.game = state.game;
+    component.code = 'ABC123';
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('.team-chat') as HTMLElement;
+    expect(panel.textContent).toContain('Chat tim Hitman');
+    expect(panel.querySelector('.message p')?.textContent).toBe('Sandera bob');
+    // Pesan tim tidak tercampur ke daftar diskusi meja.
+    expect(fixture.nativeElement.querySelector('.messages')?.textContent).not.toContain(
+      'Sandera bob',
+    );
+    expect(component.chatHint).toContain('Chat tim hanya terlihat oleh rekanmu');
+    const socket = { emit: vi.fn(), disconnect: vi.fn() };
+    (component as unknown as { socket: unknown }).socket = socket;
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    component.teamDraft = '   ';
+    component.sendTeamMessage();
+    expect(request).not.toHaveBeenCalled();
+    component.teamDraft = ' Ikut aku ';
+    component.sendTeamMessage();
+    expect(request).toHaveBeenCalledWith(
+      'ABC123',
+      { match_id: 'match-1', round_number: 1, phase: 'night', message: 'Ikut aku' },
+      'team-chat',
+      10000,
+    );
+    expect(component.teamDraft).toBe('');
+    expect(socket.emit).not.toHaveBeenCalled();
+    // Tanpa hak: tidak ada panel dan tidak ada permintaan.
+    request.mockClear();
+    component.game = { ...state.game, me: { ...state.game.me, can_team_chat: false } };
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.team-chat')).toBeNull();
+    expect(component.chatHint).toBe('Malam: semua chat terkunci.');
+    component.teamDraft = 'Halo';
+    component.sendTeamMessage();
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('caps voter badges at four plus overflow, retaining all names in details', () => {
@@ -474,7 +598,7 @@ describe('Game', () => {
     vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
     component.code = 'ABC123';
     component.refresh();
-    expect(component.seconds).toBe(20);
+    expect(component.sisaDetik).toBe(20);
     expect(component.timerFraction).toBeCloseTo(20 / 120);
     expect(component.timerUrgent).toBe(false);
   });
@@ -606,7 +730,6 @@ describe('Game', () => {
       agreed: 0,
       required: 1,
       consented: false,
-      bots: 1,
     };
     const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
     component.code = 'ABC123';
@@ -721,7 +844,6 @@ describe('Game', () => {
       agreed: 0,
       required: 1,
       consented: false,
-      bots: 7,
     };
     component.game = state.game;
     expect(render().querySelector('.composition')).toBeNull();
@@ -729,11 +851,10 @@ describe('Game', () => {
     state.game.composition = { hitman: 2, spy: 1, stalker: 1, civilian: 4 };
     const splash = render().querySelector('.splash') as HTMLElement;
     expect(splash.querySelectorAll('.comp-chip').length).toBe(4);
-    expect(component.compositionLabel).toBe('2 Hitman · 1 Spy · 1 Stalker · 4 Civilian');
     expect(splash.querySelectorAll('.prep-card').length).toBe(3);
     expect(splash.querySelector('.prep-target')?.textContent).toContain('Buka kartu role');
     expect(splash.querySelector('.prep-actions')?.textContent).not.toContain('Sandera');
-    component.revealRole = true;
+    component.kartuRoleTerbuka = true;
     const opened = render();
     expect(opened.querySelector('.prep-actions')?.textContent).toContain('Sandera');
     expect(opened.querySelector('.prep-target')?.textContent).toContain('bebas bersuara');
@@ -768,10 +889,14 @@ describe('Game', () => {
     game.players = ['alice', 'NOX', 'bob'].map((name) => ({ name, alive: true }));
     game.me.allies = ['NOX'];
     component.game = game;
-    component.revealRole = true;
+    component.kartuRoleTerbuka = true;
     let cards = render().querySelectorAll('.player-card');
     expect(component.canTarget('NOX')).toBe(false);
     expect(component.canTarget('bob')).toBe(true);
+    // Korban Hostage yang sudah diumumkan juga tidak bisa di-Gag atau disandera lagi.
+    game.players[2] = { name: 'bob', alive: true, hostage: true, hostage_round: 1 };
+    expect(component.canTarget('bob')).toBe(false);
+    game.players[2] = { name: 'bob', alive: true };
     expect(cards[1].querySelector('.ally-tag')?.textContent).toContain('Rekan');
     expect((cards[1].querySelector('button') as HTMLButtonElement).disabled).toBe(true);
     expect((cards[2].querySelector('button') as HTMLButtonElement).disabled).toBe(false);
@@ -875,18 +1000,37 @@ describe('Game', () => {
     expect(render().querySelectorAll('.lineup li').length).toBe(2);
   });
 
-  // Room satu Hitman: teks Syndicate ("rekan", "Spy lain") tidak ditampilkan.
+  // Room satu Hitman: teks Syndicate ("rekan", "rekan Spy") tidak ditampilkan.
   it('keeps single-Hitman wording in rooms with one Hitman', () => {
     const game = snapshot().game;
     game.composition = { hitman: 1, spy: 1, stalker: 1, civilian: 2 };
     game.me.role = 'hitman';
     component.game = game;
     expect(component.roleHelp['hitman']).not.toContain('Syndicate');
-    expect(component.roleHelp['spy']).not.toContain('Spy lain');
+    expect(component.roleHelp['spy']).not.toContain('rekan Spy');
 
     game.composition = { hitman: 2, spy: 2, stalker: 1, civilian: 3 };
     expect(component.roleHelp['hitman']).toContain('Syndicate');
-    expect(component.roleHelp['spy']).toContain('Spy lain');
+    expect(component.roleHelp['spy']).toContain('rekan Spy');
+  });
+
+  // Panduan persiapan menyebut chat tim hanya untuk role yang punya rekan di room ini.
+  it('lists team chat in the preparation guide only for roles with teammates', () => {
+    const game = snapshot().game;
+    const labels = () => component.preparationActions.map((action) => action.label);
+    component.game = game;
+    component.kartuRoleTerbuka = true;
+    game.composition = { hitman: 1, spy: 1, stalker: 1, civilian: 2 };
+    expect(labels()).not.toContain('Chat tim');
+    game.composition = { hitman: 2, spy: 2, stalker: 1, civilian: 3 };
+    for (const role of ['hitman', 'spy']) {
+      game.me.role = role;
+      expect(labels()).toContain('Chat tim');
+    }
+    for (const role of ['stalker', 'civilian']) {
+      game.me.role = role;
+      expect(labels()).not.toContain('Chat tim');
+    }
   });
 
   // Malam Hitman: rekan yang sudah mati tidak masuk rencana; beda pilihan dengan rekan diberi tahu.
@@ -926,10 +1070,7 @@ describe('Game', () => {
       agreed: 0,
       required: 2,
       consented: false,
-      bots: 1,
-      elapsed,
       revealed,
-      unrevealed: revealed ? 1 : 2,
     };
     return state;
   }
@@ -995,7 +1136,7 @@ describe('Game', () => {
       expect(nudge.textContent).toContain('Ketuk kartumu');
       vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(preparing(false, 30)));
       (nudge.querySelector('.role-flip') as HTMLButtonElement).click();
-      expect(component.revealRole).toBe(true);
+      expect(component.kartuRoleTerbuka).toBe(true);
       expect(render().querySelector('.reveal-nudge .role-flip')?.classList).toContain('open');
       expect(render().querySelector('#nudge-title')?.textContent).toContain('Role kamu: Hitman');
       vi.advanceTimersByTime(2999);
@@ -1004,7 +1145,7 @@ describe('Game', () => {
       expect(component.readingRole).toBe(false);
       expect(component.revealPrompt).toBe(false);
       // Sudah tercatat di server (mis. setelah memuat ulang halaman): tidak ditegur lagi.
-      component.revealRole = false;
+      component.kartuRoleTerbuka = false;
       component.game = preparing(true, 30).game;
       expect(component.revealPrompt).toBe(false);
     } finally {
@@ -1030,14 +1171,14 @@ describe('Game', () => {
       expect(card.classList).toContain('open');
       expect(card.disabled).toBe(true);
       component.toggleRole();
-      expect(component.revealRole).toBe(true);
+      expect(component.kartuRoleTerbuka).toBe(true);
 
       vi.advanceTimersByTime(2000);
       const latest = snapshot();
       latest.game.server_time = 102;
       request.mockReturnValue(of(latest));
       component.refresh();
-      expect(component.seconds).toBe(18);
+      expect(component.sisaDetik).toBe(18);
       expect(component.showPreparation).toBe(true);
       expect(component.transition).toBeNull();
       vi.advanceTimersByTime(999);
@@ -1046,7 +1187,7 @@ describe('Game', () => {
       expect(component.showPreparation).toBe(false);
       expect(component.transition?.phase).toBe('start');
       expect(render().querySelector('.hud')).not.toBeNull();
-      expect(component.revealRole).toBe(true);
+      expect(component.kartuRoleTerbuka).toBe(true);
     } finally {
       fixture.destroy();
       vi.useRealTimers();
@@ -1086,10 +1227,10 @@ describe('Game', () => {
         .mockReturnValue(of(preparing(false, 34)));
       component.code = 'ABC123';
       component.refresh();
-      expect(component.revealRole).toBe(false);
+      expect(component.kartuRoleTerbuka).toBe(false);
       request.mockReturnValue(of(preparing(false, 35)));
       component.refresh();
-      expect(component.revealRole).toBe(true);
+      expect(component.kartuRoleTerbuka).toBe(true);
       expect(component.readingRole).toBe(true);
       expect(render().querySelector('.reveal-nudge .role-flip')?.classList).toContain('open');
       component.refresh();
@@ -1099,7 +1240,7 @@ describe('Game', () => {
       component.refresh();
       component.toggleRole();
       component.refresh();
-      expect(component.revealRole).toBe(false); // Do not reopen a card the player has already read.
+      expect(component.kartuRoleTerbuka).toBe(false); // Do not reopen a card the player has already read.
     } finally {
       fixture.destroy();
       vi.useRealTimers();
@@ -1127,7 +1268,7 @@ describe('Game', () => {
       component.refresh();
       request.mockReturnValue(of(snapshot()));
       component.refresh();
-      expect(component.revealRole).toBe(true);
+      expect(component.kartuRoleTerbuka).toBe(true);
       expect(component.showPreparation).toBe(true);
       vi.advanceTimersByTime(3000);
       expect(component.showPreparation).toBe(false);
@@ -1185,9 +1326,9 @@ describe('Game', () => {
   // 5 DETIK TERAKHIR: angka besar hanya di fase berjalan, bukan saat persiapan, transisi, atau selesai.
   it('shows a large countdown in the last five seconds of a phase', () => {
     component.game = snapshot().game;
-    component.seconds = 6;
+    component.sisaDetik = 6;
     expect(component.finalCountdown).toBe(false);
-    component.seconds = 5;
+    component.sisaDetik = 5;
     expect(component.finalCountdown).toBe(true);
     const overlay = render().querySelector('.final-count') as HTMLElement;
     expect(overlay.getAttribute('aria-hidden')).toBe('true');
@@ -1196,9 +1337,9 @@ describe('Game', () => {
     expect(render().querySelector('.timer')?.classList).toContain('final');
     // Chat tetap bisa dipakai: overlay tidak menggantikan atau menonaktifkan input.
     expect((render().querySelector('.composer input') as HTMLInputElement).disabled).toBe(false);
-    component.seconds = 0;
+    component.sisaDetik = 0;
     expect(component.finalCountdown).toBe(false);
-    component.seconds = 3;
+    component.sisaDetik = 3;
     component.transition = { phase: 'night', title: 'Malam', subtitle: '' };
     expect(component.finalCountdown).toBe(false);
     component.transition = null;
@@ -1218,18 +1359,18 @@ describe('Game', () => {
     next.game.messages = [{ id: 'm1', sender: 'NOX', message: 'Halo' }];
     request.mockReturnValue(of(next));
     component.refresh();
-    expect(component.newBelow).toBe(1);
+    expect(component.jumlahPesanBaruDiBawah).toBe(1);
     expect(render().querySelector('.chat-jump')?.textContent).toContain('1 pesan baru');
     const own = snapshot();
     own.game.messages = [...next.game.messages, { id: 'm2', sender: 'alice', message: 'Aku?' }];
     request.mockReturnValue(of(own));
     component.refresh();
-    expect(component.newBelow).toBe(0);
+    expect(component.jumlahPesanBaruDiBawah).toBe(0);
     expect(component.chatAtBottom).toBe(true);
     component.chatAtBottom = false;
-    component.newBelow = 4;
+    component.jumlahPesanBaruDiBawah = 4;
     (render().querySelector('.chat-jump') as HTMLButtonElement).click();
-    expect([component.newBelow, component.chatAtBottom]).toEqual([0, true]);
+    expect([component.jumlahPesanBaruDiBawah, component.chatAtBottom]).toEqual([0, true]);
   });
 
   // KELUAR: konfirmasi dulu; server menandai pemain tereliminasi, lalu tab ini kembali ke menu utama.
@@ -1353,6 +1494,36 @@ describe('Game', () => {
     expect(render().querySelector('.phase-transition')?.textContent).toContain(verdict);
   });
 
+  // HASIL MALAM: tirai pagi membawa pengumuman server (korban Hostage atau tidak ada yang disandera).
+  it('shows the night result on the morning curtain', () => {
+    const state = snapshot();
+    state.game.round = 1;
+    state.game.phase = 'night';
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    component.code = 'ABC123';
+    component.refresh();
+    render();
+    for (const [event, subtitle] of [
+      [
+        'Malam selesai. NOX disandera: tidak bisa chat, vote, atau memakai skill sampai permainan selesai.',
+        'NOX disandera: tidak bisa chat, vote, atau memakai skill sampai permainan selesai.',
+      ],
+      ['Malam selesai. Malam ini tidak ada yang disandera.', 'Malam ini tidak ada yang disandera.'],
+    ]) {
+      const next = snapshot();
+      next.game.round = state.game.round + 1;
+      next.game.phase = 'day';
+      next.game.events = [event, `Ronde ${next.game.round}: diskusi siang dimulai.`];
+      request.mockReturnValue(of(next));
+      component.refresh();
+      expect(component.transition).toEqual(expect.objectContaining({ phase: 'day', subtitle }));
+      // Malam berikutnya, lalu pagi lagi dengan hasil lain.
+      state.game.round = next.game.round;
+      request.mockReturnValue(of(state));
+      component.refresh();
+    }
+  });
+
   // INTIP: hasil Peek di kartu target (di atas karakter), bertahan lintas ronde; hanya layar Stalker.
   it('keeps the Peek result on the target card across rounds, only for the Stalker', () => {
     const game = snapshot().game;
@@ -1462,8 +1633,9 @@ describe('Game', () => {
     expect(render().querySelector('.gag-tag')).toBeNull();
   });
 
-  // SANDERA: cap besar dan kartu gelap hanya untuk Hitman (target malam ini) dan korban (kartunya sendiri).
-  it('stamps the hostage only for the Hitman target and on the victim own card', () => {
+  // SANDERA: selama malam hanya Hitman yang melihat cap pada target tim; setelah malam selesai korban yang
+  // berhasil diumumkan server (players[].hostage) dan bercap untuk semua pemain sampai akhir.
+  it('stamps the night target for the Hitman and the announced hostage for everyone', () => {
     const game = snapshot().game;
     game.players = ['alice', 'NOX', 'bob'].map((name) => ({ name, alive: true }));
     game.phase = 'night';
@@ -1488,38 +1660,48 @@ describe('Game', () => {
     expect(cards[2].querySelector('.stamp-sandera')).toBeNull();
     game.me = { ...game.me, syndicate_target: undefined };
 
-    // Setelah malam tanpa hasil dari server (backend lama tanpa syndicate_hostages): cap hilang.
-    game.phase = 'tribunal';
+    // Malam berakhir tanpa korban (dijaga Guard): server tidak mengumumkan siapa pun, cap hilang.
+    game.phase = 'day';
     game.me.action = null;
     component.target = '';
     expect(render().querySelector('.stamp-sandera')).toBeNull();
 
-    // Korban melihat cap hanya di kartunya sendiri; warga lain tidak tahu siapa yang disandera.
-    game.me = { ...game.me, name: 'bob', role: 'civilian', ability: null, hostage: true };
+    // Korban diumumkan: semua pemain (juga warga) melihat cap di kartu korban saja.
+    game.players = game.players.map((player) =>
+      player.name === 'bob' ? { ...player, hostage: true, hostage_round: 1 } : player,
+    );
+    game.me = { ...game.me, name: 'NOX', role: 'civilian', ability: null };
     cards = render().querySelectorAll('.player-card');
-    expect(cards[2].querySelector('.stamp-sandera')).not.toBeNull();
+    expect(cards[2].querySelector('.stamp-sandera')?.textContent).toBe('Disandera');
+    expect(cards[2].querySelector('.player')?.classList).toContain('held');
     expect(fixture.nativeElement.querySelectorAll('.stamp-sandera').length).toBe(1);
-    game.me = { ...game.me, name: 'NOX', hostage: false };
-    expect(render().querySelector('.stamp-sandera')).toBeNull();
+    // Korban sendiri juga melihatnya di kartunya.
+    game.me = { ...game.me, name: 'bob', hostage: true };
+    expect(
+      render().querySelectorAll('.player-card')[2].querySelector('.stamp-sandera'),
+    ).not.toBeNull();
 
-    // Akhir permainan: server membuka status Hostage untuk semua pemain.
+    // Akhir permainan: cap tetap di korban, role semua pemain dibuka.
     game.phase = 'finished';
     game.winner = 'hitman';
     game.players = game.players.map((player) => ({
       ...player,
       role: player.name === 'alice' ? 'hitman' : 'civilian',
-      hostage: player.name === 'bob',
     }));
     cards = render().querySelectorAll('.player-card');
     expect(cards[2].querySelector('.stamp-sandera')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.stamp-sandera').length).toBe(1);
   });
 
-  // HASIL SANDERA (hanya Hitman): berhasil → cap tetap sampai akhir; gagal (dijaga Guard) → cap
-  // "Disandera" dicap GAGAL pada siang sesudah malamnya (sesudah tirai siang), lalu memudar lewat CSS.
+  // HASIL SANDERA: berhasil → cap publik tetap sampai akhir; gagal (dijaga Guard) → hanya Syndicate melihat
+  // cap "Disandera" dicap GAGAL pada siang sesudah malamnya (sesudah tirai siang), lalu memudar lewat CSS.
   it('keeps a successful hostage stamp and shows a fading failed stamp for the Syndicate', () => {
     const game = snapshot().game;
-    game.players = ['alice', 'NOX', 'bob'].map((name) => ({ name, alive: true }));
+    game.players = ['alice', 'NOX', 'bob'].map((name) =>
+      name === 'bob'
+        ? { name, alive: true, hostage: true, hostage_round: 1 }
+        : { name, alive: true },
+    );
     game.phase = 'day';
     game.round = 3;
     game.me = {
@@ -1547,9 +1729,220 @@ describe('Game', () => {
     cards = render().querySelectorAll('.player-card');
     expect(cards[1].querySelector('.stamp-gagal')).toBeNull();
     expect(cards[2].querySelector('.stamp-sandera')).not.toBeNull();
-    // Warga tidak pernah menerima data ini, jadi tidak melihat cap apa pun.
+    // Warga melihat cap korban yang diumumkan, tetapi tidak pernah cap gagal (target Hostage gagal rahasia).
     game.phase = 'day';
     game.me = { ...game.me, name: 'alice', role: 'civilian', syndicate_hostages: [] };
-    expect(render().querySelector('.stamp-sandera')).toBeNull();
+    cards = render().querySelectorAll('.player-card');
+    expect(cards[2].querySelector('.stamp-sandera')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.stamp-gagal')).toBeNull();
+  });
+
+  // TAHAP 3D: akses ke method privat untuk tes perilaku socket, polling latar, dan chat.
+  type GameInternal = {
+    socket: unknown;
+    pollingLatar(): void;
+    saatSocketGagal(): void;
+    saatSocketTersambung(): void;
+    saatChatDitolak(pesan: string): void;
+  };
+  const internal = () => component as unknown as GameInternal;
+
+  // POLLING LATAR: tidak jalan selama tab tersembunyi dan berhenti sesudah ada pemenang, supaya room selesai yang
+  // ditinggal bisa dibersihkan server.
+  it('skips background polling while the tab is hidden and after a winner', () => {
+    component.code = 'ABC123';
+    const request = vi
+      .spyOn(TestBed.inject(GameService), 'request')
+      .mockReturnValue(of(snapshot()));
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    internal().pollingLatar();
+    expect(request).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    internal().pollingLatar();
+    expect(request).toHaveBeenCalledTimes(1);
+    const finished = snapshot();
+    finished.game = { ...finished.game, phase: 'finished', winner: 'civilians' };
+    vi.spyOn(TestBed.inject(GameService), 'survey').mockReturnValue(
+      of({ match_id: 'match-1', submitted: false, questions: [] }),
+    );
+    request.mockReturnValue(of(finished));
+    internal().pollingLatar();
+    expect(request).toHaveBeenCalledTimes(2);
+    internal().pollingLatar();
+    expect(request).toHaveBeenCalledTimes(2);
+    hidden.mockRestore();
+  });
+
+  // Tab lain membuat room baru sesudah pertandingan selesai: 400 tidak melempar pemain dari layar survei.
+  it('keeps the end screen when the finished room is no longer ours', () => {
+    const finished = snapshot();
+    finished.game = { ...finished.game, phase: 'finished', winner: 'hitman' };
+    component.game = finished.game;
+    component.code = 'ABC123';
+    vi.mocked(TestBed.inject(Router).navigateByUrl).mockClear();
+    vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(
+      throwError(() => ({ status: 400, error: { detail: 'Ruangan tidak ditemukan.' } })),
+    );
+    component.refresh();
+    expect(component.game).not.toBeNull();
+    expect(component.code).toBe('ABC123');
+    expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  // Snapshot pertama gagal: alasannya tampil di kartu "Memuat…", bukan layar macet tanpa pesan.
+  it('shows why the first snapshot failed on the loading card', () => {
+    component.code = 'ABC123';
+    vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(
+      throwError(() => ({ status: 503, error: { detail: 'Database belum siap.' } })),
+    );
+    component.refresh();
+    const alert = render().querySelector('.loading-card .alert');
+    expect(alert?.textContent).toContain('Database belum siap.');
+  });
+
+  // CHAT DITOLAK: teks yang ditolak server (mis. terlalu cepat) kembali ke kotak ketik, tetapi tidak menimpa pesan
+  // baru yang sudah diketik.
+  it('restores a chat message rejected by the server', () => {
+    component.game = snapshot().game;
+    component.connected = true;
+    const socket = { emit: vi.fn(), disconnect: vi.fn() };
+    internal().socket = socket;
+    component.draft = '  Aku di dapur  ';
+    component.sendMessage();
+    expect(socket.emit).toHaveBeenCalledWith('send_chat', {
+      username: 'alice',
+      message: 'Aku di dapur',
+    });
+    expect(component.draft).toBe('');
+    internal().saatChatDitolak('Chat terlalu cepat. Tunggu 2 detik lalu kirim lagi.');
+    expect(component.draft).toBe('Aku di dapur');
+    expect(component.error).toContain('terlalu cepat');
+    component.sendMessage();
+    component.draft = 'Pesan baru';
+    internal().saatChatDitolak('Chat terlalu cepat. Tunggu 1 detik lalu kirim lagi.');
+    expect(component.draft).toBe('Pesan baru');
+  });
+
+  // SOCKET DITOLAK: socket.io tidak menyambung ulang sendiri sesudah server menolak handshake, jadi game mencoba lagi
+  // dengan jeda yang makin panjang dan token terbaru; peringatan hilang begitu tersambung.
+  it('reconnects a refused socket with backoff and clears the stale warning on connect', () => {
+    vi.useFakeTimers();
+    component.code = 'ABC123';
+    localStorage.setItem('shadow_heist_access_token', 'token-baru');
+    const socket = { active: false, auth: {}, connect: vi.fn(), disconnect: vi.fn() };
+    internal().socket = socket;
+    internal().saatSocketGagal();
+    expect(component.error).toContain('Chat belum tersambung');
+    vi.advanceTimersByTime(1999);
+    expect(socket.connect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    expect(socket.auth).toEqual({ token: 'token-baru', room_code: 'ABC123' });
+    internal().saatSocketGagal();
+    vi.advanceTimersByTime(3999);
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(socket.connect).toHaveBeenCalledTimes(2);
+    internal().saatSocketTersambung();
+    expect(component.connected).toBe(true);
+    expect(component.error).toBe('');
+    // Socket yang masih aktif menyambung ulang sendiri: tidak ada timer tambahan.
+    socket.active = true;
+    internal().saatSocketGagal();
+    vi.advanceTimersByTime(60_000);
+    expect(socket.connect).toHaveBeenCalledTimes(2);
+    localStorage.removeItem('shadow_heist_access_token');
+    vi.useRealTimers();
+  });
+
+  // SURVEI: jawaban yang sudah diisi tetap ada sesudah pemain melihat meja lalu kembali ke kuesioner.
+  it('keeps survey answers when switching to the board and back', async () => {
+    const finished = snapshot();
+    finished.game = { ...finished.game, phase: 'finished', winner: 'civilians' };
+    const api = TestBed.inject(GameService);
+    vi.spyOn(api, 'request').mockReturnValue(of(finished));
+    vi.spyOn(api, 'survey').mockReturnValue(
+      of({
+        match_id: 'match-1',
+        submitted: false,
+        questions: [
+          {
+            id: 7,
+            code: 'saran',
+            prompt: 'Saran Anda',
+            kind: 'text',
+            scale_min: 1,
+            scale_max: 6,
+            label_min: null,
+            label_max: null,
+            options: [],
+            required: true,
+          },
+        ],
+      }),
+    );
+    component.code = 'ABC123';
+    component.refresh();
+    component.goToSurvey();
+    render();
+    const pertama = fixture.debugElement.query(By.directive(SurveyForm))
+      .componentInstance as SurveyForm;
+    pertama.setText(component.survey!.questions[0], 'Bot terlalu cepat');
+    component.showBoard();
+    expect(render().querySelector('app-survey-form')).toBeNull();
+    component.goToSurvey();
+    render();
+    const kedua = fixture.debugElement.query(By.directive(SurveyForm))
+      .componentInstance as SurveyForm;
+    expect(kedua).not.toBe(pertama);
+    expect(kedua.answers[7]?.text).toBe('Bot terlalu cepat');
+    await fixture.whenStable();
+    expect(
+      (fixture.nativeElement.querySelector('app-survey-form textarea') as HTMLTextAreaElement)
+        .value,
+    ).toBe('Bot terlalu cepat');
+  });
+
+  // MODAL: fokus pindah ke ✕ saat panduan dibuka, Escape menutup dari mana pun, Tab tidak keluar dari pop-up, dan
+  // fokus kembali ke tombol pembuka.
+  it('manages focus in the rules and leave dialogs', async () => {
+    component.game = snapshot().game;
+    component.code = 'ABC123';
+    const page = render();
+    document.body.appendChild(fixture.nativeElement);
+    const tombolPanduan = page.querySelector('.rules-open') as HTMLButtonElement;
+    tombolPanduan.focus();
+    tombolPanduan.click();
+    render();
+    await Promise.resolve();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Tutup');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    render();
+    await Promise.resolve();
+    expect(page.querySelector('.rules-modal')).toBeNull();
+    expect(document.activeElement).toBe(tombolPanduan);
+
+    const tombolKeluar = page.querySelector('.leave-match') as HTMLButtonElement;
+    tombolKeluar.focus();
+    tombolKeluar.click();
+    render();
+    await Promise.resolve();
+    const tetap = page.querySelector('.leave-modal .wood-button.plank') as HTMLButtonElement;
+    const keluar = page.querySelector('.leave-modal .wood-button.red') as HTMLButtonElement;
+    expect(document.activeElement).toBe(tetap);
+    keluar.focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    document.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(tetap);
+    const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true });
+    document.dispatchEvent(shiftTab);
+    expect(document.activeElement).toBe(keluar);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    render();
+    await Promise.resolve();
+    expect(page.querySelector('.leave-modal')).toBeNull();
+    expect(document.activeElement).toBe(tombolKeluar);
+    fixture.nativeElement.remove();
   });
 });

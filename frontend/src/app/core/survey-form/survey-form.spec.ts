@@ -194,4 +194,109 @@ describe('SurveyForm', () => {
     expect(form.error).toBe('Survei gagal dikirim. Coba lagi.');
     expect(form.sending).toBe(false);
   });
+
+  it('collects other-choice details and clears them when a preset is chosen', async () => {
+    const choice = {
+      ...status.questions[1],
+      kind: 'choice' as const,
+      options: ['Lebih cepat', 'Lebih berempati', 'Lainnya'],
+    };
+    const { fixture, form } = create({ ...status, questions: [choice] });
+    const submit = vi
+      .spyOn(TestBed.inject(GameService), 'submitSurvey')
+      .mockReturnValue(of({ submitted: true, answers: 1 }));
+    const buttons = fixture.nativeElement.querySelectorAll('input[type="radio"]');
+    const send = fixture.nativeElement.querySelector('.submit-survey') as HTMLButtonElement;
+    expect(send.disabled).toBe(false); // Harapan Bot NPC boleh dilewati.
+
+    buttons[2].click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const details = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(details.maxLength).toBe(991);
+    expect(buttons[2].checked).toBe(true);
+    expect(send.disabled).toBe(true);
+    form.submit();
+    expect(submit).not.toHaveBeenCalled();
+
+    details.value = '   ';
+    details.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(send.disabled).toBe(true);
+
+    details.value = 'Lebih pintar membaca situasi';
+    details.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(send.disabled).toBe(false);
+    form.submit();
+    expect(submit).toHaveBeenLastCalledWith('ABC123', 'match-1', [
+      { question_id: choice.id, text: 'Lainnya: Lebih pintar membaca situasi' },
+    ]);
+
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+    expect(buttons[2].checked).toBe(false);
+    form.submit();
+    expect(submit).toHaveBeenLastCalledWith('ABC123', 'match-1', [
+      { question_id: choice.id, text: 'Lebih cepat' },
+    ]);
+  });
+
+  // Pertanyaan wajib: Lainnya tanpa isian belum dianggap menjawab. Pilihan biasa tanpa opsi Lainnya
+  // tidak pernah membuka isian, walau teksnya kebetulan diawali "Lainnya: ".
+  it('requires other-choice details on mandatory questions only when the option exists', async () => {
+    const base = { ...status.questions[1], kind: 'choice' as const, required: true };
+    const withOther = { ...base, id: 7, options: ['Ya', 'Lainnya'] };
+    const withoutOther = { ...base, id: 8, options: ['Ya', 'Tidak'] };
+    const { fixture, form } = create({ ...status, questions: [withOther, withoutOther] });
+    const radios = fixture.nativeElement.querySelectorAll('input[type="radio"]');
+    const send = fixture.nativeElement.querySelector('.submit-survey') as HTMLButtonElement;
+    radios[1].click(); // Lainnya
+    radios[3].click(); // Tidak
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(send.disabled).toBe(true);
+    const details = fixture.nativeElement.querySelectorAll('textarea');
+    expect(details.length).toBe(1);
+    details[0].value = 'Kadang-kadang';
+    details[0].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(send.disabled).toBe(false);
+    form.setText(withoutOther, 'Lainnya: bukan opsi');
+    expect(form.isOtherSelected(withoutOther)).toBe(false);
+  });
+
+  // Lainnya di pertanyaan opsional tidak lagi mengunci tombol kirim: pilihan bisa dikosongkan, dan nomor pertanyaan
+  // yang belum lengkap tampil di dekat tombol.
+  it('lets an optional choice be cleared and names incomplete questions', async () => {
+    const choice = {
+      ...status.questions[1],
+      kind: 'choice' as const,
+      options: ['Lebih cepat', 'Lainnya'],
+    };
+    const { fixture, form } = create({ ...status, questions: [status.questions[0], choice] });
+    const changes = vi.fn();
+    form.answersChange.subscribe(changes);
+    const page = fixture.nativeElement as HTMLElement;
+    const send = page.querySelector('.submit-survey') as HTMLButtonElement;
+    expect(page.querySelector('.incomplete-note')?.textContent).toContain('belum lengkap: 1.');
+    expect(page.querySelector('.clear-answer')).toBeNull();
+
+    form.setAnswer(status.questions[0], 4);
+    (page.querySelectorAll('input[type="radio"]')[1] as HTMLInputElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(send.disabled).toBe(true);
+    expect(page.querySelector('.incomplete-note')?.textContent).toContain('belum lengkap: 2.');
+
+    (page.querySelector('.clear-answer') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(form.answers[choice.id]).toBeUndefined();
+    expect(changes).toHaveBeenLastCalledWith({ 1: { value: 4 } });
+    expect(page.querySelector('textarea')).toBeNull();
+    expect(page.querySelector('.incomplete-note')).toBeNull();
+    expect(page.querySelector('.clear-answer')).toBeNull();
+    expect(send.disabled).toBe(false);
+  });
 });

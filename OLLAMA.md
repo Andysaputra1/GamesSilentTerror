@@ -1,92 +1,92 @@
-# Ollama lokal
+# Local Ollama
 
-Server Ollama berjalan di container `shadow_ollama`.
-Pilih salah satu file mandiri: `docker-compose.yml` untuk CPU (termasuk Mac),
-atau `docker-compose.gpu.yml` untuk GPU NVIDIA. Jangan jalankan keduanya bersamaan.
-API dari host: `http://localhost:11435`.
-Alamat dari container dalam jaringan Compose: `http://ollama:11434`.
+This file explains how to run Ollama locally in Docker and use it to generate bot dialogue. To expose a laptop-hosted
+LLM to the VM backend through a tunnel, see [ai-docker/README.md](ai-docker/README.md). General application setup
+instructions are in [README.md](README.md).
 
-## Menjalankan
+## Running Ollama
+
+Ollama runs in the `shadow_ollama` container. Choose one standalone Compose file: `docker-compose.yml` for CPU
+(including Mac) or `docker-compose.gpu.yml` for NVIDIA GPUs. Do not run both at the same time.
 
 ```sh
+# CPU
 docker compose up -d ollama ollama-models
 docker compose logs -f ollama-models
 docker compose exec ollama ollama list
-```
 
-Untuk NVIDIA, gunakan file GPU pada setiap perintah:
-
-```sh
+# NVIDIA: use the GPU file for every command
 docker compose -f docker-compose.gpu.yml up -d ollama ollama-models
 docker compose -f docker-compose.gpu.yml logs -f ollama-models
 docker compose -f docker-compose.gpu.yml exec ollama ollama list
 ```
 
-Kedua versi menjalankan Ollama di Docker. Tidak perlu instalasi Ollama native
-untuk Mac. Versi CPU tidak meminta perangkat NVIDIA dan dapat jauh lebih lambat.
-Pastikan memori Docker cukup untuk model yang dipilih; mulai dari 8B atau gunakan API.
+| Address | Accessible from |
+| --- | --- |
+| `http://localhost:11435` | The host (loopback 127.0.0.1 only, not the public network) |
+| `http://ollama:11434` | Other containers on the Compose network, including the backend |
 
-Service `ollama-models` menunggu server sehat, lalu mengunduh model yang belum
-tersedia. `.env.example` mengunduh `qwen3:8b` saja; fallback Compose jika variabel
-tidak diisi tetap `qwen3:8b qwen3:14b`. Setelah selesai, initializer keluar dengan
-kode 0; server tetap berjalan. Ubah `OLLAMA_MODELS_TO_PULL` di .env untuk mengganti
-daftar model. Model yang telah tersedia dilewati, bukan diunduh ulang.
+- Both versions run Ollama in Docker, so a Mac does not need a native Ollama installation. The CPU version can be
+  much slower. Give Docker enough memory for the selected model; a model that does not fit may fail, not just run slowly.
+- The `ollama-models` service waits for a healthy server, downloads any missing models listed in
+  `OLLAMA_MODELS_TO_PULL`, then exits with code 0. Existing models are skipped. `.env.example` and Compose download
+  only `qwen3:14b`.
+- Models are stored in the `games_ollama_data` volume (`/root/.ollama`). `down`, `up`, restarts, and container
+  recreation preserve them. **`docker compose down -v` deletes this volume and the database volume.**
+- Ollama provides inference only, not training or fine-tuning.
 
-Model disimpan di named volume `games_ollama_data`, dipasang ke `/root/.ollama`.
-Volume proyek yang sudah ada dipakai ulang, termasuk model-model sebelumnya.
-`docker compose down`, `up`, restart, dan recreate container mempertahankan model.
-Jangan gunakan `docker compose down -v` atau menghapus volume jika model/data
-database masih diperlukan: opsi `-v` ikut menghapus named volume proyek.
+## Settings
 
-## Pengaturan
+| Variable | Read by | Meaning |
+| --- | --- | --- |
+| `OLLAMA_MODELS_TO_PULL` | The `ollama-models` container | Space-separated list of models to download (default: `qwen3:14b`) |
+| `OLLAMA_CONTEXT_LENGTH` | The `ollama` container | Context size (default: 2048) |
+| `OLLAMA_KEEP_ALIVE` | The `ollama` container | How long the model stays in memory after a request (default: `10m`) |
+| `OLLAMA_MODEL` | Backend | Endpoint route model: `4` = `qwen3:4b-instruct`, `8` = `qwen3:8b`, `14` = `qwen3:14b` (default). Other values are rejected. The model must be included in `OLLAMA_MODELS_TO_PULL` |
 
-- `OLLAMA_CONTEXT_LENGTH=2048`: ukuran konteks default.
-- `OLLAMA_KEEP_ALIVE=10m`: mempertahankan model di memori setelah request.
-- Port host hanya di-bind ke loopback (127.0.0.1), bukan jaringan publik.
-- Reservation GPU NVIDIA hanya ada di `docker-compose.gpu.yml`.
-- RTX 3060 Laptop pada mesin ini memiliki VRAM 6 GB; model 14B dapat memakai
-  sebagian RAM/CPU, sehingga kecepatan perlu diuji sesuai kapasitas mesin.
+NVIDIA GPU reservations are configured only in `docker-compose.gpu.yml`. The developer's RTX 3060 Laptop has
+6 GB of VRAM, so the 14B model also uses system RAM and CPU; measure performance on your own machine. If 14B is too
+demanding, use 8B or 4B, or use OpenRouter.
 
-Ollama menyediakan inference, bukan pipeline training/fine-tuning.
+## Using Ollama for bot dialogue
 
-## Link LLM untuk penulis kalimat NPC
+The bot dialogue writer uses a **priority chain** (the **Otak NPC**, or NPC Brain, panel menu): OpenRouter and
+"LLM sendiri lewat link" (custom LLM endpoint, `tautan`), followed by templates. The endpoint route uses the URL
+saved in **Konfigurasi AI** (AI Configuration), or `OLLAMA_BASE_URL` if no URL has been saved in the panel.
 
-Cara tercepat: `ai-docker/jalankan.bat` (Qwen3 4B + gerbang token + Cloudflare tunnel, lihat
-[ai-docker/README.md](ai-docker/README.md)). Cara manual di bawah memakai Ollama dari compose utama.
+**Local setup.** Compose already sets `OLLAMA_BASE_URL=http://ollama:11434` for the backend, so local Ollama becomes
+the endpoint route automatically. Open **Otak NPC**, then click **Tes koneksi semua prioritas** (Test All Priority
+Connections). Reorder the routes (▲▼) if the endpoint route should be tried first. Choose its model under
+**Model LLM link** (Endpoint LLM Model); "Bawaan" (Default) uses the model from AI Configuration or `OLLAMA_MODEL`.
 
-Rantai penulis kalimat NPC (panel **Otak NPC**, jalur "LLM sendiri lewat link") memakai URL
-tunnel yang sama dengan menu Konfigurasi AI:
+**Through a tunnel** (for example, with the backend on a VM). The quickest option is `ai-docker/jalankan.bat`
+(Qwen3 + token gateway + Cloudflare tunnel). To use Ollama from the main Compose stack manually:
 
-1. Jalankan Ollama (lihat di atas) dan pastikan modelnya sudah diunduh.
-2. Buka tunnel HTTPS ke port host, misalnya
-   `cloudflared tunnel --url http://localhost:11435 --http-host-header localhost:11434`.
-   Jika link menjawab 403, header host inilah yang biasanya kurang (Ollama menolak host asing).
-3. Masukkan URL tunnel di panel → Konfigurasi AI (simpan), lalu klik **Cek ulang penulis** di
-   menu Otak NPC. Atur prioritas jalur ini di daftar rantai (▲▼) bila ingin dipakai lebih dulu.
+1. Start Ollama (see above) and make sure the model has been downloaded.
+2. Open an HTTPS tunnel to the host port, for example:
+   `cloudflared tunnel --url http://localhost:11435 --http-host-header localhost:11434`. If the endpoint returns 403,
+   this host header is usually missing (Ollama rejects unfamiliar hosts).
+3. Enter the tunnel URL in **Konfigurasi AI** and save it. The URL must use HTTPS and a public address. Enter the
+   tunnel bearer token in the same panel (stored encrypted), or use `OLLAMA_TUNNEL_TOKEN` as a fallback.
+4. Click **Tes koneksi semua prioritas** in the Otak NPC menu.
 
-Backend mengenali Ollama (`/api/tags`, `/api/chat`) maupun server kompatibel OpenAI
-(`/v1/models`, `/v1/chat/completions`). Jika model yang dipilih tidak ada di link, dipakai model
-sekeluarga (mis. `qwen3:8b` untuk `qwen3:14b`) atau model pertama yang tersedia; panel
-menampilkan model yang benar-benar dipakai. Bearer token tunnel diisi di panel Konfigurasi AI (terenkripsi), atau `OLLAMA_TUNNEL_TOKEN` di environment sebagai cadangan.
-## Memilih provider chat backend
+The backend recognizes both Ollama (`/api/tags`, `/api/chat`) and OpenAI-compatible servers (`/v1/models`,
+`/v1/chat/completions`). If the selected model is unavailable at the endpoint, it uses a model from the same family
+(for example, `qwen3:8b` instead of `qwen3:14b`) or the first available model. The panel shows the model actually used.
 
-Isi file .env di root:
+Each dialogue request has a 20-second timeout. Models that run slowly on CPU fall back to the next route or to
+templates more often. If the endpoint route fails and OpenRouter is enabled with a key, dialogue is generated
+through OpenRouter (which incurs charges); disable that route in the panel if you do not want this behavior.
 
-```dotenv
-AI_PROVIDER=docker
-OLLAMA_MODEL=8
-OLLAMA_TIMEOUT_SECONDS=180
-OLLAMA_MAX_OUTPUT_TOKENS=160
-```
+## `AI_PROVIDER` and status checks
 
-- `AI_PROVIDER=docker`: backend mengirim chat ke Ollama di `http://ollama:11434`.
-- `AI_PROVIDER=api`: backend memakai OpenRouter dengan key dari panel Konfigurasi AI atau `OPENROUTER_API_KEY`.
-- `OLLAMA_MODEL=8` memilih `qwen3:8b`; `OLLAMA_MODEL=14` memilih `qwen3:14b`.
-- Nilai lama `qwen3:8b` dan `qwen3:14b` tetap diterima; pilihan lain ditolak.
-- Tidak ada fallback otomatis dari Docker ke API berbayar.
+`AI_PROVIDER` does not select the dialogue writer route; the chain in the Otak NPC panel determines that.
 
-Setelah mengubah environment, recreate backend (restart saja tidak memuat ulang
-environment Docker Compose):
+- `AI_PROVIDER=docker`: AI Configuration opens with the Ollama or tunnel option selected, and `/app-status` checks
+  whether the `OLLAMA_MODEL` model is available (`ollama_ready`).
+- `AI_PROVIDER=api`: AI Configuration opens with OpenRouter selected, and `/app-status` reports the OpenRouter model.
+
+After changing environment variables, recreate the backend (a restart alone does not load the new Compose environment):
 
 ```sh
 docker compose up -d ollama ollama-models
@@ -94,17 +94,8 @@ docker compose up -d --force-recreate ai-engine
 docker compose restart gateway
 ```
 
-Untuk mesin NVIDIA, ganti awalan perintah di atas menjadi
-`docker compose -f docker-compose.gpu.yml` agar service Ollama tetap mendapat GPU.
-Jangan memakai `up` versi CPU untuk memperbarui Ollama NVIDIA secara tidak sengaja.
+On NVIDIA machines, use the `docker compose -f docker-compose.gpu.yml` prefix so Ollama retains GPU access; do not
+accidentally update NVIDIA Ollama using the CPU file. Restarting the gateway refreshes the backend container address
+if it has changed. Check http://localhost:8000/app-status for `ai_provider`, `ai_model`, and `ollama_ready`.
 
-CPU yang lambat dapat memerlukan `OLLAMA_TIMEOUT_SECONDS=600`; terapkan dengan
-recreate backend. Timeout lebih panjang tidak menjamin model muat di RAM.
-
-Recreate diperlukan untuk mengganti environment backend. Restart gateway
-memperbarui resolusi alamat container backend jika alamatnya berubah.
-Periksa `http://localhost:8000/app-status`: `ai_provider`, `ai_model`, dan
-`ollama_ready` menunjukkan pilihan aktif dan ketersediaan model lokal.
-Mode API tidak memerlukan server Ollama untuk menjawab.
-
-Referensi: [Ollama Docker](https://docs.ollama.com/docker).
+Reference: [Ollama Docker](https://docs.ollama.com/docker).

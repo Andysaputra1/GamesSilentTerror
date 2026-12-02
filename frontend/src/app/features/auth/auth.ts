@@ -1,5 +1,5 @@
 import { backendUrl } from '../../core/backend-url';
-import { STORAGE } from '../../core/storage';
+import { ambilPemberitahuan, STORAGE } from '../../core/storage';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
@@ -16,10 +16,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import {
   catchError,
   exhaustMap,
+  filter,
   finalize,
   firstValueFrom,
   fromEvent,
@@ -30,15 +30,20 @@ import {
   TimeoutError,
   timeout,
 } from 'rxjs';
+import { BootLoader } from '../../core/boot-loader';
 import { loadGoogleIdentity } from '../../core/google-identity';
+import { namaTampilanBerhuruf, pesanNamaTampilanDitolak } from '../../core/nama-tampilan';
 import { profileCountdown, PROFILE_COUNTDOWN_TARGET } from '../../core/profile-countdown';
 
-// Transform API response (snake_case) to TypeScript interface (camelCase).
+// Respons login dan daftar dari API; nama field mengikuti backend (snake_case).
 interface LoginResponse {
   access_token: string;
   expires_at: string;
   user: { username: string; display_name: string; skin_id?: string };
 }
+
+// Nonce Google berlaku lima menit di server (NonceStore.BERLAKU_DETIK); tombol disiapkan ulang sesudah empat menit.
+const NONCE_GOOGLE_SEGAR_MS = 4 * 60_000;
 
 // DECORATOR: sambungkan class Auth ke HTML/CSS login dan aktifkan binding form.
 @Component({
@@ -69,7 +74,6 @@ export class Auth implements OnInit, AfterViewInit {
   username = '';
   password = '';
   errorMessage = '';
-  hasAttemptedSubmit = false;
   isSubmitting = false;
   passwordVisible = false;
   registerName = '';
@@ -80,14 +84,20 @@ export class Auth implements OnInit, AfterViewInit {
   googleError = '';
   googleLoading = false;
   googleReady = false;
+  // Waktu nonce tombol Google sekarang diambil (Date.now); dipakai untuk menyiapkan ulang sebelum kedaluwarsa.
+  private nonceGoogleDiambil = 0;
   @ViewChild('googleButton') googleButton!: ElementRef<HTMLElement>;
 
   // REGISTER: validasi konfirmasi; backend tetap memvalidasi dan menangani duplikat.
   register(): void {
     if (!isPlatformBrowser(this.platformId) || this.isSubmitting) return;
     this.registerError = '';
+
+    // INPUT: isian form yang sudah dirapikan
     const username = this.registerName.trim();
     const displayName = this.registerDisplayName.trim();
+
+    // PROSES: hentikan di browser bila isian belum memenuhi syarat
     if (!/^[A-Za-z0-9_]{3,40}$/.test(username)) {
       this.registerError = 'Username harus 3–40 huruf, angka, atau underscore.';
       return;
@@ -100,6 +110,10 @@ export class Auth implements OnInit, AfterViewInit {
       this.registerError = 'Isi nama lengkap 1–100 karakter tanpa karakter kontrol.';
       return;
     }
+    if (!namaTampilanBerhuruf(displayName)) {
+      this.registerError = 'Nama lengkap harus memuat huruf atau angka.';
+      return;
+    }
     if (
       this.registerPassword.length < 10 ||
       this.registerPassword.length > 128 ||
@@ -108,6 +122,8 @@ export class Auth implements OnInit, AfterViewInit {
       this.registerError = 'Password 10–128 karakter dan konfirmasinya harus sama.';
       return;
     }
+
+    // OUTPUT: kirim ke backend; berhasil daftar langsung dianggap login
     this.isSubmitting = true;
     this.http
       .post<LoginResponse>(this.backendUrl + '/api/auth/register', {
@@ -133,7 +149,7 @@ export class Auth implements OnInit, AfterViewInit {
           this.registerError =
             error instanceof HttpErrorResponse && error.status === 409
               ? 'Username sudah digunakan. Pilih username lain atau login.'
-              : this.describeLoginError(error);
+              : (pesanNamaTampilanDitolak(error) ?? this.describeLoginError(error));
         },
       });
   }
@@ -146,17 +162,19 @@ export class Auth implements OnInit, AfterViewInit {
   // Siapkan satu tombol resmi Google yang langsung bisa diklik. Button flow
   // tidak boleh dipicu secara programatik oleh tombol custom, jadi tombol
   // resmi dirender otomatis sejak halaman login selesai dimuat.
-  async prepareGoogle(): Promise<void> {
+  // `perbarui`: tombol yang sudah tampil disiapkan ulang dengan nonce baru; tombol lama tetap terlihat sampai selesai.
+  async siapkanTombolGoogle(perbarui = false): Promise<void> {
     if (
       !isPlatformBrowser(this.platformId) ||
       this.googleLoading ||
-      this.googleReady ||
+      (this.googleReady && !perbarui) ||
       this.isSubmitting
     )
       return;
     this.googleError = '';
     this.googleLoading = true;
     try {
+      // INPUT: client ID dan nonce sekali pakai dari backend
       if (
         location.protocol !== 'https:' &&
         !['localhost', '127.0.0.1'].includes(location.hostname)
@@ -176,27 +194,35 @@ export class Auth implements OnInit, AfterViewInit {
           .post<{ nonce: string }>(this.backendUrl + '/api/auth/google/challenge', {})
           .pipe(timeout(15000)),
       );
+
+      // PROSES: muat library Google dan daftarkan penerima hasil login
       const identity = await loadGoogleIdentity();
       if (this.destroyRef.destroyed) return;
       identity.initialize({
         client_id: config.client_id,
         nonce: challenge.nonce,
         auto_select: false,
-        callback: (result) => this.submitGoogle(result.credential, challenge.nonce),
+        callback: (result) => this.tukarKredensialGoogle(result.credential, challenge.nonce),
       });
-      const target = this.googleButton?.nativeElement;
-      if (!target) throw new Error('Tombol Google belum siap. Muat ulang halaman lalu coba lagi.');
-      target.replaceChildren();
+
+      // OUTPUT: tombol resmi Google tampil di halaman
+      const wadahTombol = this.googleButton?.nativeElement;
+      if (!wadahTombol) {
+        throw new Error('Tombol Google belum siap. Muat ulang halaman lalu coba lagi.');
+      }
+      wadahTombol.replaceChildren();
       // Pakai varian icon resmi Google agar aksinya tetap langsung tersedia,
       // tetapi visualnya tidak mengambil alih desain buku pada halaman ini.
-      identity.renderButton(target, {
+      identity.renderButton(wadahTombol, {
         theme: 'outline',
         size: 'large',
         type: 'icon',
         shape: 'circle',
       });
       this.googleReady = true;
+      this.nonceGoogleDiambil = Date.now();
     } catch (error) {
+      this.googleReady = false;
       this.googleError =
         error instanceof HttpErrorResponse
           ? this.describeLoginError(error)
@@ -210,10 +236,10 @@ export class Auth implements OnInit, AfterViewInit {
   }
 
   // Tukar credential dan nonce Google menjadi sesi aplikasi, lalu bersihkan tombol login.
-  private submitGoogle(credential: string, nonce: string): void {
+  private tukarKredensialGoogle(credential: string, nonce: string): void {
     if (this.destroyRef.destroyed || this.isSubmitting) return;
     this.isSubmitting = true;
-    let retryButton = false;
+    let perluSiapkanUlang = false;
     this.http
       .post<LoginResponse>(this.backendUrl + '/api/auth/google', { credential, nonce })
       .pipe(
@@ -224,13 +250,13 @@ export class Auth implements OnInit, AfterViewInit {
           this.googleReady = false;
           this.googleButton?.nativeElement.replaceChildren();
           this.changeDetector.markForCheck();
-          if (retryButton && !this.destroyRef.destroyed) void this.prepareGoogle();
+          if (perluSiapkanUlang && !this.destroyRef.destroyed) void this.siapkanTombolGoogle();
         }),
       )
       .subscribe({
         next: (response) => this.completeLogin(response),
         error: (error: unknown) => {
-          retryButton = true;
+          perluSiapkanUlang = true;
           this.googleError =
             error instanceof HttpErrorResponse && error.status === 409
               ? 'Email sudah terdaftar. Gunakan metode login awal.'
@@ -242,17 +268,18 @@ export class Auth implements OnInit, AfterViewInit {
   // CONSTANT MILIK INSTANCE: batas tunggu login; private berarti dipakai di dalam class.
   private readonly loginTimeoutMs = 15_000;
 
-  // CONSTRUCTOR: Angular menyediakan HTTP, router, lifecycle, pembaruan view, dan platform.
+  // CONSTRUCTOR: Angular menyediakan HTTP, lifecycle, pembaruan view, layar loading, dan platform.
   constructor(
     private readonly http: HttpClient,
-    private readonly router: Router,
     private readonly destroyRef: DestroyRef,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly bootLoader: BootLoader,
     @Inject(PLATFORM_ID) private readonly platformId: object,
   ) {}
 
-  // Periksa kesiapan backend saat halaman dibuka, tiap 30 detik, dan saat koneksi/fokus kembali.
-  // Request tidak ditumpuk; teardown komponen membatalkan polling dan request yang masih berjalan.
+  // Mulai hitung mundur, lalu periksa kesiapan backend saat halaman dibuka, tiap 30 detik, dan saat
+  // koneksi/fokus kembali. Request tidak ditumpuk; teardown komponen membatalkan polling dan request
+  // yang masih berjalan.
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     const updateCountdown = () => {
@@ -289,13 +316,29 @@ export class Auth implements OnInit, AfterViewInit {
         this.backendStatus = ready ? 'online' : 'offline';
         this.changeDetector.markForCheck();
       });
+    // Nonce Google kedaluwarsa lima menit setelah diambil: siapkan ulang tombol yang sudah berumur empat menit, dicek
+    // tiap 30 detik dan saat tab kembali fokus. Tidak saat jendela kehilangan fokus, karena pop-up Google mungkin
+    // sedang terbuka dan masih memakai nonce lama.
+    merge(interval(30_000), fromEvent(window, 'focus'))
+      .pipe(
+        filter(
+          () =>
+            this.googleReady &&
+            document.hasFocus() &&
+            Date.now() - this.nonceGoogleDiambil >= NONCE_GOOGLE_SEGAR_MS,
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => void this.siapkanTombolGoogle(true));
+    // Pesan titipan dari halaman sebelumnya, mis. sesi berakhir atau logout saat server mati.
+    this.errorMessage = ambilPemberitahuan();
   }
 
   ngAfterViewInit(): void {
     // Jalankan setelah siklus render selesai agar spinner/button tidak memicu
     // perubahan state di tengah pemeriksaan Angular.
     queueMicrotask(() => {
-      if (!this.destroyRef.destroyed) void this.prepareGoogle();
+      if (!this.destroyRef.destroyed) void this.siapkanTombolGoogle();
     });
   }
 
@@ -307,10 +350,9 @@ export class Auth implements OnInit, AfterViewInit {
 
   // METHOD EVENT FORM: validasi input, kirim POST login, lalu tangani sukses/gagal.
   // Form dikunci selama request dan selalu dibuka kembali melalui finalize.
-  submit(): void {
+  kirimLogin(): void {
     if (!isPlatformBrowser(this.platformId) || this.isSubmitting) return;
 
-    this.hasAttemptedSubmit = true;
     this.username = this.username.trim();
     this.errorMessage = this.validateCredentials();
     if (this.errorMessage) return;
@@ -344,7 +386,7 @@ export class Auth implements OnInit, AfterViewInit {
   }
 
   // METHOD EVENT INPUT: hapus pesan error lama ketika pengguna mengubah input.
-  clearError(): void {
+  hapusErrorLogin(): void {
     if (this.errorMessage) this.errorMessage = '';
   }
 
@@ -356,7 +398,8 @@ export class Auth implements OnInit, AfterViewInit {
     return '';
   }
 
-  // PRIVATE METHOD: periksa respons, simpan sesi lokal, lalu buka main page.
+  // PRIVATE METHOD: periksa respons, simpan sesi lokal, lalu buka main page di balik layar loading yang baru
+  // ditutup setelah tampilan Main selesai dirender.
   private completeLogin(response: LoginResponse): void {
     if (!response.access_token || !response.expires_at || !response.user?.username) {
       this.errorMessage = 'RESPONS LOGIN TIDAK LENGKAP. COBA LAGI.';
@@ -382,7 +425,7 @@ export class Auth implements OnInit, AfterViewInit {
     }
 
     this.password = '';
-    void this.router.navigateByUrl('/main').catch(() => {
+    void this.bootLoader.bukaSesudahLogin('/main').catch(() => {
       this.errorMessage = 'LOGIN BERHASIL, NAMUN MAIN PAGE GAGAL DIBUKA.';
     });
   }

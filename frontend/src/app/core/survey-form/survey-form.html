@@ -1,151 +1,97 @@
-<form (ngSubmit)="submit()" [attr.aria-busy]="sending">
-  <div class="survey-progress">
-    <div class="progress-copy">
-      <span class="progress-label">SEDIKIT CERITA DARIMU</span>
-      <span class="progress-count" aria-live="polite">
-        <b>{{ answeredCount }}</b> / {{ requiredCount }} pertanyaan wajib terjawab
-      </span>
-    </div>
-    <div
-      class="progress-track"
-      role="progressbar"
-      aria-label="Pertanyaan wajib terjawab"
-      [attr.aria-valuenow]="progress"
-      aria-valuemax="100"
-      [attr.aria-valuetext]="answeredCount + ' dari ' + requiredCount + ' pertanyaan wajib terjawab'"
-      aria-valuemin="0"
-    >
-      <span [style.width.%]="progress"></span>
-    </div>
-  </div>
-
-  <div class="question-grid">
-    @for (question of survey.questions; track question.id; let n = $index) {
-      <fieldset
-        class="survey-question"
-        [class.question-wide]="question.kind === 'choice'"
-        [class.question-answered]="
-          answers[question.id]?.value != null || !!answers[question.id]?.text?.trim()
-        "
-        [disabled]="sending"
-      >
-        <legend>
-          <span class="q-number">{{ n + 1 < 10 ? '0' : '' }}{{ n + 1 }}</span>
-          <span class="q-prompt">{{ question.prompt }}</span>
-          @if (!question.required && !question.prompt.toLowerCase().includes('(opsional)')) {
-            <small class="optional-label">Opsional</small>
-          }
-        </legend>
-
-        @if (question.kind === 'stars' || question.kind === 'scale') {
-          @let values = scaleValues(question);
-          <div
-            class="scale"
-            [class.stars]="question.kind === 'stars'"
-            [style.--rating-columns]="values.length > 6 ? 6 : values.length"
-          >
-            @for (value of values; track value) {
-              <label class="rating-option" [class.selected]="isSelected(question, value)">
-                <input
-                  class="rating-input"
-                  type="radio"
-                  [name]="'q' + question.id"
-                  [value]="value"
-                  [checked]="answers[question.id]?.value === value"
-                  [required]="question.required"
-                  [attr.aria-label]="value + ' dari ' + question.scale_max"
-                  (change)="setAnswer(question, value)"
-                />
-                <span class="rating-tile" aria-hidden="true">
-                  @if (question.kind === 'stars') {
-                    <svg class="rating-star" viewBox="0 0 24 24">
-                      <path
-                        d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01Z"
-                      />
-                    </svg>
-                  }
-                  <span class="rating-value">{{ value }}</span>
-                </span>
-              </label>
-            }
-          </div>
-          @if (question.label_min || question.label_max) {
-            <p class="scale-labels">
-              <span
-                ><b>{{ question.scale_min }}</b> {{ question.label_min }}</span
-              >
-              <span
-                ><b>{{ question.scale_max }}</b> {{ question.label_max }}</span
-              >
-            </p>
-          }
-        } @else if (question.kind === 'choice') {
-          <div class="choices">
-            @for (option of question.options; track option) {
-              <label>
-                <input
-                  type="radio"
-                  [name]="'q' + question.id"
-                  [value]="option"
-                  [checked]="answers[question.id]?.text === option"
-                  [required]="question.required"
-                  (change)="setText(question, option)"
-                />
-                <span>{{ option }}</span>
-              </label>
-            }
-          </div>
-        } @else {
-          <textarea
-            [name]="'q' + question.id"
-            maxlength="1000"
-            rows="3"
-            placeholder="Momen favorit, hal yang membingungkan, atau ide untuk permainan berikutnya…"
-            [attr.aria-label]="question.prompt"
-            [required]="question.required"
-            [ngModel]="answers[question.id]?.text ?? ''"
-            (ngModelChange)="setText(question, $event)"
-          ></textarea>
-          <div class="comment-foot">
-            <span>Setiap masukan berarti.</span>
-            <small class="counter">{{ answers[question.id]?.text?.length ?? 0 }} / 1000</small>
-          </div>
+<form (ngSubmit)="submit()">
+  @for (question of survey.questions; track question.id; let nomorUrut = $index) {
+    <fieldset class="survey-question">
+      <legend>
+        <span class="q-number">{{ nomorUrut + 1 }}</span> {{ question.prompt }}
+        @if (!question.required) {
+          <small>(opsional)</small>
         }
-      </fieldset>
-    }
-  </div>
-
+      </legend>
+      @if (question.kind === 'stars' || question.kind === 'scale') {
+        <div
+          class="scale"
+          [class.stars]="question.kind === 'stars'"
+          role="radiogroup"
+          [attr.aria-label]="question.prompt"
+        >
+          @for (value of scaleValues(question); track value) {
+            <button
+              type="button"
+              role="radio"
+              [class.selected]="isSelected(question, value)"
+              [attr.aria-checked]="answers[question.id]?.value === value"
+              [attr.aria-label]="value + ' dari ' + question.scale_max"
+              (click)="setAnswer(question, value)"
+            >
+              {{ question.kind === 'stars' ? '★' : value }}
+            </button>
+          }
+        </div>
+        @if (question.label_min || question.label_max) {
+          <p class="scale-labels">
+            <span>{{ question.scale_min }} = {{ question.label_min }}</span>
+            <span>{{ question.scale_max }} = {{ question.label_max }}</span>
+          </p>
+        }
+      } @else if (question.kind === 'choice') {
+        <div class="choices">
+          @for (option of question.options; track option) {
+            <label>
+              <input
+                type="radio"
+                [name]="'q' + question.id"
+                [value]="option"
+                [checked]="
+                  option === otherOption
+                    ? isOtherSelected(question)
+                    : answers[question.id]?.text === option
+                "
+                (change)="setChoice(question, option)"
+              />
+              <span>{{ option }}</span>
+            </label>
+          }
+        </div>
+        @if (isOtherSelected(question)) {
+          <textarea
+            [name]="'q' + question.id + '-other'"
+            [maxlength]="otherMaxLength"
+            rows="3"
+            placeholder="Tuliskan jawaban lain Anda…"
+            [attr.aria-label]="question.prompt + ' — Lainnya'"
+            [ngModel]="otherText(question)"
+            (ngModelChange)="setOtherText(question, $event)"
+          ></textarea>
+          <small class="counter"> {{ otherText(question).length }} / {{ otherMaxLength }} </small>
+        }
+      } @else {
+        <textarea
+          [name]="'q' + question.id"
+          maxlength="1000"
+          rows="3"
+          placeholder="Tuliskan jawaban Anda di sini…"
+          [attr.aria-label]="question.prompt"
+          [ngModel]="answers[question.id]?.text ?? ''"
+          (ngModelChange)="setText(question, $event)"
+        ></textarea>
+        <small class="counter">{{ answers[question.id]?.text?.length ?? 0 }} / 1000</small>
+      }
+      @if (!question.required && question.kind !== 'text' && answers[question.id]) {
+        <button type="button" class="clear-answer" (click)="kosongkanJawaban(question)">
+          Kosongkan pilihan
+        </button>
+      }
+    </fieldset>
+  }
   @if (error) {
     <p class="alert" role="alert">{{ error }}</p>
   }
-  <div class="submit-area">
-    <p class="submit-note">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        aria-hidden="true"
-      >
-        <path d="m12 3 8 4v5c0 4-4.5 7.5-8 9-3.5-1.5-8-5-8-9V7Z" />
-        <path d="m8.5 12 2.5 2.5 4.5-5" />
-      </svg>
-      <span>
-        <b>{{ complete ? 'Siap menutup catatan?' : 'Jawabanmu membantu penelitian NPC.' }}</b>
-        {{ complete ? 'Terima kasih sudah berbagi pengalaman.' : 'Lengkapi pertanyaan wajib untuk mengirim.' }}
-      </span>
+  @if (nomorBelumLengkap.length) {
+    <p class="incomplete-note">
+      Pertanyaan yang belum lengkap: {{ nomorBelumLengkap.join(', ') }}.
     </p>
-    <button type="submit" class="submit-survey" [disabled]="!complete || sending">
-      {{ sending ? 'Mengirim…' : 'Kirim kuesioner' }}
-      <svg
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        aria-hidden="true"
-      >
-        <path d="M3 10h13m-5-5 5 5-5 5" />
-      </svg>
-    </button>
-  </div>
+  }
+  <button class="submit-survey" [disabled]="!complete || sending">
+    {{ sending ? 'Mengirim…' : 'Kirim kuesioner' }}
+  </button>
 </form>

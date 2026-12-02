@@ -1,6 +1,8 @@
 # Dipanggil uji-waktu.bat: ukur lama otak NPC di backend lewat simulasi panel (otak, NLU IndoBERT, dan NLG asli,
-# tanpa room/database). Satu bot per metode (fuzzy, utility, behavior tree); setiap chat memanggil satu bot,
-# lalu semua bot melangkah. Tiap langkah dicatat per tahap: NLU -> logika -> penjelasan -> NLG (LLM + validasi).
+# tanpa room/database). Tiga bot Fuzzy (jumlah minimal simulasi); setiap chat memanggil satu bot,
+# lalu semua bot melangkah. Tiap langkah dicatat per tahap: NLU -> logika -> penjelasan -> NLG (LLM + aturan).
+# Game hanya memakai Fuzzy; Utility AI dan Behavior Tree diarsipkan di ..\arsip_bt_utility_2026-11-03 (di luar repo).
+# Hasil lama (waktu dan keseimbangan) diukur dengan metode campuran, jadi belum berlaku untuk Fuzzy saja.
 # Hasil: tabel di layar + CSV di communicationfolder\uji-waktu-<tanggal>\.
 # Sengaja hanya karakter ASCII: PowerShell 5.1 membaca .ps1 tanpa BOM sebagai ANSI.
 
@@ -9,7 +11,7 @@ param([int] $Putaran = 3)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'bersama.ps1')
 
-$metode = @('fuzzy', 'utility', 'bt')
+$metode = @('fuzzy', 'fuzzy', 'fuzzy')
 # {0} = nama bot yang dipanggil; dirotasi supaya intent NLU bervariasi (tanya, tuduh, ajak vote, ...).
 $pesan = @(
     '{0}, dari tadi kamu diam aja. Kamu curiga sama siapa?',
@@ -31,7 +33,7 @@ $sesi = Masuk-Panel
 $npc = (Panel GET '/api/panel/npc' -sesi $sesi).status
 Write-Host "Backend $Backend | NLU: $($npc.nlu) | penulis berikut: $($npc.penulis) ($($npc.model_penulis)) | rantai: $($npc.urutan_penulis -join ' > ')"
 
-$sim = Panel POST '/api/panel/simulasi' @{ nama = 'Penguji'; metode = $metode } $sesi 120
+$sim = Panel POST '/api/panel/simulasi' @{ nama = 'Penguji'; jumlah_bot = $metode.Count } $sesi 120
 $bot = @($sim.pemain | Where-Object { -not $_.manusia })
 Write-Host ("Simulasi {0}: {1}" -f $sim.id, (($bot | ForEach-Object { "$($_.nama)=$($_.metode)" }) -join ', '))
 Write-Host ''
@@ -56,7 +58,7 @@ for ($i = 0; $i -lt $jumlah; $i++) {
             nlu_pesan_ms = $manusia.nlu.ms; intent_pesan = $manusia.nlu.intent
             bot = $j.sender; metode = ($j.provider -replace '^otak:', '')
             nlu_ms = $w.nlu_ms; logika_ms = $w.logika_ms; penjelasan_ms = $w.penjelasan_ms
-            nlg_ms = $w.nlg_ms; llm_ms = $w.llm_ms; validasi_ms = $w.validasi_ms; total_ms = $j.duration_ms
+            nlg_ms = $w.nlg_ms; llm_ms = $w.llm_ms; aturan_ms = $w.aturan_ms; total_ms = $j.duration_ms
             bicara = $bicara; sumber = $nlg.sumber; penulis = $nlg.penulis
             percobaan_llm = (@($nlg.percobaan_llm) -join ' | '); keputusan = ($j.ringkas.keputusan -join '; ')
             kalimat = $(if ($bicara) { $nlg.teks } else { '' })
@@ -70,7 +72,7 @@ try { Panel POST '/api/panel/logout' -sesi $sesi | Out-Null } catch {}
 
 Write-Host ''
 Write-Host 'Ringkasan per metode (rata-rata / median / maks, ms):' -ForegroundColor Green
-$ringkas = foreach ($m in $metode) {
+$ringkas = foreach ($m in @($metode | Select-Object -Unique)) {
     $semua = @($baris | Where-Object { $_.metode -eq $m })
     $bicara = @($semua | Where-Object { $_.bicara })
     [pscustomobject]@{

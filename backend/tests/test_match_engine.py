@@ -1,18 +1,21 @@
 """Aturan game diuji tanpa LLM/DB agar hasil deterministik dan cepat."""
 
 import random
+import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import patch
 
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
-from app.controller.api.rooms import router
-from app.controller.middleware.auth import require_authenticated_user
-from app.controller.realtime.socket_handlers import SocketGameController
-from app.module.match_engine import KOMPOSISI_PERAN, Match, label_unik, snapshot_berlabel
-from app.module.skin_constants import ALL_SKINS
-from app.module.room_service import RoomService
+from app.controllers.rooms import router
+from app.middleware.auth import require_authenticated_user
+from app.sockets import chat
+from tests.palsu.socket_palsu import socket_palsu
+from app.game.match_engine import KOMPOSISI_PERAN, Match, label_unik, snapshot_berlabel
+from app.config.skins import ALL_SKINS
+from app.services.room_service import RoomService
+from tests.palsu.bot_lobby import isi_kursi_bot
 
 
 class EngineTests(unittest.TestCase):
@@ -79,7 +82,7 @@ class EngineTests(unittest.TestCase):
             ["NOX", "ECHO"],
             skin_map={"host": "kiera", "tamu": "kiera", "baru": "dexter"},
         )
-        skins = {name: game.get_skin(name) for name in game.players}
+        skins = {name: p.skin_id for name, p in game.players.items()}
         # tamu kalah cepat dari host untuk kiera; NOX (arthur) dan ECHO (dexter) ikut bergeser.
         self.assertEqual(
             skins,
@@ -89,7 +92,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual({p["name"]: p["skin_id"] for p in game.snapshot("tamu")["players"]}, skins)
         # Lebih dari 6 peserta: semua skin terpakai, sisanya boleh kembar.
         crowded = Match(list("abcdefgh"), [])
-        self.assertEqual({crowded.get_skin(name) for name in "abcdef"}, set(ALL_SKINS))
+        self.assertEqual({crowded.players[name].skin_id for name in "abcdef"}, set(ALL_SKINS))
 
     def test_four_player_mode_and_roster_based_timers(self):
         for count in range(4, 11):
@@ -106,7 +109,7 @@ class EngineTests(unittest.TestCase):
             self.assertTrue(all(fast.durations[p] < durations[p] for p in durations))
         rooms = RoomService()
         room = rooms.create("solo", capacity=4)
-        rooms.set_bot(room.code, "solo", True)
+        isi_kursi_bot(rooms, room.code, "solo")
         self.assertEqual(len(rooms.bot_names(room)), 3)
         preview = rooms.snapshot(room)["phase_durations"]["standard"]
         rooms.start(room.code, "solo")
@@ -122,7 +125,9 @@ class EngineTests(unittest.TestCase):
             self.assertEqual((self.game.phase, self.game.round), ("tribunal", round_number))
             self.game.vote("spy", "hitman")
             self.game.vote("hitman", "spy")
-            self.game.tick(self.game.deadline)
+            self.game.tick(self.game.deadline)  # seri: waktu ditambah sekali
+            self.assertEqual((self.game.phase, self.game.round), ("tribunal", round_number))
+            self.game.tick(self.game.deadline)  # masih seri: tanpa eksekusi
             self.assertEqual((self.game.phase, self.game.round), ("night", round_number))
             self.game.tick(self.game.deadline)
             self.assertEqual((self.game.phase, self.game.round), ("day", round_number + 1))
@@ -139,19 +144,97 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(self.game.players["civilian"].hostage)
         self.assertEqual(self.game.players["spy"].last_guard, "civilian")
 
-    def test_guard_consecutive_nights_but_can_self_guard(self):
+    # Hostage yang berhasil diumumkan ke semua pemain dan menempel di roster sampai akhir.
+    def test_hostage_is_announced_to_everyone_and_stays_on_the_roster(self):
         self.night()
-        self.game.act("spy", "guard", "spy")
+        self.game.act("hitman", "hostage", "civilian")
         self.game.resolve_night()
-        self.game.round = 2
-        self.game.actions.clear()
-        with self.assertRaises(ValueError):
-            self.game.act("spy", "guard", "spy")
+        self.assertEqual(
+            self.game.events[-1],
+            "Malam selesai. civilian disandera: tidak bisa chat, vote, atau memakai skill sampai "
+            "permainan selesai.",
+        )
+        self.game.round, self.game.phase = 2, "day"
+        for viewer in self.game.players:
+            roster = {p["name"]: p for p in self.game.snapshot(viewer)["players"]}
+            korban = roster.pop("civilian")
+            self.assertEqual((korban["hostage"], korban["hostage_round"]), (True, 1))
+            self.assertTrue(all("hostage" not in p for p in roster.values()))
+        # Korban lama tidak bisa di-Gag atau disandera lagi.
+        with self.assertRaisesRegex(ValueError, "sudah disandera"):
+            self.game.act("hitman", "gag", "civilian")
+        self.night()
+        with self.assertRaisesRegex(ValueError, "sudah disandera"):
+            self.game.act("hitman", "hostage", "civilian")
+
+    # Hostage gagal (dijaga Guard) dan malam tanpa pilihan diumumkan sama; targetnya tidak dibuka.
+    def test_failed_or_missing_hostage_announces_nobody(self):
+        self.night()
+        self.game.act("hitman", "hostage", "civilian")
         self.game.act("spy", "guard", "civilian")
         self.game.resolve_night()
-        self.game.round = 3
-        self.game.actions.clear()
-        self.game.act("spy", "guard", "spy")
+        self.assertEqual(self.game.events[-1], "Malam selesai. Malam ini tidak ada yang disandera.")
+        self.night()
+        self.game.resolve_night()
+        self.assertEqual(self.game.events[-1], "Malam selesai. Malam ini tidak ada yang disandera.")
+        self.assertTrue(all("hostage" not in p for p in self.game.snapshot("stalker")["players"]))
+
+    # Bot aturan tidak menarget korban Hostage (pasti warga, tidak bisa disandera lagi).
+    def test_rule_bots_never_target_public_hostages(self):
+        names = ["hitman", "spy", "stalker", "civilian", "civilian2", "civilian3"]
+        for seed in range(10):
+            game = Match([], names, now=0, rng=random.Random(seed))
+            for name, player in game.players.items():
+                player.role = name if name in {"hitman", "spy", "stalker"} else "civilian"
+            for name in ("civilian", "civilian2"):
+                game.players[name].hostage = True
+            game.phase = "night"
+            game.run_bots()
+            game.phase = "tribunal"
+            game.run_bots()
+            pilihan = [a["target"] for a in game.actions.values()] + list(game.votes.values())
+            self.assertTrue(pilihan, seed)
+            self.assertFalse({"civilian", "civilian2"} & set(pilihan), seed)
+
+    # Sejak 3 Nov 2026 Spy bebas menjaga siapa pun, termasuk target malam sebelumnya dan diri sendiri.
+    def test_guard_may_repeat_the_same_target_and_self(self):
+        for target in ("civilian", "spy"):
+            self.game.round += 1
+            self.night()
+            self.game.act("spy", "guard", target)
+            self.game.resolve_night()
+            self.game.round += 1
+            self.night()
+            self.assertEqual(self.game.snapshot("spy")["me"]["last_guard"], target)
+            self.game.act("spy", "guard", target)
+            self.assertEqual(self.game.actions["spy"]["target"], target)
+
+    # Guard berulang tetap melindungi target dari Hostage pada malam kedua.
+    def test_repeated_guard_still_blocks_the_hostage(self):
+        self.night()
+        self.game.act("spy", "guard", "civilian")
+        self.game.resolve_night()
+        self.game.round = 2
+        self.night()
+        self.game.act("spy", "guard", "civilian")
+        self.game.act("hitman", "hostage", "civilian")
+        self.game.resolve_night()
+        self.assertFalse(self.game.players["civilian"].hostage)
+        self.assertEqual(self.game.players["spy"].last_guard_round, 2)
+
+    # Cadangan engine mengikuti aturan yang sama dengan manusia: Guard boleh ke target yang sama berturut-turut.
+    def test_rule_bot_fallback_may_repeat_its_guard_target(self):
+        names = ["hitman", "spy", "stalker", "civilian", "civilian2", "civilian3"]
+        target = set()
+        for seed in range(30):
+            game = Match([], names, now=0, rng=random.Random(seed))
+            for name, player in game.players.items():
+                player.role = name if name in {"hitman", "spy", "stalker"} else "civilian"
+            game.round, game.phase = 2, "night"
+            game.players["spy"].last_guard, game.players["spy"].last_guard_round = "stalker", 1
+            game.run_bots()
+            target.add(game.actions["spy"]["target"])
+        self.assertIn("stalker", target)
 
     def test_peek_private_and_cooldown(self):
         self.night()
@@ -175,6 +258,8 @@ class EngineTests(unittest.TestCase):
         self.game.phase = "tribunal"
         self.game.vote("civilian", "spy")
         self.game.vote("hitman", "civilian")
+        self.game.tick(self.game.deadline)  # seri: waktu Tribunal ditambah, Gag masih berlaku
+        self.assertFalse(self.game.can_chat("civilian"))
         self.game.tick(self.game.deadline)  # Tribunal → malam
         self.game.tick(self.game.deadline)  # malam → siang ronde 2: Gag berakhir
         self.assertEqual(self.game.round, 2)
@@ -195,11 +280,13 @@ class EngineTests(unittest.TestCase):
             self.game.vote("civilian", "hitman")
         self.game.tick(self.game.deadline)
         self.assertFalse(self.game.can_chat("civilian"))
+        # Korban Hostage publik untuk semua viewer; aksi dan vote orang lain tetap tidak dikirim.
         for viewer in self.game.players:
             snapshot = self.game.snapshot(viewer)
             for player in snapshot["players"]:
-                self.assertEqual(set(player), {"name", "label", "alive", "skin_id"})
-            self.assertNotIn("civilian", " ".join(snapshot["events"]))
+                sandera = {"hostage", "hostage_round"} if player["name"] == "civilian" else set()
+                self.assertEqual(set(player), {"name", "label", "alive", "skin_id"} | sandera)
+            self.assertIn("civilian disandera", " ".join(snapshot["events"]))
             self.assertNotIn("actions", snapshot)
             self.assertNotIn("votes", snapshot)
 
@@ -481,10 +568,13 @@ class SyndicateTests(unittest.TestCase):
             for phase in ("day", "night", "tribunal"):
                 self.game.phase = phase
                 self.assertEqual(remaining(), expected)
-            # Role korban tetap rahasia; roster lawan tetap nama dan status hidup saja.
+            # Role korban tetap rahasia; roster lawan tetap nama, status hidup, dan Hostage (publik).
             view = self.game.snapshot("spy")
             self.assertTrue(
-                all(set(p) == {"name", "label", "alive", "skin_id"} for p in view["players"])
+                all(
+                    set(p) - {"hostage", "hostage_round"} == {"name", "label", "alive", "skin_id"}
+                    for p in view["players"]
+                )
             )
 
     def test_hitman_count_is_available_during_preparation(self):
@@ -580,13 +670,17 @@ class RoomGameTests(unittest.TestCase):
     def setUp(self):
         self.rooms = RoomService()
         self.room = self.rooms.create("alice")
-        self.rooms.set_bot(self.room.code, "alice", True)
+        isi_kursi_bot(self.rooms, self.room.code, "alice")
 
+    # Room 10 kursi: bot paling banyak 5; manusia baru mengambil kursi bot hanya saat kursi sudah penuh.
     def test_room_options_capacity_and_bot_replacement(self):
         room = self.rooms.create("host", capacity=10)
-        self.rooms.set_bot(room.code, "host", True)
-        self.assertEqual(len(self.rooms.bot_names(room)), 9)
-        for i in range(9):
+        isi_kursi_bot(self.rooms, room.code, "host")
+        self.assertEqual(self.rooms.bot_names(room), ["NOX", "ECHO", "VEIL", "RAVEN", "ASH"])
+        for i in range(4):
+            self.rooms.join(room.code, f"guest{i}")
+        self.assertEqual(len(self.rooms.bot_names(room)), 5)
+        for i in range(4, 9):
             self.rooms.join(room.code, f"guest{i}")
         self.assertEqual(self.rooms.bot_names(room), [])
         with self.assertRaises(ValueError):
@@ -602,8 +696,8 @@ class RoomGameTests(unittest.TestCase):
             username="host"
         )
         with (
-            patch("app.controller.api.rooms.room_service", self.rooms),
-            patch("app.controller.api.rooms.PersistenceService"),
+            patch("app.controllers.rooms.room_service", self.rooms),
+            patch("app.services.room_service.PersistenceService"),
             TestClient(app) as client,
         ):
             for body in [{"capacity": 3}, {"capacity": 11}]:
@@ -625,7 +719,7 @@ class RoomGameTests(unittest.TestCase):
         # Keluar saat pertandingan aktif kini diizinkan (tereliminasi); lihat test_leave_match.py.
         for operation in [
             lambda: self.rooms.join(self.room.code, "outsider"),
-            lambda: self.rooms.set_bot(self.room.code, "alice", False),
+            lambda: self.rooms.ubah_bot(self.room.code, "alice", "kurangi"),
             lambda: self.rooms.start(self.room.code, "alice"),
         ]:
             with self.assertRaises(ValueError):
@@ -672,7 +766,7 @@ class RoomGameTests(unittest.TestCase):
         app.dependency_overrides[require_authenticated_user] = lambda x_user=Header(
             "alice"
         ): SimpleNamespace(username=x_user)
-        with patch("app.controller.api.rooms.room_service", self.rooms), TestClient(app) as client:
+        with patch("app.controllers.rooms.room_service", self.rooms), TestClient(app) as client:
             base = "/api/rooms/" + self.room.code
             self.assertEqual(
                 client.post(
@@ -680,9 +774,7 @@ class RoomGameTests(unittest.TestCase):
                 ).status_code,
                 400,
             )
-            self.assertEqual(client.get(base + "/checker").status_code, 410)
             self.assertEqual(client.post(base + "/start", json={"quick": True}).status_code, 200)
-            self.assertEqual(client.get(base + "/checker").status_code, 410)
             response = client.get(base + "/game")
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(response.json()["game"]["players"]), 6)
@@ -694,37 +786,27 @@ class RoomGameTests(unittest.TestCase):
                 next(n for n, p in self.room.match.players.items() if p.role == "hitman")
             ].alive = False
             self.room.match.check_winner()
-            self.assertEqual(client.get(base + "/checker").status_code, 410)
 
 
 class SocketGameTests(unittest.IsolatedAsyncioTestCase):
     async def test_revoked_socket_token_cannot_send(self):
-        from app.module.auth_service import SessionValidationError
+        from app.services.auth_service import SessionValidationError
 
-        sio = Mock(emit=AsyncMock())
-        controller = SocketGameController(sio, Mock())
-        controller.socket_players["sid"] = "alice"
-        controller.socket_tokens["sid"] = "revoked-test-token"
-        with patch(
-            "app.controller.realtime.socket_handlers.auth_service.user_for_token",
-            side_effect=SessionValidationError(),
-        ):
-            await controller.send_chat("sid", {"username": "alice", "message": "halo"})
+        sambungan = {"sid": {"username": "alice", "token": "revoked-test-token"}}
+        with socket_palsu(RoomService(), sambungan, SessionValidationError()) as sio:
+            await chat.send_chat("sid", {"username": "alice", "message": "halo"})
         self.assertEqual(sio.emit.call_args.args[0], "system_alert")
         self.assertIn("login", sio.emit.call_args.args[1]["msg"])
 
     async def test_night_hostage_gag_malformed_and_spoof_never_echo(self):
         rooms = RoomService()
         room = rooms.create("alice")
-        rooms.set_bot(room.code, "alice", True)
+        isi_kursi_bot(rooms, room.code, "alice")
         rooms.start(room.code, "alice")
-        sio = Mock(emit=AsyncMock(), enter_room=AsyncMock())
-        controller = SocketGameController(sio, Mock())
-        controller.socket_players["sid"] = "alice"
-        controller.socket_rooms["sid"] = room.code
+        sambungan = {"sid": {"username": "alice", "token": "alice", "room": room.code}}
         with (
-            patch("app.controller.realtime.socket_handlers.room_service", rooms),
-            patch("app.controller.realtime.socket_handlers.PersistenceService"),
+            socket_palsu(rooms, sambungan) as sio,
+            patch("app.services.chat_service.PersistenceService"),
         ):
             for data in [
                 None,
@@ -732,15 +814,15 @@ class SocketGameTests(unittest.IsolatedAsyncioTestCase):
                 {"username": "alice", "message": {}},
                 {"username": "NOX", "message": "spoof"},
             ]:
-                await controller.send_chat("sid", data)
+                await chat.send_chat("sid", data)
             room.match.phase = "night"
-            await controller.send_chat("sid", {"username": "alice", "message": "night"})
+            await chat.send_chat("sid", {"username": "alice", "message": "night"})
             room.match.phase = "day"
             room.match.players["alice"].gagged = True
-            await controller.send_chat("sid", {"username": "alice", "message": "gag"})
+            await chat.send_chat("sid", {"username": "alice", "message": "gag"})
             room.match.players["alice"].gagged = False
             room.match.players["alice"].hostage = True
-            await controller.send_chat("sid", {"username": "alice", "message": "hostage"})
+            await chat.send_chat("sid", {"username": "alice", "message": "hostage"})
         self.assertFalse(any(c.args[0] == "receive_chat" for c in sio.emit.call_args_list))
         self.assertEqual(room.match.messages, [])
 
@@ -748,7 +830,8 @@ class SocketGameTests(unittest.IsolatedAsyncioTestCase):
 class ChatOrderTests(unittest.TestCase):
     # Chat yang terbaca bot dalam satu langkah harus tetap kronologis (audit AI 1 Okt: ID UUID mengacak urutan).
     def test_bot_memory_keeps_chat_order_within_one_snapshot(self):
-        from app.module.npc_brain.generated import otak_fuzzy
+        from app.bot import ingatan as ingatan_bot
+        from app.bot.nlu import baca_chat_baru
 
         class NLUTiruan:
             ambang = 0.0
@@ -764,13 +847,34 @@ class ChatOrderTests(unittest.TestCase):
             match = Match(["Andi", "Budi", "Citra", "Dodi"], [])
             match.add_message("Andi", "Aku curiga sama Budi")
             match.add_message("Budi", "Justru Citra yang aneh")
-            ingatan = otak_fuzzy.Ingatan("Dodi")
-            view = ingatan.sinkron_snapshot(
-                match.snapshot("Dodi"), match.deadline - 60, NLUTiruan()
-            )
-            tabel, _ = otak_fuzzy.hitung_bukti(ingatan, view)
+            ingatan = ingatan_bot.Ingatan("Dodi")
+            view = ingatan.sinkron_snapshot(match.snapshot("Dodi"), match.deadline - 60)
+            baca_chat_baru(NLUTiruan(), ingatan, [p["nama"] for p in view["pemain"]], 0)
+            tabel, _ = ingatan_bot.hitung_bukti(ingatan, view)
             budi = tabel[tabel["pemain"] == "Budi"].iloc[0]
-            self.assertEqual(budi["pengalihan"], 0.5)  # dituduh lalu menuduh pihak ketiga
+            self.assertEqual(budi["alihkan_tuduhan"], 1.0)  # dituduh lalu hanya menuduh pihak ketiga
+
+
+class ChatTimeTests(unittest.TestCase):
+    # Waktu chat dari server; simulasi berjam buatan mengirim sendiri waktunya.
+    def test_message_records_server_time_or_the_given_clock(self):
+        match = Match(["Andi", "Budi", "Citra", "Dodi"], [])
+        sebelum = time.time()
+        pesan = match.add_message("Andi", "Halo.")
+        self.assertTrue(sebelum <= pesan["time"] <= time.time())
+        self.assertEqual(match.add_message("Budi", "Hai.", now=12.5)["time"], 12.5)
+        self.assertEqual(match.snapshot("Citra")["messages"][1]["time"], 12.5)
+
+    def test_bot_reads_server_time_and_keeps_order_on_equal_times(self):
+        from app.bot import ingatan as ingatan_bot
+
+        match = Match(["Andi", "Budi", "Citra", "Dodi"], [], now=0.0)
+        match.add_message("Andi", "Halo.", now=5.0)
+        match.add_message("Budi", "Hai.", now=5.0)
+        ingatan = ingatan_bot.Ingatan("Dodi")
+        ingatan.sinkron_snapshot(match.snapshot("Dodi"), 30.0)
+        self.assertEqual([c["waktu"] for c in ingatan.chat], [5.0, 5.0])
+        self.assertEqual([c["pengirim"] for c in ingatan_bot._chat_urut(ingatan)], ["Andi", "Budi"])
 
 
 class DisplayNameTests(unittest.TestCase):
@@ -795,6 +899,19 @@ class DisplayNameTests(unittest.TestCase):
         self.assertEqual(labels["nox1"], "NOX (nox1)")  # tidak boleh menyamar jadi bot
         self.assertEqual((labels["NOX"], labels["ECHO"]), ("NOX", "ECHO"))
 
+    # Nama tampilan yang sama persis dengan label berpenanda pemain lain tidak membuat label kembar; username yang
+    # hanya beda huruf besar/kecil diberi nomor.
+    def test_display_name_copying_a_marked_label_stays_unique(self):
+        labels = label_unik(
+            {"alice": "NOX", "bob": "NOX (alice)", "carol": "nox (ALICE)"}, ["NOX", "ECHO"]
+        )
+        self.assertEqual(labels["alice"], "NOX (alice)")
+        self.assertEqual(labels["bob"], "NOX (alice) (bob)")
+        self.assertEqual(labels["carol"], "nox (ALICE) (carol)")
+        self.assertEqual(len({label.casefold() for label in labels.values()}), len(labels))
+        kembar = label_unik({"Ab": "X", "ab": "X"})
+        self.assertEqual(kembar, {"Ab": "X (Ab) 2", "ab": "X (ab) 3"})
+
     def test_bot_snapshot_uses_labels_and_targets_map_back(self):
         labels = {"andy88": "Andy Saputra", "budi": "Budi", "citra": "Citra", "NOX": "NOX"}
         match = Match(["andy88", "budi", "citra"], ["NOX"], labels=labels)
@@ -814,11 +931,6 @@ class DisplayNameTests(unittest.TestCase):
         match.resolve_votes()
         self.assertTrue(any(e.startswith("Tribunal mengeksekusi Budi.") for e in match.events))
 
-    def test_snapshot_shows_bot_method_only_for_bots(self):
+    def test_snapshot_hides_bot_method(self):
         match = Match(["alice", "budi", "citra"], ["NOX", "ECHO"])
         self.assertTrue(all("metode" not in p for p in match.snapshot("alice")["players"]))
-        match.bot_methods = {"NOX": "fuzzy", "ECHO": "bt"}
-        metode = {p["name"]: p.get("metode") for p in match.snapshot("alice")["players"]}
-        self.assertEqual(
-            metode, {"alice": None, "budi": None, "citra": None, "NOX": "fuzzy", "ECHO": "bt"}
-        )

@@ -18,6 +18,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionService, UserProfile } from './session.service';
+import { namaTampilanBerhuruf, pesanNamaTampilanDitolak } from './nama-tampilan';
 import { STORAGE } from './storage';
 
 @Component({
@@ -96,7 +97,7 @@ import { STORAGE } from './storage';
     .profile-trigger svg { flex: none; opacity: .85; transition: transform 160ms ease; }
     .profile-trigger[aria-expanded='true'] svg { transform: rotate(180deg); }
     .profile-actions { position: absolute; right: 0; top: calc(100% + 8px); width: min(280px, 85vw);
-      max-height: min(520px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain;
+      max-height: min(520px, calc(100dvh - 72px)); overflow-y: auto; overscroll-behavior: contain;
       padding: 16px; border: 2px solid #6d4025; border-radius: 12px; background: #fff7e5;
       color: var(--paper-ink); box-shadow: 0 14px 32px rgb(20 8 2 / .42); }
     .profile-actions p { margin: 0 0 8px; color: var(--paper-label);
@@ -124,8 +125,10 @@ import { STORAGE } from './storage';
     .name-actions button { padding: 8px 12px; border: 1px solid #6d4025; border-radius: 7px;
       background: #f5eadb; color: var(--paper-ink); }
     .name-actions button[type=submit] { background: #344c3d; color: #fff7e5; }
-    @media (max-height: 620px) {
-      .profile-actions { top: auto; bottom: calc(100% + 8px); }
+    /* Tablet dan HP: kontrol di dalam menu cukup besar untuk disentuh. */
+    @media (max-width: 1099px) {
+      .edit-name { padding: 10px; }
+      .name-actions button { min-height: 40px; }
     }
   `,
 })
@@ -146,13 +149,13 @@ export class ProfileMenu implements OnInit {
   draftUsername = '';
   private readonly platform = inject(PLATFORM_ID);
   private readonly element = inject(ElementRef<HTMLElement>);
-  private readonly destroy = inject(DestroyRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Fokuskan nama saat form muncul agar pengguna langsung dapat mengetik dan menekan Enter.
   @ViewChild('nameInput') set nameInput(input: ElementRef<HTMLInputElement> | undefined) {
     if (input)
       queueMicrotask(() => {
-        if (!this.destroy.destroyed) {
+        if (!this.destroyRef.destroyed) {
           input.nativeElement.focus();
           input.nativeElement.select();
         }
@@ -230,12 +233,16 @@ export class ProfileMenu implements OnInit {
       this.error.set('Isi nama 1–100 karakter tanpa karakter kontrol.');
       return;
     }
+    if (!namaTampilanBerhuruf(name)) {
+      this.error.set('Nama harus memuat huruf atau angka.');
+      return;
+    }
     this.saving.set(true);
     this.error.set('');
     this.session
       .updateProfile(name, changingUsername ? username : undefined)
       .pipe(
-        takeUntilDestroyed(this.destroy),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
       )
       .subscribe({
@@ -254,7 +261,8 @@ export class ProfileMenu implements OnInit {
               ? error.error.detail
               : error instanceof HttpErrorResponse && error.status === 401
                 ? 'Sesi berakhir. Silakan login kembali.'
-                : 'Nama belum berhasil disimpan. Periksa koneksi lalu coba lagi.',
+                : (pesanNamaTampilanDitolak(error) ??
+                  'Nama belum berhasil disimpan. Periksa koneksi lalu coba lagi.'),
           ),
       });
   }
@@ -266,7 +274,7 @@ export class ProfileMenu implements OnInit {
 
   // Tutup menu saat klik berasal dari luar komponen profil.
   @HostListener('document:click', ['$event'])
-  outside(event: MouseEvent): void {
+  tutupSaatKlikDiLuar(event: MouseEvent): void {
     if (!this.element.nativeElement.contains(event.target as Node)) this.open.set(false);
   }
 
@@ -283,7 +291,7 @@ export class ProfileMenu implements OnInit {
     this.error.set('');
     this.session
       .logout()
-      .pipe(takeUntilDestroyed(this.destroy))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         error: () => this.error.set('Logout belum berhasil. Periksa koneksi lalu coba lagi.'),
       });

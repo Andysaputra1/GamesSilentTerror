@@ -2,9 +2,10 @@
    ROOM PAGE - RESPONSIVE (sama dengan Main)
    HP (<= 640px): binder dilepas, dua lembar kertas bertumpuk dengan gutter 16px;
    halaman boleh bergulir vertikal.
+   HP landscape (tinggi <= 480px): kertas yang sama, tetapi berdampingan.
    ========================================================================== */
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 480px) {
   :host {
     height: auto;
     min-height: 100dvh;
@@ -148,9 +149,25 @@
     padding-top: 14px;
   }
 
+  /* HP: dua tombol bot selebar kertas, masing-masing setengah, dengan target sentuh 44px. */
+  .room-bot-buttons {
+    flex: 1 1 100%;
+  }
+
+  .room-bot-buttons .room-secondary {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+  }
+
   .room-quick-mode,
   .room-waiting {
     font-size: 14px;
+  }
+
+  /* Target sentuh: kotak centang kecil, jadi seluruh labelnya yang diketuk. */
+  .room-quick-mode {
+    min-height: 44px;
   }
 
   .room-primary--wood {
@@ -170,4 +187,18 @@
     padding-top: 14px;
   }
 
+}
+
+@media (max-height: 480px) and (min-width: 641px) {
+  .room-binder__content {
+    flex-direction: row;
+  }
+
+  .room-sheet,
+  .room-sheet--left,
+  .room-sheet--right {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
 }

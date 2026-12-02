@@ -11,7 +11,7 @@
       @for (item of pending; track item.match_id) {
         <li>
           <p>
-            Ayo isi survei untuk game ruangan <b>{{ item.room_code }}</b>
+            Mohon isi survei untuk pertandingan di ruangan <b>{{ item.room_code }}</b>
             <small
               >{{ roleLabel[item.role] ?? item.role }} ·
               {{ item.outcome === 'won' ? 'Menang' : 'Kalah' }}</small
@@ -25,7 +25,7 @@
             type="button"
             aria-haspopup="dialog"
             [attr.aria-label]="'Isi survei ruangan ' + item.room_code"
-            (click)="open(item)"
+            (click)="bukaSurvei(item)"
           >
             Isi survei
           </button>
@@ -44,8 +44,8 @@
   </section>
 }
 
-@if (active) {
-  <div class="survey-overlay" (click)="close()">
+@if (surveiDibuka) {
+  <div class="survey-overlay" (click)="tutupSurvei()">
     <section
       class="survey-dialog"
       role="dialog"
@@ -55,39 +55,39 @@
     >
       <header class="survey-dialog__head">
         <div>
-          <p class="survey-dialog__eyebrow">
-            <span aria-hidden="true">◆</span> Catatan akhir · Ruang {{ active.room_code }}
-          </p>
-          <h2 id="survey-dialog-title">Setiap permainan punya cerita.</h2>
-          <p class="survey-dialog__intro">
-            Bagikan pengalamanmu dan bantu penelitian NPC Silent Terror.
-          </p>
-          <p class="survey-dialog__date">
-            Selesai <time [attr.datetime]="active.finished_at">{{ active.finishedLabel }}</time>
+          <p>Kuesioner singkat · ruangan {{ surveiDibuka.room_code }}</p>
+          <h2 id="survey-dialog-title">Bagaimana permainanmu?</h2>
+          <p>
+            Selesai
+            <time [attr.datetime]="surveiDibuka.finished_at">{{ surveiDibuka.finishedLabel }}</time>
           </p>
         </div>
-        <button #closeButton class="survey-dialog__close" type="button" (click)="close()">
+        <button #closeButton class="survey-dialog__close" type="button" (click)="tutupSurvei()">
           <span>Tutup</span><b aria-hidden="true">×</b>
         </button>
       </header>
       <div class="survey-dialog__body">
-        @switch (state) {
+        @switch (statusDialog) {
           @case ('loading') {
-            <p class="survey-dialog__note" role="status">Menyiapkan catatan pertandinganmu…</p>
+            <p class="survey-dialog__note">Memuat pertanyaan…</p>
           }
           @case ('error') {
             <p class="survey-dialog__note" role="alert">{{ error }}</p>
           }
           @case ('done') {
             <div class="survey-dialog__done" role="status">
-              <span aria-hidden="true">✓</span>
-              <b>Catatanmu sudah diterima.</b>
-              <p>Terima kasih! Jawabanmu membantu penelitian NPC Silent Terror.</p>
+              <span aria-hidden="true">🎉</span>
+              <b>Terima kasih!</b>
+              <p>Jawabanmu membantu penelitian NPC Silent Terror.</p>
             </div>
           }
           @default {
             @if (survey) {
-              <app-survey-form [code]="active.room_code" [survey]="survey" (submitted)="finish()" />
+              <app-survey-form
+                [code]="surveiDibuka.room_code"
+                [survey]="survey"
+                (submitted)="tandaiSurveiSelesai()"
+              />
             }
           }
         }

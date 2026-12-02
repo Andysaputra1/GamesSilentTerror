@@ -20,11 +20,8 @@ export interface Preparation {
   agreed: number;
   required: number;
   consented: boolean;
-  bots: number;
   // Status pembukaan role; tidak mempercepat countdown bersama (opsional untuk backend lama).
-  elapsed?: number;
   revealed?: boolean;
-  unrevealed?: number;
 }
 // Komposisi role room (publik); jumlah Hitman dan Spy mengikuti jumlah pemain dan ditentukan backend.
 export interface RoleComposition {
@@ -38,6 +35,8 @@ export interface MatchView {
   phase: 'preparing' | 'day' | 'night' | 'tribunal' | 'finished';
   round: number;
   deadline: number;
+  // Suara seri di Tribunal: waktu sudah ditambah sekali (opsional untuk backend lama).
+  tribunal_extra?: boolean;
   server_time: number;
   winner: 'hitman' | 'civilians' | null;
   // Opsional: backend lama belum mengirimnya.
@@ -61,8 +60,6 @@ export interface MatchView {
     name: string;
     /** Nama tampilan akun; `name` (username) tetap dipakai untuk aksi dan vote. */
     label?: string;
-    /** Metode otak bot (fuzzy, utility, bt, llm); hanya ada untuk bot setelah persiapan AI. */
-    metode?: string;
     /** Bot sedang menyusun chat (lantai bicara); ditampilkan sebagai awan berpikir. */
     thinking?: boolean;
     /** Tahap langkah terakhir bot: I input diterima, L logika berjalan, O output/aksi selesai. */
@@ -72,7 +69,10 @@ export interface MatchView {
     /** Keluar di tengah pertandingan: tidak hidup seperti dieksekusi, tetapi ditampilkan "Keluar". */
     left?: boolean;
     role?: string;
+    /** Disandera: diumumkan ke semua pemain saat malam selesai dan tetap tampil sampai akhir. */
     hostage?: boolean;
+    /** Ronde malam saat pemain disandera (ada bersama `hostage`). */
+    hostage_round?: number;
     skin_id?: string;
   }[];
   messages: GameMessage[];
@@ -107,6 +107,12 @@ export interface MatchView {
     syndicate_target?: string | null;
     // Hanya untuk Hitman: hasil Hostage tim tiap malam (gagal = target dijaga Guard).
     syndicate_hostages?: { round: number; name: string; success: boolean }[];
+    // Hanya untuk Spy di room yang sejak awal punya ≥ 2 Spy: rekan dan pilihan Guard mereka malam ini.
+    spy_allies?: string[];
+    spy_actions?: { name: string; target: string }[];
+    // Chat tim malam: hanya pemain yang berhak, dan hanya pesan kanal timnya sendiri.
+    can_team_chat?: boolean;
+    team_messages?: GameMessage[];
   };
 }
 export interface GameSnapshot {
@@ -152,14 +158,14 @@ export class GameService {
   constructor(private readonly http: HttpClient) {}
 
   // Kirim aksi atau ambil snapshot privat pertandingan dengan token sesi dan timeout (ms).
-  request(code: string, body?: unknown, action = 'play', batas = 10000) {
-    const base = `${backendUrl()}/api/rooms/${encodeURIComponent(code)}`;
+  request(code: string, body?: unknown, action = 'play', batasWaktuMs = 10000) {
+    const urlRoom = `${backendUrl()}/api/rooms/${encodeURIComponent(code)}`;
     return this.http
-      .request<GameSnapshot>(body ? 'POST' : 'GET', base + (body ? '/' + action : '/game'), {
+      .request<GameSnapshot>(body ? 'POST' : 'GET', urlRoom + (body ? '/' + action : '/game'), {
         body,
         headers: authHeaders(),
       })
-      .pipe(timeout(batas));
+      .pipe(timeout(batasWaktuMs));
   }
 
   // Keluar dari room. Di tengah pertandingan server menganggap pemain tereliminasi (status `left`);

@@ -3,8 +3,9 @@
 import random
 import unittest
 
-from app.module.match_engine import Match
-from app.module.room_service import RoomService
+from app.game.match_engine import Match
+from app.services.room_service import RoomService
+from tests.palsu.bot_lobby import isi_kursi_bot
 
 
 class VictoryRulesTests(unittest.TestCase):
@@ -137,15 +138,18 @@ class VictoryRulesTests(unittest.TestCase):
         self.assertIsNone(self.game.winner)
         self.assertEqual((self.game.round, self.game.phase), (25, "night"))
 
-    def test_active_snapshot_keeps_other_hostages_private(self):
-        self.game.players["spy"].hostage = True
+    # Hostage publik (diumumkan saat malam selesai); Gag tetap hanya diketahui korbannya.
+    def test_active_snapshot_shows_hostages_but_keeps_gag_private(self):
+        self.game.players["spy"].hostage, self.game.players["spy"].hostage_round = True, 1
         self.game.players["stalker"].gagged = True
         for viewer in self.game.players:
             snapshot = self.game.snapshot(viewer)
             self.assertIsNone(snapshot["result"])
-            self.assertTrue(
-                all(set(p) == {"name", "label", "alive", "skin_id"} for p in snapshot["players"])
-            )
+            for p in snapshot["players"]:
+                sandera = {"hostage", "hostage_round"} if p["name"] == "spy" else set()
+                self.assertEqual(set(p), {"name", "label", "alive", "skin_id"} | sandera)
+            spy = next(p for p in snapshot["players"] if p["name"] == "spy")
+            self.assertEqual((spy["hostage"], spy["hostage_round"]), (True, 1))
             self.assertEqual(snapshot["me"]["hostage"], viewer == "spy")
             self.assertEqual(snapshot["me"]["gagged"], viewer == "stalker")
 
@@ -168,7 +172,7 @@ class SingleRoomTests(unittest.TestCase):
         self.assertNotIn(self.first.code, self.rooms.rooms)
 
     def test_finished_room_is_recoverable_until_player_moves_on(self):
-        self.rooms.set_bot(self.first.code, "alice", True)
+        isi_kursi_bot(self.rooms, self.first.code, "alice")
         self.rooms.start(self.first.code, "alice")
         hitman = next(p for p in self.first.match.players.values() if p.role == "hitman")
         hitman.alive = False

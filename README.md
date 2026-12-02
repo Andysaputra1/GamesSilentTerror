@@ -1,406 +1,395 @@
 # Silent Terror
 
-Game deduksi sosial berbasis percakapan: Hitman menyusup di antara warga, sementara pemain mencari identitasnya melalui alibi dan observasi chat. **Zero economy** — tanpa budget, pembelian item, atau tebusan.
+Silent Terror is a web-based social deduction game. Hitmen hide among the townspeople, and players try to identify
+them through conversation, alibis, and voting. **Zero economy**: no money, item purchases, or ransom payments. NPC
+bots can fill empty seats. Their brains interpret chat with IndoBERT, make decisions with Mamdani fuzzy logic,
+and generate dialogue through an LLM or templates.
 
-Repository ini bernama `GamesSilentTerror`. Database (`shadow_heist`), container (`shadow_*`), dan sebagian kode masih memakai nama proyek lama, Shadow Heist.
+This README is the repository's starting point: an overview, local setup instructions, and a guide to the other
+documentation. Game rules are in [GAME_CONCEPT.md](GAME_CONCEPT.md), and the code structure is explained in
+[CODE_GUIDE.md](CODE_GUIDE.md). Application labels remain in Indonesian; UI labels below retain their original names
+so you can find them in the application.
 
-## Penelitian
+The repository is named `GamesSilentTerror`. The database (`shadow_heist`), containers (`shadow_*`), and parts of
+the code still use the project's former name, Shadow Heist.
 
-Game ini adalah bagian dari skripsi. Naskah penelitiannya ada di sini:
-[Naskah skripsi Silent Terror (OneDrive BINUS)](https://binusianorg-my.sharepoint.com/personal/andy_saputra001_binus_ac_id/_layouts/15/guestaccess.aspx?share=IQDKQcDT5f1NSIhXTwwSsCgVAUckMBzh9nTX9KbN52iZ1sE&e=RmW4Ck).
+This game is part of an undergraduate thesis. The manuscript is available here:
+[Silent Terror thesis manuscript (BINUS OneDrive)](https://binusianorg-my.sharepoint.com/personal/andy_saputra001_binus_ac_id/_layouts/15/guestaccess.aspx?share=IQDKQcDT5f1NSIhXTwwSsCgVAUckMBzh9nTX9KbN52iZ1sE&e=RmW4Ck).
 
-## Status proyek
+## Documentation map
 
-Sudah dapat dimainkan dari awal sampai akhir:
-
-- Login username/email + password, daftar akun, login Google, dan pilihan avatar (6 skin karakter, tersimpan per akun).
-- Main page, buat/gabung ruangan, 4–10 peserta, bot opsional untuk mengisi kursi kosong. Hanya pembuat ruangan yang mengatur bot dan memulai game.
-- Role acak dari server, layar persiapan, timer Day → Tribunal → Night (ronde 1 tanpa Tribunal) tanpa batas ronde (berakhir hanya saat salah satu kubu menang), skill/cooldown, voting, eksekusi, dan kondisi kemenangan.
-- Survei singkat setelah pertandingan; jawabannya dipakai untuk menilai bot per metode penalaran.
-- Panel administrator terpadu di `/panel`: Konfigurasi AI, Checker, Riwayat chat, Manajemen user, Otak NPC, Survei, Simulasi, dan Dokumen (ERD dan Proses AI).
-
-Role: **Hitman** (Hostage/Gag Order), **Spy** (Guard), **Stalker** (Peek), dan **Civilian** (observasi). Korban Hostage tetap hidup tetapi kehilangan semua aksi permanen (chat, voting, dan skill malam); identitas target tidak diumumkan.
-
-Engine backend menjadi sumber kebenaran, bukan browser atau AI. Engine memvalidasi setiap aksi/vote/chat bot; fallback aturan mengisi aksi yang kosong jika otak bot gagal. Baca [aturan, alur kode, dan batas implementasi](GAME_CONCEPT.md) serta [panduan membaca kode](CODE_GUIDE.md).
-
-## Cara kerja AI
-
-Semua AI ada di **otak bot** (NPC yang ikut bermain). Chat manusia hanya diotorisasi, disimpan, dan disiarkan; bot membacanya sendiri lewat IndoBERT.
-
-| Komponen | Dipakai untuk | Kapan berjalan |
+| File | Contents | Read when |
 | --- | --- | --- |
-| **IndoBERT** (2 model: intent + target) | NLU otak bot: membaca chat publik menjadi intent (menuduh, membela, dll.) dan siapa yang dituju | Setiap kali bot mengambil langkah, untuk chat terbaru di ruangan (satu model dipakai bersama semua bot, hasilnya di-cache per pesan) |
-| **IndoBERT** (validasi ulang) | Memastikan kalimat yang ditulis bot memang terbaca sesuai rencana (misalnya benar-benar menuduh X) | Setiap kali bot akan mengirim chat, sebelum kalimat dikirim (`NPC_VALIDATE_NLG=true`) |
-| **Fuzzy / Utility AI / Behavior Tree** | Penalaran bot: memilih tuduhan, pembelaan, vote, dan skill malam | Setiap langkah bot. `NPC_METHOD=campuran` membagi metode antar bot dalam satu pertandingan; metode tiap bot dicatat di tabel `match_bots` |
-| **NLG** (rantai penulis LLM atau templat) | Mengubah rencana bot menjadi kalimat | Saat bot memutuskan bicara. Jalur LLM yang gagal dilewati; tanpa jalur yang hidup, bot memakai templat |
-| **LLM mode lama** (`NPC_METHOD=llm`) | Bot yang sepenuhnya digerakkan LLM, sebagai pembanding | Hanya bila mode ini dipilih |
+| `README.md` (this file) | Overview, local setup, admin panel, containers, and data | Opening the repository for the first time |
+| [GAME_CONCEPT.md](GAME_CONCEPT.md) | Game rules, bot behavior, and role composition balance | Learning how to play or how bots behave |
+| [CODE_GUIDE.md](CODE_GUIDE.md) | Folder structure, layer boundaries, code style, bot and fuzzy logic changes, tests, and simulations | Changing the code |
+| [backend/README.md](backend/README.md) | Environment variables, panel settings, running the backend without Docker, and model SQL patterns | Configuring `.env`, keys, or models |
+| [backend/migrations/README.md](backend/migrations/README.md) | SQL migration list and how to add migrations | Changing database tables |
+| [backend/deployment/README.md](backend/deployment/README.md) | Routine backend updates on an Azure VM: backups, migrations, and builds | Updating production |
+| [backend/deployment/AZURE_SETUP.md](backend/deployment/AZURE_SETUP.md) | Initial Azure VM setup, DNS, Google OAuth, and Vercel | Setting up a new server |
+| [OLLAMA.md](OLLAMA.md) | Local Ollama and LLM endpoints for bot dialogue generation | Using your own LLM |
+| [ai-docker/README.md](ai-docker/README.md) | Exposing a laptop-hosted LLM to the VM through Cloudflare Tunnel | Letting the VM use your laptop's GPU |
+| [frontend/STYLING.md](frontend/STYLING.md) | Color tokens, fonts, and per-page CSS files | Changing the appearance |
+| [frontend/DEPLOYMENT.md](frontend/DEPLOYMENT.md) | Deploying the frontend to Vercel | Publishing the frontend |
+| [frontend/docker/README.md](frontend/docker/README.md) | Running a local frontend against the production backend | Working only on the frontend |
 
-Tanpa model IndoBERT, bot tetap bermain dengan NLU cadangan (SVM + nama yang disebut) yang kualitasnya lebih rendah; sumber NLU tercatat di trace dan terlihat di panel menu **Otak NPC**.
+**Web documentation** is available in the administrator panel under **08 Dokumen** (files in
+`backend/public/dokumen/`). Start with **Peta Dokumen** (Documentation Map), which explains the contents and
+suggested reading order: System Architecture, ERD, AI Process, Backend Flow Walkthrough, NLU Dataset, NLU
+Flowchart, NLU Intent Code, NLU Target Code, Fuzzy Logic Flowchart, Fuzzy Brain Walkthrough, How Bots Work,
+Fuzzy Logic Code, and NLG Code. Each document card identifies its source: **Training** (built from notebooks and
+datasets in the prethesis repository), **Backend** (built from game code), or **Panduan** (a guide summarizing
+other documents). The HTML files in this repository are copies of generated documents from
+`communicationfolder/<topic>-<date>/`, a local folder excluded from Git. Edit the source, regenerate the
+documents, and copy the output to `backend/public/dokumen/`.
 
-## Persiapan
+**Thesis notebooks** live outside this repository in `../training/prethesis/ai_2_dataset_baru/`
+(`npc_fuzzy.ipynb`, `npc_nlg.ipynb`, and the NLU notebooks). The notebooks are for the research report only.
+The source of bot logic is `backend/app/bot/`; see [CODE_GUIDE.md](CODE_GUIDE.md#changing-bot-logic).
 
-- Git dan Docker dengan perintah `docker compose`. Jika memakai Docker Desktop, jalankan aplikasinya terlebih dahulu dan gunakan Linux containers.
-- Koneksi internet untuk mengunduh image, dependency, dan model AI.
-- Port lokal `4200`, `8000`, dan `3307` tersedia. Mode Ollama juga menggunakan `11435`.
-- Untuk mode Ollama: RAM dan ruang disk yang mencukupi. Versi CPU tidak memerlukan GPU; versi NVIDIA memerlukan GPU dan driver/runtime yang dapat diakses Docker.
+## Implemented features
 
-Tidak perlu memasang Python, Node.js, atau MySQL di host jika seluruh aplikasi dijalankan lewat Docker.
+- Account registration, username/password login, Google login, and avatar selection (6 skins, saved per account).
+  Email addresses entered during registration are not stored because they are not verified. Display names that
+  confuse bot interpretation (pronouns, game terms, or names without letters or numbers) are rejected.
+- A main page, rooms for 4–10 participants, and optional bots to fill empty seats (added individually, up to 5).
+  Only the room creator can manage bots and start the game.
+- Server-assigned random roles, a preparation screen, day → Tribunal → night rounds (no Tribunal in round 1)
+  until a team wins, skills and cooldowns, voting, executions, nighttime team chat, and win conditions.
+- A post-match survey with questions managed through the panel. The default set contains ten formal research
+  questions from migration V12 ([V12 notes](backend/migrations/README.md#v12-notes)).
+- An administrator panel at `/panel` with eight menus (see [Administrator panel](#administrator-panel)).
 
-### 1. Clone repository
+Roles: **Hitman** (Hostage, Gag Order), **Spy** (Guard), **Stalker** (Peek), and **Civilian**. Detailed rules,
+phase durations, and bot behavior are documented in [GAME_CONCEPT.md](GAME_CONCEPT.md).
 
-```sh
-git clone https://github.com/Andysaputra1/GamesSilentTerror.git
-cd GamesSilentTerror
-```
+## System overview
 
-Semua perintah Compose berikut dijalankan dari folder ini, tempat `docker-compose.yml` berada.
+| Component | Technology | Location |
+| --- | --- | --- |
+| Frontend | Angular 21 | `frontend/` |
+| Backend | Python 3.11, FastAPI for HTTP, Socket.IO for chat | `backend/app/` |
+| Database | MySQL 8.4, database `shadow_heist` | `backend/migrations/` (schema) |
+| Bot brain | IndoBERT (chat interpretation), Mamdani fuzzy logic (21 systems), NLG (LLM or templates) | `backend/app/bot/` |
+| Gateway | Local Nginx (`proxy/nginx.conf`); Caddy on Azure | `proxy/`, `backend/deployment/` |
 
-### 2. Siapkan environment
+The backend is the source of truth. The match engine validates every action, vote, and chat message, including
+those from bots. If a bot brain fails, engine fallback actions fill in missing actions. Human chat is only
+validated, stored, and broadcast; bots interpret it independently through IndoBERT.
 
-Windows PowerShell:
+The bot brain has three stages. See [GAME_CONCEPT.md](GAME_CONCEPT.md#npc-bot-brain) for details and
+[CODE_GUIDE.md](CODE_GUIDE.md#bot-brain-in-code) for the corresponding code locations.
 
-```powershell
-Copy-Item .env.example .env
-```
-
-Linux/macOS:
-
-```sh
-cp .env.example .env
-```
-
-Lakukan penyalinan hanya saat setup awal; jangan menimpa `.env` yang sudah dikonfigurasi. File ini menyimpan konfigurasi lokal dan secret, sehingga tidak boleh di-commit.
-
-### 3. Siapkan model SVM — untuk analisis pesan manusia
-
-Minta artifact terlatih `intent_classifier.pkl` kepada pengelola proyek, lalu letakkan di:
-
-```text
-backend/artifacts/svm/intent_classifier.pkl
-```
-
-File `.pkl` sengaja diabaikan Git dan **tidak tersedia hanya dengan clone repository**. Gunakan hanya artifact tepercaya karena pemuatan pickle dapat menjalankan kode.
-
-Tanpa model SVM, pesan pemain masih bisa diteruskan dan bot tetap bermain, tetapi analisis intent pesan manusia tidak tersedia, dan NLU cadangan bot (dipakai bila IndoBERT tidak ada) hanya menghasilkan intent netral. Lihat [panduan artifact SVM](backend/artifacts/svm/README.md).
-
-### 4. Siapkan otak NPC (IndoBERT + fuzzy/utility/behavior tree + NLG)
-
-Bot memakai logika notebook skripsi (`training/prethesis/ai_2_dataset_baru`). Kode logikanya sudah ada di `backend/app/module/npc_brain/generated/` (hasil ekspor, jangan diedit manual). Yang perlu disalin hanyalah dua folder model IndoBERT (±440 MB masing-masing, diabaikan Git):
-
-```text
-backend/artifacts/indobert/intent/   ← models/notebook_standalone/intent_classifier_transformer
-backend/artifacts/indobert/target/   ← models/target_classifier/target_classifier_transformer
-```
-
-Folder target harus memuat `pair_builder.json` dan `ambang_target.json` hasil `nlu_target.ipynb`. Pada mesin pengembang yang menyimpan repo skripsi di `a_skripsi/training/prethesis`, backend juga menemukan model di sana secara otomatis.
-
-Pengaturan di `.env` (lihat `.env.example`): `NPC_METHOD` (`campuran`, `fuzzy`, `utility`, `bt`, atau `llm` untuk mode lama), `NPC_WRITER` (`otomatis` atau `templat`), `NPC_WRITER_ORDER` (prioritas rantai penulis: `openrouter`, `tautan`), dan `NPC_OPENROUTER_MODEL`. Hanya dua LLM yang dipakai: OpenRouter dan LLM sendiri lewat link (Ollama di Docker yang dibuka lewat tunnel, lihat `ai-docker/`). Key OpenRouter dan link diambil dari panel **Konfigurasi AI**. Metode, urutan rantai, model OpenRouter, dan model link bisa diubah dari panel **Otak NPC** (tombol **Tes koneksi semua prioritas** memeriksa semua jalur).
-
-Setelah mengubah logika bot di notebook, jalankan ulang notebook sampai skenario/pengujiannya lulus, lalu ekspor ulang:
-
-```sh
-cd backend
-python scripts/ekspor_otak_npc.py --notebook-dir ../../training/prethesis/ai_2_dataset_baru
-```
-
-Tes `test_npc_brain` gagal bila hasil ekspor sudah tidak sama dengan notebook.
-
-## Menjalankan aplikasi
-
-Pilih **salah satu** mode berikut.
-
-Ada dua file Compose **mandiri**, bukan base + override:
-
-| File | Penggunaan |
+| Stage | Purpose |
 | --- | --- |
-| `docker-compose.yml` | CPU, tanpa syarat GPU NVIDIA; untuk MacBook atau mesin tanpa NVIDIA |
-| `docker-compose.gpu.yml` | Akselerasi GPU NVIDIA pada mesin Docker yang mendukungnya |
+| NLU (IndoBERT, two models: intent and target) | Interprets chat as an intent (accuse, defend, or neutral) and identifies the target |
+| Reasoning (Mamdani fuzzy logic) | Selects accusations, defenses, votes, and night actions |
+| NLG (an LLM writer chain, then templates) | Turns plans into dialogue. Failed LLM routes are skipped; if no route is available, the bot uses templates |
 
-Service, port, dan named volume pada kedua file sama. **Jangan menjalankan
-keduanya sebagai dua stack bersamaan.** Pilih satu file dan gunakan pilihan
-yang sama pada perintah berikutnya. File GPU dipakai dengan satu opsi
-`-f docker-compose.gpu.yml`, tidak perlu menggabungkan kedua file.
+All bots use the fuzzy brain. Previously archived methods are listed in
+[GAME_CONCEPT.md](GAME_CONCEPT.md#archived-methods).
 
-### A. AI lokal melalui Ollama / Docker
+## Running locally
 
-Isi pengaturan berikut di `.env`:
+### Prerequisites
+
+- Git and Docker with the `docker compose` command. If using Docker Desktop, start it first and use Linux
+  containers.
+- Internet access to download images, dependencies, and models.
+- Available local ports `4200`, `8000`, and `3307`. Ollama mode also uses `11435`.
+- For Ollama mode: sufficient RAM and disk space. The CPU version does not require a GPU; the NVIDIA version
+  requires a GPU and drivers accessible to Docker.
+
+You do not need Python, Node.js, or MySQL installed on the host when running everything through Docker.
+
+### Setup
+
+1. **Clone the repository**, then run all Compose commands from this directory (which contains `docker-compose.yml`):
+
+   ```sh
+   git clone https://github.com/Andysaputra1/GamesSilentTerror.git
+   cd GamesSilentTerror
+   ```
+
+2. **Create `.env`** once during initial setup. Do not overwrite an existing configured `.env`; it contains secrets
+   and must not be committed.
+
+   ```powershell
+   Copy-Item .env.example .env      # Windows PowerShell
+   ```
+
+   ```sh
+   cp .env.example .env             # Linux/macOS
+   ```
+
+   Each variable is explained in [backend/README.md](backend/README.md#environment-variables).
+
+3. **Copy the two IndoBERT models** (approximately 440 MB each, ignored by Git). Without these models, the bot brain
+   cannot load: bots will not chat and will use only engine fallback actions.
+
+   ```text
+   backend/artifacts/indobert/intent/  ← models/notebook_standalone/intent_classifier_transformer
+   backend/artifacts/indobert/target/  ← models/target_classifier/target_classifier_transformer
+   ```
+
+   The source is the `models/` folder in `../training/prethesis/ai_2_dataset_baru/`. The target model folder must
+   include `pair_builder.json` and `ambang_target.json` generated by `nlu_target.ipynb`. When the backend runs
+   directly on the host (outside Docker), it can also find the models in that neighboring notebook directory.
+
+4. **Choose a Compose file.** Both are standalone files (not a base/override pair), with the same services, ports,
+   and volumes. Do not run both at once, and use the same file for every subsequent command.
+
+   | File | Use case |
+   | --- | --- |
+   | `docker-compose.yml` | CPU, including MacBooks and machines without NVIDIA GPUs. Commands without `-f` use this file |
+   | `docker-compose.gpu.yml` | NVIDIA GPU. Add `-f docker-compose.gpu.yml` to every command |
+
+5. **Start the stack** using one of the modes below: [A. Local Ollama](#a-local-llm-through-ollama) or
+   [B. OpenRouter](#b-llm-through-openrouter-without-ollama).
+
+6. **Set up the panel login** once from the repository root (requires Python with backend dependencies; you can
+   also run it inside the container and copy the results to `.env`):
+
+   ```sh
+   python backend/scripts/setup_panel.py .env
+   ```
+
+   This script writes `PANEL_USERNAME=administrator` and `PANEL_PASSWORD_HASH`, and creates `PANEL_ENCRYPTION_KEY`
+   if it is missing. Keep that key safe: API keys saved through the panel are encrypted with it. Then recreate
+   the backend (see [Containers and data](#containers-and-data)).
+
+7. **Open the application** using the [Local addresses](#local-addresses) table, then follow
+   [Trying the game](#trying-the-game).
+
+### A. Local LLM through Ollama
+
+Set these values in `.env`:
 
 ```dotenv
 AI_PROVIDER=docker
-OLLAMA_MODEL=8
-OLLAMA_MODELS_TO_PULL=qwen3:8b
+OLLAMA_MODEL=14
+OLLAMA_MODELS_TO_PULL=qwen3:14b
 ```
 
-MacBook / CPU (Ollama tetap di Docker, tidak perlu dipasang di macOS):
-
 ```sh
+# CPU or MacBook (Ollama runs in Docker; no macOS installation is needed)
 docker compose up -d --build
 docker compose logs -f ollama-models
-```
 
-Atau mesin NVIDIA, termasuk konfigurasi pengembang utama:
-
-```sh
+# NVIDIA machine
 docker compose -f docker-compose.gpu.yml up -d --build
 docker compose -f docker-compose.gpu.yml logs -f ollama-models
 ```
 
-CPU dapat sangat lambat, khususnya 14B. Mulai dari 8B dan pastikan alokasi
-memori Docker cukup. Jika request kehabisan waktu, naikkan
-`OLLAMA_TIMEOUT_SECONDS` (misalnya `600`) di `.env`, lalu recreate backend.
-Menambah timeout tidak mengatasi RAM yang kurang; gunakan mode API jika mesin
-tidak sanggup. Model yang tidak muat di memori bisa gagal, bukan hanya lambat.
+The first startup downloads images and models, so it may take a while. `Ctrl+C` only exits the log viewer.
+It is normal for `ollama-models` to stop with exit code `0`: its only job is to download models. The bot dialogue
+writer uses this Ollama instance through the custom LLM endpoint route. Model options (`4`, `8`, `14`), CPU
+performance, and model checks are covered in [OLLAMA.md](OLLAMA.md).
 
-Startup pertama mengunduh image dan model, sehingga dapat memakan waktu. Tunggu unduhan selesai sebelum mencoba chat. `Ctrl+C` keluar dari tampilan log tanpa mematikan container. Service `ollama-models` yang selesai dengan exit code `0` adalah normal: tugasnya hanya menyiapkan model.
+### B. LLM through OpenRouter, without Ollama
 
-Periksa model yang tersedia:
-
-```sh
-docker compose exec ollama ollama list
-```
-
-`OLLAMA_MODEL=8` memilih `qwen3:8b`; `OLLAMA_MODEL=14` memilih `qwen3:14b`. Untuk mengunduh hanya model 8B, isi `OLLAMA_MODELS_TO_PULL=qwen3:8b`. Pastikan model yang dipilih sudah diunduh. Model 14B memerlukan sumber daya lebih besar; kecepatan bergantung pada mesin.
-
-### B. AI melalui OpenRouter, tanpa menjalankan Ollama
-
-Ubah `.env` (key juga bisa diisi dari panel **Konfigurasi AI**):
+Set these values in `.env` (you can also enter the key later in the **Konfigurasi AI** panel):
 
 ```dotenv
 AI_PROVIDER=api
-OPENROUTER_API_KEY=isi_key_pribadi_di_sini
+OPENROUTER_API_KEY=your_personal_key_here
 ```
 
-Jalankan hanya service aplikasi berikut, beserta dependency-nya:
+Start only the application services and their dependencies:
 
 ```sh
 docker compose up -d --build mysql phpmyadmin ai-engine gateway frontend
 ```
 
-Jangan memakai `docker compose up` tanpa daftar service untuk mode ini jika ingin menghindari startup Ollama: kedua file tetap mendefinisikan service Ollama dan pengunduh model. Jika sebelumnya sudah menjalankan Ollama, service itu tidak otomatis berhenti saat provider diganti; hentikan dengan `docker compose stop ollama-models ollama` bila tidak diperlukan. Jika memakai file GPU, tambahkan `-f docker-compose.gpu.yml` pada perintah Compose.
+Running `docker compose up` without a service list also starts Ollama and its model downloader. An existing Ollama
+instance does not stop automatically when you switch modes; stop it with `docker compose stop ollama-models ollama`.
+Only the backend reads the API key, and usage may incur charges on your OpenRouter account.
 
-API key hanya dibaca backend. Penggunaan API dapat menimbulkan biaya pada akun penyedia. Tidak ada perpindahan otomatis dari Ollama ke API jika model lokal gagal.
+Configure the OpenRouter dialogue model in the **Otak NPC** panel (or through `NPC_OPENROUTER_MODEL`); the code
+default is `qwen/qwen3-14b`. The production model is documented in
+[backend/deployment/README.md](backend/deployment/README.md#panel-and-secrets-on-the-vm).
 
-### Buka dan coba
+### Local addresses
 
-| Tujuan | Alamat / akses |
+| Destination | Address |
 | --- | --- |
-| Aplikasi | http://localhost:4200 |
-| Panel administrator | http://localhost:8000/panel |
-| Status backend | http://localhost:8000/app-status |
-| Dokumentasi API | http://localhost:8000/docs |
+| Application | http://localhost:4200 |
+| Administrator panel | http://localhost:8000/panel |
+| Backend status (database, provider, model) | http://localhost:8000/app-status |
+| Database and migration readiness, IndoBERT status | http://localhost:8000/ready |
+| API documentation (local only; disabled in production) | http://localhost:8000/docs |
 | phpMyAdmin | http://localhost:8000/phpmyadmin/ |
-| MySQL dari host / DB client | `localhost:3307`, database `shadow_heist` |
-| Ollama dari host (mode lokal) | http://localhost:11435 |
+| MySQL from the host or a database client | `localhost:3307`, database `shadow_heist` |
+| Ollama from the host (mode A) | http://localhost:11435 |
 
-Untuk login phpMyAdmin, gunakan `MYSQL_USER` dan `MYSQL_PASSWORD` dari `.env`, bukan akun game. Backend dan phpMyAdmin berbagi port `8000` melalui gateway Nginx; port `3307` hanya untuk koneksi MySQL, bukan halaman web.
+Log in to phpMyAdmin with `MYSQL_USER` and `MYSQL_PASSWORD` from `.env`, not a game account. The backend and
+phpMyAdmin share port `8000` through the Nginx gateway; port `3307` is only for MySQL connections. Both ports are
+accessible only from this laptop (bound to `127.0.0.1`) because MySQL root and phpMyAdmin use example passwords.
+Port `4200` remains accessible over the network for [LAN testing](#lan-testing).
 
-### Testing lewat LAN
+## Trying the game
 
-Frontend development mengizinkan `localhost`, `127.0.0.1`, dan IP LAN pengembang `192.168.40.176`. Untuk IP lain, sesuaikan kedua daftar `allowedHosts` (build security dan serve) di `frontend/angular.json`, lalu tambahkan origin lengkap ke `.env`, misalnya `CORS_ORIGINS=http://localhost:4200,http://127.0.0.1:4200,http://192.168.40.176:4200`. Konfigurasi ini berlaku untuk HTTP API dan Socket.IO. Jangan menggunakan wildcard untuk membuka semua host/origin.
+A new database has no accounts. Create an account using the registration button on the login page, Google login,
+the **Manajemen user** panel, or the CLI below.
 
-Jalankan `docker compose -f docker-compose.gpu.yml up -d --no-deps ai-engine frontend`, lalu `docker compose -f docker-compose.gpu.yml restart frontend gateway` setelah mengubah konfigurasi (pakai `docker-compose.yml` untuk CPU). Restart backend menghapus pertandingan dalam memori, bukan database/model. Teman satu jaringan membuka `http://192.168.40.176:4200`; jangan memakai IP adapter WSL. Jika masih timeout dari perangkat lain, periksa firewall dan isolasi klien Wi-Fi. Jangan membuka MySQL/admin ke internet atau mematikan firewall keseluruhan.
+1. Log in and select **Enter Tribunal** on the main page.
+2. Select **Buat Ruangan** (Create Room) and choose a capacity, or **Gabung** (Join) with a room code.
+3. The room owner clicks **+ Tambah bot** (Add Bot) once for each desired bot (up to 5, subject to available seats),
+   or **− Kurangi bot** (Remove Bot) to remove them individually. Bots let you try the game alone; without bots,
+   prepare at least 4 accounts.
+4. The room owner clicks **Mulai Permainan** (Start Game); other members click **Masuk Permainan** (Enter Game).
+5. After the match, complete the survey, return to the lobby → leave the room → create a new room. Each room is
+   used for only one match.
 
-## Mencoba permainan
+Use standard phase durations to try AI chat. Bot decisions or dialogue completed after a phase changes are
+discarded, so the short phases in fast mode can prevent many bot messages from appearing.
 
-Database baru tidak berisi akun. Buat akun lewat tombol daftar di halaman login, login Google, atau CLI di bawah.
-
-Alur mencoba: **Login → Main page → Enter Tribunal → Buat Ruangan / Gabung → + Bot → Mulai Permainan**. Bot mengisi semua kursi kosong sampai kapasitas pilihan host sehingga bisa dicoba sendiri. Tanpa bot, siapkan minimal 4 akun berbeda. Pemilik ruangan menekan Mulai; anggota lain menekan Masuk Permainan ketika game sudah dimulai.
-
-Di game, buka role privatmu. Saat Day, diskusikan alibi; Hitman dapat memilih target Gag. Mulai ronde 2, Tribunal datang setelah Day: pilih kartu tersangka lalu kunci vote. Saat Night, pilih kartu target lalu kunci Hostage/Guard/Peek jika tersedia. Pemain yang tidak bisa bertindak tetap dapat menonton. Setelah selesai, isi survei, lalu kembali ke lobby → Keluar ruangan → Buat ruangan baru (satu ruangan hanya untuk satu pertandingan).
-
-Timer mengikuti jumlah peserta awal. Contoh enam pemain: standar 120/30/75 detik; mode cepat 20/15/15 detik. Empat pemain: standar 80/20/60 detik. Durasi tetap selama pertandingan; rincian ada di GAME_CONCEPT.md. Keputusan atau balasan bot yang baru selesai setelah fase berubah **dibuang, tidak ditampilkan**, agar tidak menerobos malam atau efek bungkam; gunakan durasi standar untuk mencoba chat AI.
-
-Saat Day, tombol **Setuju skip diskusi** mempercepat ke fase berikutnya (Night di ronde 1, Tribunal di ronde berikutnya) setelah seluruh manusia yang masih hidup setuju. Bot tidak dihitung. Pemain dibungkam/disandera tetap boleh menyetujui karena ini bukan chat atau vote Tribunal; status mereka tetap tidak dipublikasikan. Persetujuan tidak bisa ditarik pada ronde itu. Pemain offline belum dianggap setuju; timer normal tetap berjalan.
-
-Selama pertandingan aktif, membuka halaman aplikasi lain/tab baru atau login ulang akan mengembalikan akun ke `/game` berdasarkan data backend, bukan hanya storage tab. Akun tidak bisa membuat/gabung pertandingan lain sebelum match selesai. Ini berlaku dalam aplikasi ini, bukan memaksa browser meninggalkan situs eksternal.
-
-### Akun teman untuk multiplayer
-
-Akun yang sama di beberapa tab tetap satu pemain. Teman bisa mendaftar sendiri lewat halaman login, ditambahkan dari panel **Manajemen user**, atau dibuat lewat CLI lokal (password diminta tersembunyi dan disimpan sebagai hash; akun lama tidak ditimpa):
-
-```sh
-docker compose exec ai-engine python -m app.module.create_user teman1 --name "Teman Satu"
-```
-
-Gunakan `-f docker-compose.gpu.yml` jika memakai stack NVIDIA. Setiap teman login dengan akun sendiri, lalu gabung memakai kode room yang sama. Pengujian lintas perangkat/LAN memerlukan konfigurasi CORS/host yang sesuai.
-
-## Panel administrator
-
-Panel terpadu ada di http://localhost:8000/panel. Alamat lama `/admin` dan `/history` otomatis diarahkan ke sana. Panel memakai akun administrator tersendiri, **bukan** akun game.
-
-Siapkan password panel sekali dari root repository (membutuhkan Python dengan dependency backend, atau jalankan di container lalu salin hasilnya ke `.env`):
+The same account in multiple tabs still represents one player. You can create friends' accounts through the local
+CLI, which follows the same rules as the registration page. Password input is hidden, passwords are stored as
+hashes, and existing accounts are not overwritten:
 
 ```sh
-python backend/scripts/setup_panel.py .env
+docker compose exec ai-engine python scripts/create_user.py friend1 --name "Friend One"
 ```
 
-Script ini menulis `PANEL_USERNAME=administrator` dan `PANEL_PASSWORD_HASH`, serta membuat `PANEL_ENCRYPTION_KEY` bila belum ada. Pertahankan kunci itu: API key yang disimpan dari panel dienkripsi dengannya. Restart backend setelah menjalankannya. Sesi panel berlaku 8 jam dan otomatis tidak berlaku lagi bila password panel diganti.
+## Administrator panel
 
-| Menu | Isi |
+The panel is available at http://localhost:8000/panel and uses a separate administrator account (setup step 6
+above). Game accounts cannot sign in to the panel. Panel sessions last 8 hours and are invalidated when the
+panel password changes.
+
+| Menu | Contents |
 | --- | --- |
-| 01 Konfigurasi AI | Provider AI (`api`/`docker`), model, key OpenRouter, link LLM sendiri; tombol cek/tes koneksi |
-| 02 Checker | Jejak setiap chat manusia (otorisasi → simpan → siar) dan setiap langkah bot (NLU, penalaran, penulis kalimat) per ruangan |
-| 03 Riwayat chat | Arsip chat dari MySQL dengan filter dan ekspor CSV, termasuk intent dan target hasil IndoBERT tiap chat |
-| 04 Manajemen user | Tambah user, reset password akun lokal, hapus akun tanpa menghapus riwayat chat |
-| 05 Otak NPC | Metode penalaran, rantai penulis kalimat, status NLU IndoBERT |
-| 06 Survei | Mengatur pertanyaan survei, ringkasan jawaban per metode bot, dan ekspor CSV |
-| 07 Simulasi | Pertandingan tiruan dengan bot (metode dipilih per bot): chat seperti room asli, flowchart proses AI yang menyala sesuai tahap, dan kode asli tiap tahap |
-| 08 Dokumen | ERD database dan penjelasan Proses AI (`backend/public/dokumen`: salinan hasil pembuat dokumen di `communicationfolder/`, folder yang tidak ikut repo) |
+| 01 Konfigurasi AI (AI Configuration) | Provider (`api` or `docker`), OpenRouter key source, custom LLM endpoint URL and token, local model |
+| 02 Checker | Per-room phase, composition, and live bot state; traces for each human message (validate → store → broadcast) and bot step (NLU, reasoning, dialogue writing), with a process flow showing the active stage, stage durations, and explicit errors (type, message, failed stage); an **Antrean** (Queue) box for the brain worker (1 thread) and writer workers (6 threads) shared across all rooms, plus panel simulation workers (1 reasoning thread, 2 writer threads) |
+| 03 Riwayat chat (Chat History) | MySQL chat archives with filters and CSV export, including IndoBERT intent, target, and interpretation context |
+| 04 Manajemen user (User Management) | Add users, edit display names or usernames, reset local account passwords, and delete accounts without deleting chat history |
+| 05 Otak NPC (NPC Brain) | Dialogue writer, writer chain order, OpenRouter model, custom endpoint LLM model, **Tes koneksi semua prioritas** (Test All Priority Connections) button, and IndoBERT NLU status |
+| 06 Survei (Survey) | Survey questions and ordering, respondent count, per-question answer charts, respondent list (latest submission per person), CSV exports per person or for all submissions, and response cleanup (details in [GAME_CONCEPT.md](GAME_CONCEPT.md#match-end-and-survey)) |
+| 07 Simulasi (Simulation) | Simulated matches with an administrator and 3–9 bots using the real brain: chat, an AI process flowchart highlighting each active stage, and the actual code for each stage |
+| 08 Dokumen (Documents) | System web documentation, starting with Peta Dokumen (see [Documentation map](#documentation-map)) |
 
-CSV (survei dan riwayat chat) memakai UTF-8 dengan BOM dan menyimpan jawaban persis seperti diketik pemain. Saat membuka di spreadsheet, impor kolom teks sebagai teks agar jawaban yang diawali `=`, `+`, `-`, atau `@` tidak dievaluasi sebagai formula.
+**CSV exports.** Both survey and chat exports use UTF-8 with a BOM.
 
-`ADMIN_USERNAMES` dan `HISTORY_ADMIN_USERNAMES` di `.env` kini hanya menjadi daftar username yang dicadangkan (tidak boleh dipakai sebagai username akun game).
+- Survey exports have two buttons with the same columns. **CSV per orang** (`survei_silent_terror.csv`) contains
+  one row per account, using its latest submission (matching the panel charts). **CSV semua kiriman**
+  (`survei_silent_terror_semua_kiriman.csv`, `GET /api/panel/survey/responses.csv?semua=true`) contains one row per
+  submission (one account in one match), including older submissions from repeat respondents. Columns are
+  `created_at`, `match_id`, `room_code`, `username`, `display_name`, `role`, `team`, `outcome`, followed by one
+  column for each question with answers, titled `code: question text` and ordered by panel position, and finally
+  `bots` (bots in that match, formatted as `name:method:persona` and separated by ` | `). Question values are
+  numbers for scales or text for choices and free-text answers. Text starting with `=`, `+`, `-`, `@`, a tab, or
+  CR is prefixed with `'` so spreadsheet applications do not execute it as a formula. Numbers remain numeric.
+- Chat history (`riwayat-chat.csv`) preserves message content exactly because it is used as an NLU dataset.
+  Columns are `pengirim`, `teks_chat`, `label_intent`, `chat_sebelumnya`, `daftar_pemain`, `target`, `session_id`,
+  `chat_id`, `room_code`, `confidence`, `sender_kind`, and `waktu_utc`. Date filters use Western Indonesian Time
+  (WIB), and the sender filter supports `all`/`human`/`bot`/`legacy` (older messages are not guessed to be human
+  or bot). When opening this file in a spreadsheet, import `teks_chat` as text.
 
-## Akun dan login Google
+Panel key, model, and endpoint settings are explained in
+[backend/README.md](backend/README.md#panel-settings).
 
-Halaman login menggunakan `auth.html` + `auth.scss` dari desain Kimberly.
+## Google login
 
-- Register memakai username 3–40 huruf/angka/underscore, email, password 10–128 karakter dan kedua konfirmasi. Password disimpan sebagai PBKDF2; username/email duplikat ditolak. Setelah register berhasil pengguna mendapat sesi dan masuk main page.
-- Login biasa menerima username atau email. Konfirmasi email di form **bukan verifikasi lewat email**. Reset password mandiri dan penautan akun belum tersedia; reset dilakukan administrator dari panel.
-- Avatar dipilih dari 6 skin (`arthur`, `dexter`, `eloise`, `jenny`, `kiera`, `sadie`) lewat ikon gantungan di main page; pilihan disimpan di akun (`PUT /api/auth/skin`, bawaan `dexter`). Di pertandingan, skin yang sudah dipakai pemain yang masuk lebih dulu diganti skin yang masih kosong; lebih dari 6 peserta boleh kembar.
-- Google memakai Identity Services popup + callback JavaScript. Isi `GOOGLE_CLIENT_ID=...apps.googleusercontent.com` di `.env`, lalu rebuild/recreate backend. Client Secret tidak digunakan, dan jangan menaruh JSON kredensial mentah di `.env`.
-- Google Console: OAuth client jenis **Web application**, Authorized JavaScript origins `http://localhost:4200`; redirect URI tidak diperlukan untuk alur ini. Domain deployment harus HTTPS dan didaftarkan sebagai origin; IP LAN HTTP tidak didukung login Google. Login password tetap bisa digunakan lewat LAN.
-- Backend memverifikasi signature/audience/issuer/expiry token Google, email verified, dan nonce sekali pakai (5 menit). Identitas memakai Google `sub`; email yang sama tidak otomatis menautkan/mengambil alih akun lama. Token Google tidak disimpan; sesi aplikasi tetap dapat dicabut lewat logout.
-- Pembatasan percobaan 15/menit per alamat peer/endpoint dan nonce disimpan di memori untuk satu worker. Di belakang gateway beberapa pengguna bisa berbagi batas peer; sebelum production gunakan rate limiter bersama/proxy tepercaya, HTTPS, verifikasi email, reset password, dan audit lanjutan.
+1. In Google Cloud Console, create an OAuth client of type **Web application** with
+   `http://localhost:4200` as an Authorized JavaScript origin. A redirect URI is not required because the flow
+   uses a popup.
+2. Set `GOOGLE_CLIENT_ID=...apps.googleusercontent.com` in `.env`, then recreate the backend. A Client Secret is
+   not used; do not put credential JSON in `.env`.
+3. Deployment domains must use HTTPS and be registered as origins. Google login does not support LAN IP addresses
+   over HTTP, but password login remains available over LAN.
 
-Panduan resmi: [Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) dan [verifikasi token backend](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+Account, session, and token verification rules are in [CODE_GUIDE.md](CODE_GUIDE.md#accounts-sessions-and-login).
+Official guides: [Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+and [backend token verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
 
-## Database
-
-MySQL menyimpan 14 tabel: akun & sesi login, arsip ruangan/pemain/chat/analisis, konfigurasi & sesi panel, jejak checker, serta survei dan metode bot per pertandingan. Pertandingan yang sedang berjalan (role, vote, timer) **tidak** disimpan di database, tetapi di memori backend.
-
-SQL di `backend/migrations/` (V01–V10) dipakai lokal dan Azure, dan dijalankan otomatis hanya saat volume database pertama kali dibuat. Untuk database lama, terapkan file yang belum dijalankan secara manual sesuai urutan versinya, tanpa menghapus volume. Lihat [catatan migration](backend/migrations/README.md).
-
-## Mengelola container dan data
+## Containers and data
 
 ```sh
-# Lihat status, termasuk initializer yang sudah selesai
-docker compose ps -a
-
-# Lihat log backend; Ctrl+C untuk keluar
-docker compose logs -f ai-engine
-
-# Berhenti tanpa menghapus volume database/model
-docker compose down
+docker compose ps -a                 # Status, including completed initializers
+docker compose logs -f ai-engine     # Backend logs; Ctrl+C to exit
+docker compose down                  # Stop without deleting volumes
 ```
 
-Untuk menjalankan kembali, ulangi perintah `up` sesuai mode A atau B. Opsi `--build` berguna saat image/dependency berubah.
-
-Semua contoh `docker compose ...` tanpa `-f` menggunakan versi CPU. Untuk
-mempertahankan NVIDIA, gunakan `docker compose -f docker-compose.gpu.yml ...`,
-terutama pada `up` dan recreate. Jangan tanpa sengaja memakai file CPU saat
-memperbarui container Ollama yang sebelumnya memakai GPU.
-
-Jika ingin berpindah versi, hentikan stack memakai file lama (`down` tanpa `-v`),
-lalu jalankan `up` dengan file baru dari folder proyek yang sama. Named volume
-tetap dipakai ulang sehingga data MySQL/model tidak dihapus. Ruangan/checker
-di memori backend tetap hilang saat backend dihentikan.
-
-Setelah mengubah `.env`, recreate backend agar environment baru diterapkan:
+After changing `.env`, recreate the backend (a restart alone does not load the new environment):
 
 ```sh
 docker compose up -d --force-recreate ai-engine
 docker compose restart gateway
 ```
 
-Jika mengubah daftar model lokal yang harus diunduh, jalankan pula `docker compose up -d ollama ollama-models` dan periksa log unduhannya. Perubahan kode Python yang di-bind-mount memerlukan `docker compose restart ai-engine`; frontend memantau perubahan source saat development.
+- To start again, repeat the `up` command for mode A or B. Use `--build` when images or dependencies change.
+- Python code is bind-mounted, so code changes only require `docker compose restart ai-engine`. The frontend
+  watches its source files automatically.
+- To switch Compose files, stop the old stack (`down` without `-v`), then run `up` with the new file from the same
+  directory. Existing volumes are reused.
+- The database is stored in `shadow_heist_mysql_data`, and Ollama models are stored in `games_ollama_data`.
+  **Do not use `docker compose down -v` if you still need the data or models**: it deletes both volumes. Volumes
+  are not a substitute for backups.
+- Restarting or recreating the backend clears active matches because match state is held only in memory
+  ([Implementation limits](CODE_GUIDE.md#implementation-limits)). Chat archives in MySQL are preserved.
+- SQL files in `backend/migrations/` (V01–V12) run automatically only when the database volume is first created.
+  Existing databases require new migrations to be applied manually; see
+  [backend/migrations/README.md](backend/migrations/README.md).
 
-- Database disimpan di named volume `shadow_heist_mysql_data`.
-- Model Ollama disimpan di named volume `games_ollama_data`.
-- `down` biasa mempertahankan kedua volume. **Jangan gunakan `docker compose down -v` jika data/model masih diperlukan: opsi itu menghapus named volume beserta isinya.** Volume persisten bukan pengganti backup.
-- Lobby, engine pertandingan, role/aksi/vote, dan konteks AI berada di memori satu proses backend. Reload/reconnect browser memulihkan snapshot dan 100 pesan terbaru selama proses yang sama hidup. Restart/recreate backend menghilangkan pertandingan aktif. Catatan chat/analisis di MySQL tetap tersimpan, tetapi belum memulihkan pertandingan. Jangan menjalankan beberapa worker backend sebelum menambahkan shared state/persistence engine.
-- Menambah file migration atau mengganti password di `.env` tidak otomatis memperbarui database yang sudah berisi data.
+## LAN testing
 
-## Jika belum berjalan
+The development frontend allows `localhost`, `127.0.0.1`, and the developer's LAN IP `192.168.40.176`. For another IP:
 
-| Gejala | Pemeriksaan |
-| --- | --- |
-| Docker tidak dapat dihubungi | Pastikan Docker Engine/Desktop aktif; jalankan `docker info`. |
-| Error perangkat/driver NVIDIA | Pastikan file GPU hanya dipakai pada mesin NVIDIA yang didukung; di Mac gunakan file CPU atau mode API. |
-| Port sudah digunakan | Hentikan service lokal lain yang memakai port tersebut. Perubahan port juga perlu diselaraskan dengan URL frontend, CORS, dan proxy. |
-| Login gagal / backend belum siap | Periksa `docker compose ps -a`, log `ai-engine` dan `mysql`, lalu status backend. Database lama mungkin belum memiliki migration akun. |
-| Bot diam atau kualitasnya turun | Buka panel **Otak NPC**: pastikan NLU tertulis IndoBERT (bukan cadangan) dan minimal satu jalur penulis hidup (atau `NPC_WRITER=templat`). Periksa `database_ready=true` di `/app-status`. Untuk mode `llm`, periksa juga `ollama_ready`/key API. |
-| Panel tidak bisa login | Pastikan `PANEL_PASSWORD_HASH` sudah dibuat dengan `setup_panel.py` dan backend sudah di-restart. |
-| Ruangan tidak ditemukan | Buat ruangan baru setelah backend restart, atau periksa kembali kode undangan. |
+1. Update both `allowedHosts` lists (build and serve) in `frontend/angular.json`.
+2. Add the full origin to `CORS_ORIGINS` in `.env`, for example:
+   `CORS_ORIGINS=http://localhost:4200,http://127.0.0.1:4200,http://192.168.40.176:4200`. This list applies to both
+   the HTTP API and Socket.IO. Do not use a wildcard.
+3. Expose port `8000` to the network with `GATEWAY_BIND=0.0.0.0` in `.env`. The default is `127.0.0.1`, which
+   prevents other devices from calling the backend. This also exposes phpMyAdmin to the LAN during testing, so
+   restore `127.0.0.1` afterward.
+4. Apply the changes: `docker compose up -d --force-recreate ai-engine frontend gateway`.
+5. Friends on the same network can open `http://<LAN-IP>:4200`. Do not use a WSL adapter IP.
 
-## Struktur dan pengujian
+If other devices still time out, check the firewall and Wi-Fi client isolation. Do not expose MySQL or phpMyAdmin
+to the internet, and do not disable the entire firewall.
 
-```text
-frontend/             Angular: login, main page, lobby, game/chat, survei
-backend/              Python FastAPI + Socket.IO
-  app/                Semua kode aplikasi Python
-    __init__.py       Paket aplikasi
-    main.py           Entry point ASGI (app.main:asgi_app)
-    config/           Konfigurasi aplikasi, AI, MySQL
-    controller/       Pintu masuk: api/ (REST), realtime/ (event Socket.IO), middleware/
-    module/           Logika autentikasi/game, koneksi MySQL, klien AI, dan CLI akun
-      npc_brain/      Runtime otak NPC; generated/ = ekspor notebook skripsi
-    models/           Query SQL terparameterisasi
-    schemas/          Validasi request/response API
-  public/panel/       Halaman panel administrator
-  artifacts/svm/      Model intent SVM privat, disediakan terpisah
-  artifacts/indobert/ Model IndoBERT intent + target untuk otak NPC (disalin manual)
-  migrations/         Skema SQL V01–V10 (lokal dan Azure)
-  deployment/         Konfigurasi produksi Azure (Dockerfile, Caddy)
-  scripts/            setup_panel.py, ekspor_otak_npc.py, setup_azure.py
-proxy/                Gateway Nginx
-ai-docker/            LLM penulis kalimat bot (Qwen3 4B/14B) di laptop + tunnel untuk VM; jalankan.bat
-docker-compose.yml    Service development dan volume
-```
+## Frontend development through Docker
 
-Alur chat manusia: **pesan → otorisasi → validasi ulang fase/hak chat → penyimpanan MySQL → broadcast**. Secara terpisah, timer menjalankan bot: **snapshot privat → IndoBERT (baca chat) → fuzzy/utility/behavior tree → NLG → validasi IndoBERT → aksi/vote/chat** (mode `llm` lama tetap tersedia). Analisis lama SVM → agresivitas → fuzzy 2 input dan balasan NOX sudah dihapus; model SVM hanya dipakai sebagai NLU cadangan bila IndoBERT tidak ada.
-
-Dengan container aplikasi sudah berjalan:
+The `frontend` service already runs the Angular development server at http://localhost:4200, so you do not need
+to run `ng serve` on the host. `frontend/src` and `frontend/public` are mounted into the container, allowing
+source changes to be detected automatically.
 
 ```sh
-docker compose exec -T ai-engine python -m unittest discover -s tests -v
-docker compose exec -T frontend npm test -- --watch=false
-docker compose exec -T frontend npm run build
+# Generate a new component (the container must be running)
+docker compose exec frontend npx ng generate component features/component-name
 
-# Opsional: tes 4 akun sementara pada server/MySQL lokal sampai warga menang.
-# Hanya akun QC yang dibuat tes akan dibersihkan; bukan akun pengguna.
-docker compose exec -T ai-engine python -m tests.live_match_smoke
-```
-
-Tes otomatis bukan bukti koneksi AI eksternal sedang aktif; coba chat melalui UI untuk menguji provider sebenarnya. Tes database khusus hanya boleh diarahkan ke database percobaan.
-
-Dokumentasi lanjutan: [panduan membaca kode](CODE_GUIDE.md), [konsep game](GAME_CONCEPT.md), [backend](backend/README.md), [Ollama](OLLAMA.md), [LLM laptop untuk VM](ai-docker/README.md), [pengaturan styling](frontend/STYLING.md), [deployment frontend](frontend/DEPLOYMENT.md), dan [deployment backend](backend/deployment/README.md).
-
-## Mengembangkan frontend melalui Docker
-
-Panduan menjalankan frontend dipusatkan di README ini; tidak perlu menjalankan
-`ng serve` lagi di host. Service `frontend` sudah menjalankan development server
-Angular di http://localhost:4200. Folder `frontend/src` dan `frontend/public`
-dipasang ke container, sehingga perubahan source lokal dipantau otomatis.
-
-Untuk membuat komponen baru, jalankan dari root repository saat container aktif:
-
-```sh
-docker compose exec frontend npx ng generate component features/nama-komponen
-```
-
-File komponen dibuat di source yang terhubung ke workspace. Gunakan perintah
-test/build pada bagian sebelumnya untuk memeriksa perubahan. Hasil build masuk
-ke `/app/dist/frontend` di container; folder hasil build tidak dipasang ke host
-oleh Compose saat ini. Jangan mengedit `dist` sebagai source.
-
-Jika dependency di `frontend/package.json` berubah, bangun ulang service:
-
-```sh
+# After changing dependencies in frontend/package.json
 docker compose up -d --build frontend
 ```
 
-Untuk perubahan warna, padding, layout, dan responsive, gunakan
-[panduan styling](frontend/STYLING.md). Belum ada target `ng e2e` yang
-dikonfigurasi dalam `angular.json`; jangan menganggapnya sebagai tes siap pakai.
+Build output is in `/app/dist/frontend` inside the container and is not mounted onto the host. Do not edit `dist`
+as source code. There is no `ng e2e` target yet. Test and build commands are in
+[CODE_GUIDE.md](CODE_GUIDE.md#tests-and-simulations); styling guidance is in [frontend/STYLING.md](frontend/STYLING.md).
 
-## Catatan keamanan
+## Troubleshooting
 
-Endpoint checker publik lama `GET /api/rooms/{code}/checker` sudah ditutup (HTTP 410).
-Trace/prompt hanya tersedia lewat `/panel` dengan sesi administrator. Data ini dapat
-berisi role dan intel privat NPC, sehingga administrator harus dipisahkan dari peserta
-eksperimen. Trace menunjukkan input/output aplikasi, bukan chain-of-thought internal model.
-Jejak otak bot memuat `penjelasan` (role bot, kecurigaan, penalaran metode) dan hanya
-dikembalikan oleh endpoint panel.
+| Symptom | What to check |
+| --- | --- |
+| Cannot connect to Docker | Make sure Docker Engine or Desktop is running; run `docker info` |
+| NVIDIA device or driver error | The GPU file is only for NVIDIA machines; on a Mac, use the CPU file or mode B |
+| Port already in use | Stop the other service using that port. Changing ports also requires updates to frontend URLs, CORS, and the proxy |
+| Login fails or the backend is not ready | Check `docker compose ps -a`, the `ai-engine` and `mysql` logs, and `/ready`. An existing database may be missing the latest migrations |
+| Bots are silent or their dialogue sounds rigid | Open **Otak NPC**: NLU must show IndoBERT, and at least one writer route must be available (or use `NPC_WRITER=templat`). Check `database_ready` in `/app-status` |
+| Bots respond slowly in large rooms | Open **Checker**: the process flow identifies slow stages, and the Antrean box shows jobs waiting for brain or writer threads. All rooms share these threads (see [Implementation limits](CODE_GUIDE.md#implementation-limits)) |
+| Cannot log in to the panel | Make sure `PANEL_PASSWORD_HASH` was generated with `setup_panel.py` and the backend has been recreated |
+| Room not found | The backend may have restarted, the invite code may be incorrect, or the room may have been idle too long (idle lobbies are removed after 1 hour; completed rooms after 30 minutes). Create a new room |
+| Chat too fast / too many attempts | Chat is limited to 1 message per 2 seconds and 5 per 20 seconds per player (rejected text returns to the input box); failed room joins are limited to 10 per account per minute; 10 incorrect passwords within 15 minutes temporarily block that account. Wait as instructed by the message |
+| Unexpected return to login with "Sesi berakhir" (Session expired) | The server rejected the stored token (account disabled, session revoked, or incorrect device time). Log in again |
+| Page reloads with "Akun berganti di tab lain" (Account changed in another tab) | Another tab in the same browser logged in with a different account. One browser uses one account; test two accounts using an incognito window or a separate browser profile |
 
-Compose ini untuk development lokal, bukan deployment publik siap pakai. Ganti kredensial default dan akun demo sebelum deployment; batasi akses port database/phpMyAdmin, serta siapkan HTTPS dan pengamanan deployment. Jangan commit `.env`, API key, file upload pengguna, atau artifact privat. Folder dokumen pribadi `communicationfolder/` juga diabaikan Git.
+## Security notes
+
+- Checker traces and prompts are accessible only through `/panel` with an administrator session. They can contain
+  roles and private bot information (`penjelasan`: role, suspicion, reasoning), so administrators must be separate
+  from experiment participants. Traces show application inputs and outputs, not the model's internal chain of thought.
+- This Compose setup is for local development. Before public deployment, replace default credentials, restrict
+  access to database and phpMyAdmin ports, and configure HTTPS. Production deployment is documented in
+  [backend/deployment/README.md](backend/deployment/README.md).
+- Do not commit `.env`, API keys, user uploads, models, or private artifacts. `communicationfolder/` and `plan/`
+  are also ignored by Git.

@@ -11,8 +11,8 @@ import time
 import httpx
 from sqlalchemy import text
 from app.models.auth_queries import create_account
-from app.module.mysql_connector import SessionLocal
-from app.module.password_service import hash_password
+from app.config.database import SessionLocal
+from app.services.password_service import hash_password
 
 
 # TEST LIVE: enam sesi terpisah bermain 2 ronde, menguji skill/privasi dan kemenangan.
@@ -53,7 +53,6 @@ def main():
         roles = {state["me"]["role"]: name for name, state in states.items()}
         assert len(roles) == 4
         assert httpx.get("http://127.0.0.1:8000" + base + "/game").status_code == 401
-        assert owner.get(base + "/checker").status_code == 410
         print("PASS enam login, create/join/start, privasi dan autentikasi", flush=True)
 
         def state(name):
@@ -106,7 +105,6 @@ def main():
         # Tanpa vote: tidak ada eksekusi, lanjut ke malam.
         print("PASS Gag/Guard/Peek, resolusi buta, cooldown, no-vote, Tribunal ronde kedua", flush=True)
         wait_phase("night", 2)
-        play("spy", "civilian", "guard", expected=400)
         play("stalker", "hitman", "peek", expected=400)
         play("spy", "spy", "guard")
         play("hitman", "civilian", "hostage")
@@ -123,8 +121,6 @@ def main():
         result = wait_phase("finished", 3)
         assert result["winner"] == "civilians"
         assert all("role" in p for p in result["players"])
-        # Checker lama tetap ditutup setelah selesai; hasil dibaca dari snapshot game.
-        assert owner.get(base + "/checker").status_code == 410
         print(
             "PASS Hostage diam/tetap hidup, vote satu kali, eksekusi Hitman, WARGA MENANG. Room "
             + code,

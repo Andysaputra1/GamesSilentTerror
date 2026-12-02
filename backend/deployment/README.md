@@ -1,202 +1,179 @@
-# Database Azure
+# Deploying the Backend to Azure
 
-Azure memakai folder SQL yang sama dengan lokal: `backend/migrations/` (di-mount ke
-`/docker-entrypoint-initdb.d`). MySQL menjalankan semua file berurutan (V01 sampai V10) **hanya** saat
-volume masih kosong. Tidak ada DROP, penghapusan data, atau akun bawaan: akun dibuat lewat halaman daftar,
-login Google, atau menu Manajemen user di panel.
+This document covers updates to the production backend on the Azure VM: server layout, routine updates, backups,
+migrations on existing databases, and panel settings on the VM. Initial setup (DNS, firewall, Google OAuth,
+Vercel) is covered in [AZURE_SETUP.md](AZURE_SETUP.md). Each migration is described in
+[backend/migrations/README.md](../migrations/README.md).
 
-Volume yang sudah berisi data tidak menjalankan file baru: backup dulu, lalu jalankan file yang versinya
-belum tercatat (tabel di bawah). Database Azure yang dibuat sebelum 26 Oktober 2026 berasal dari baseline
-lama: penanda `AZURE_BASELINE_1` menggantikan V1–V4, jadi jangan jalankan V01–V04 di sana.
+## Production layout
 
-## Menerapkan migrasi pada database lama
+| Component | Details |
+| --- | --- |
+| Addresses | Backend `https://backendthesis.andylabs.site`, panel `https://backendthesis.andylabs.site/panel`, frontend `https://silent-terror.andylabs.site` (Vercel) |
+| VM | Azure, 2 vCPUs without a GPU. IndoBERT and fuzzy logic run on the VM CPU; the dialogue writer uses OpenRouter or a laptop-hosted LLM through `ai-docker/` |
+| Frontend | Automatically rebuilt by Vercel on every push to `main`; no frontend steps run on the VM ([frontend/DEPLOYMENT.md](../../frontend/DEPLOYMENT.md)) |
+| Repository on VM | `~/GamesSilentTerror`, with secrets in `.env.azure` (ignored by Git; do not share) |
+| Compose | `docker-compose.azure.yml`, always used with `--env-file .env.azure` |
+| `mysql` | MySQL 8.4.11. External volume `shadow_heist_mysql_data`; `backend/migrations/` mounted at `/docker-entrypoint-initdb.d`. No host port and no phpMyAdmin |
+| `backend` | Image built from `deployment/Dockerfile.azure`: Python 3.11.18, CPU PyTorch, uvicorn with **one worker**, and `--proxy-headers` so player IPs come from Caddy. `AI_PROVIDER=api`, `API_DOCS=false` (no `/docs`) |
+| `proxy` | Caddy 2.11.4 (`deployment/Caddyfile`), ports 80 and 443, automatic HTTPS certificates for `BACKEND_DOMAIN`, HSTS, `nosniff`, and `Referrer-Policy` headers, and a 1 MB body limit. Certificates are stored in external volume `silent-terror-azure_caddy_data`. Starts only when the backend is healthy |
 
-Masuk ke MySQL dari root repository di VM:
+Base image versions (`python:3.11.18-slim`, `mysql:8.4.11`, `caddy:2.11.4-alpine`) and all direct dependencies in
+`backend/requirements.txt` are pinned, so rebuilding installs the same versions. Upgrade them deliberately and
+test before deployment.
+
+The backend image copies the entire `backend/` directory except `tests/` (see `backend/.dockerignore`). The
+IndoBERT models in `backend/artifacts/indobert/{intent,target}` must already exist on the VM before building; the
+build stops with a message if either is missing. Models are copied into a separate layer before the code, so
+code-only deployments reuse the model layer (approximately 950 MB) rather than adding that much disk usage.
+
+Run all commands below from `~/GamesSilentTerror` with the same Compose prefix:
 
 ```bash
-sudo docker compose --env-file .env.azure -f docker-compose.azure.yml exec mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" shadow_heist'
-```
-
-Periksa `SELECT version FROM schema_migrations;`, lalu jalankan berurutan file yang versinya belum ada,
-sebelum backend versi baru diaktifkan:
-
-| Versi di `schema_migrations` | Perintah |
-| --- | --- |
-| `V5__chat_history` | `SOURCE /docker-entrypoint-initdb.d/V05__chat_history.sql;` |
-| `V6__admin_panel` | `SOURCE /docker-entrypoint-initdb.d/V06__admin_panel.sql;` |
-| `V7__add_skin_preference` | `SOURCE /docker-entrypoint-initdb.d/V07__add_skin_preference.sql;` |
-| `V7__survey_and_npc` | `SOURCE /docker-entrypoint-initdb.d/V07__survey_and_npc.sql;` |
-| `V8__fix_role_stalker_enum` | `SOURCE /docker-entrypoint-initdb.d/V08__fix_role_stalker_enum.sql;` (pastikan dulu `SELECT COUNT(*) FROM players WHERE role = 'detective';` bernilai 0) |
-| `V9__chat_nlu` | `SOURCE /docker-entrypoint-initdb.d/V09__chat_nlu.sql;` |
-| `V10__match_participants` | `SOURCE /docker-entrypoint-initdb.d/V10__match_participants.sql;` |
-
-Nama file memakai nomor dua digit (V01, V05, …) agar MySQL menjalankannya berurutan pada volume kosong
-(tanpa itu V10 jalan sebelum V1). Versi yang dicatat di dalam file tetap nama lama (`V5__chat_history`)
-agar cocok dengan database yang sudah ada dan pemeriksaan `/ready`. Jika SQL gagal, periksa struktur kolom
-sebelum mengulang: ALTER TABLE MySQL bukan transaksi yang dapat dibatalkan bersama INSERT penanda migrasi.
-Jangan menghapus volume untuk migrasi.
-
-## Audit tabel
-
-| Tabel | Pemakaian backend |
-| --- | --- |
-| user_accounts | Login dan pendaftaran (`app/models/auth_queries.py`) |
-| auth_sessions | Validasi token dan logout (`app/models/auth_queries.py`) |
-| account_identities | Email dan identitas Google (`app/models/auth_queries.py`) |
-| game_sessions | Identitas room dan fase dalam persistence (`app/models/game_queries.py`) |
-| players | Peserta room, status, dan skor (`app/models/game_queries.py`) |
-| chat_messages | Pesan chat yang disimpan (`app/models/game_queries.py`) |
-| ai_analyses | Arsip hasil SVM/fuzzy dan balasan NOX lama; tidak ditulis lagi sejak analisis lama dihapus |
-| schema_migrations | Catatan versi skema; dipertahankan untuk administrasi migrasi |
-
-Semua tabel aplikasi masih digunakan. `players` berbeda dari `user_accounts`:
-satu akun dapat menjadi peserta beberapa room. State lengkap pertandingan,
-timer, dan voting masih di memori; volume tidak memulihkan match setelah restart.
-Migrasi tidak memasukkan akun ataupun data pertandingan.
-Kolom/enum lama tetap dipertahankan untuk kompatibilitas query saat ini. Kolom `players.aggressiveness`,
-`players.suspicion_score`, `chat_messages.intent`, dan `chat_messages.suspicion_score` tidak diisi lagi
-(analisis SVM/fuzzy lama sudah dihapus); datanya dibiarkan sebagai arsip.
-
-## Jalankan di VM
-
-Dari root repository, buat password acak pada file lokal yang diabaikan Git:
-
-```bash
-test ! -e .env.azure && (umask 077; printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env.azure)
-sudo docker volume create shadow_heist_mysql_data
-sudo docker compose --env-file .env.azure -f docker-compose.azure.yml up -d mysql
+cd ~/GamesSilentTerror
 sudo docker compose --env-file .env.azure -f docker-compose.azure.yml ps
 ```
 
-Jangan membagikan `.env.azure`. Password ini diperlukan backend nanti. Mengubah
-environment tidak merotasi password pada database yang sudah diinisialisasi.
+## Routine updates
 
-Volume eksternal harus dibuat lebih dulu dan dipertahankan oleh Compose saat
-`down`, termasuk `down -v`. Penghapusan volume manual atau disk VM tetap menghapus
-data. Volume bukan backup: simpan dump terpisah di luar VM sebelum upgrade.
-MySQL tidak membuka port host dan tidak menjalankan phpMyAdmin.
+1. **Choose a time with no active matches.** Recreating the backend clears ongoing matches; chat archives remain.
+2. **Fetch the code:** `git pull --ff-only`.
+3. **Check for new migrations.** Compare files in `backend/migrations/` with `schema_migrations`
+   (see [Applying migrations](#applying-migrations-to-an-existing-database)). New files **do not** run
+   automatically because the production volume already contains data.
+4. **If there are new migrations:** [back up](#database-backups) first, then apply unrecorded files before
+   starting the new backend version.
+5. **Build and start the backend:**
 
-Untuk melihat tabel, masuk dengan password root dari file lokal (jangan kirim
-password ke chat):
+   ```bash
+   sudo docker compose --env-file .env.azure -f docker-compose.azure.yml up -d --build backend
+   ```
 
-```bash
-sudo docker compose --env-file .env.azure -f docker-compose.azure.yml exec mysql mysql -uroot -p shadow_heist
-```
+   A build may take around 10 minutes with an empty cache. If SSH disconnects frequently, run it in the background
+   and monitor its log; do not start a second build while the first is running. This example omits `sudo`
+   (which cannot prompt for a password in the background), so the VM user must belong to the `docker` group.
 
-```sql
-SHOW TABLES;
-SELECT COUNT(*) FROM user_accounts;
-```
+   ```bash
+   nohup docker compose --env-file .env.azure -f docker-compose.azure.yml up -d --build backend \
+     > /tmp/deploy.log 2>&1 < /dev/null &
+   tail -f /tmp/deploy.log
+   ```
 
-Hasil awal: 15 tabel (termasuk `schema_migrations`) dan nol akun pemain.
+6. **If `deployment/Caddyfile` or the `proxy` section in `docker-compose.azure.yml` changes**, recreate the proxy.
+   Caddyfile is mounted as a file, and `git pull` replaces it with a new file, so the existing container keeps
+   reading the old contents until recreated. The proxy will stop for a few seconds.
 
-MySQL hanya mengeksekusi folder migrasi saat direktori data masih kosong. Jika volume
-sudah berisi database, berhenti dan audit isinya; jangan menghapus volume untuk
-memaksa inisialisasi ulang.
+   ```bash
+   sudo docker compose --env-file .env.azure -f docker-compose.azure.yml up -d --force-recreate proxy
+   ```
 
+7. **Check the result:**
 
-## Riwayat chat pemain dan bot
+   ```bash
+   sudo docker compose --env-file .env.azure -f docker-compose.azure.yml ps
+   sudo docker compose --env-file .env.azure -f docker-compose.azure.yml logs --tail=60 backend proxy
+   curl -fsS https://backendthesis.andylabs.site/ready
+   ```
 
-Pesan Socket.IO pemain disimpan sebelum echo dan sebelum menunggu AI. Balasan bot
-tersimpan sebagai baris terpisah dengan nama pengirim dan referensi pesan pemain.
-Metadata pertandingan, ronde, fase, dan waktu tersedia; urutan menggunakan ID database.
-Tidak ada penghapusan otomatis saat logout, keluar room, atau restart backend.
-Volume database harus tetap dipertahankan dan dibackup. Ini bukan pemulihan match aktif.
-Commit database mendahului broadcast: pesan tetap dapat tercatat jika proses berhenti
-sebelum browser menerima broadcast; arsip bukan bukti penerimaan oleh setiap browser.
+   `/ready` returns 503 if MySQL does not respond or required migrations are missing (listed in `migrasi_kurang`).
+   It reports IndoBERT status in `indobert` (`memuat` = loading shortly after startup, then `siap` = ready).
+   See [backend/README.md](../README.md#when-mysql-has-problems) for details. Also try logging in, creating a room,
+   and sending chat from the frontend.
+8. **If VM disk space is low**, remove unused images and build cache. Leave volumes untouched.
 
-Untuk melihat arsip, buka `/panel` pada origin backend melalui HTTPS dan login
-sebagai administrator. `/history` dan `/admin` mengarah ke panel baru.
-Semua API panel memakai sesi administrator terpisah dari akun pemain.
+   ```bash
+   sudo docker image prune -a
+   sudo docker builder prune -a
+   ```
 
-Database lama tanpa `V5__chat_history`: jalankan `V05__chat_history.sql` (tabel migrasi di atas).
-Pesan lama tetap ada dan ditandai `legacy`; identitas bot/ronde lama tidak direka ulang.
-Balasan AI lama tetap tersimpan di ai_analyses dan belum dimasukkan ke tabel percakapan,
-karena kode lama tidak mencatat apakah respons benar-benar dipublikasikan.
+## Database backups
 
-## Survei, NPC, dan avatar
-
-Database lama: jalankan file V07 sampai V10 yang versinya belum tercatat (tabel migrasi di atas).
-Tanpa V07 kolom `skin_id` dan tabel survei belum ada, tanpa V08 peserta Stalker gagal diarsipkan,
-dan tanpa V09 (kolom `chat_messages.nlu`) menu Riwayat chat di panel gagal dimuat. Jangan menghapus volume untuk menjalankan migrasi.
-
-`schema_migrations` menyimpan versi struktur yang sudah diterapkan dan waktunya.
-Saat ini project memakai SQL manual, belum ada migration runner otomatis; tabel ini
-adalah catatan audit untuk menentukan script mana yang sudah dijalankan, bukan chat.
-
-
-## Panel administrator (/panel)
-
-Tiga menu: konfigurasi AI, checker per room (live + arsip), dan riwayat percakapan.
-Room baru dicatat sejak dibuat, termasuk yang belum mempunyai pesan. Kode room
-lama tidak dipakai ulang. Room lama yang tidak pernah tercatat di DB tidak dapat
-direkonstruksi. Trace checker yang selesai dicatat sejak V6; trace sebelum fitur
-ini atau request yang terputus karena proses mati tidak otomatis dipulihkan.
-
-Database lama: sesudah V5, jalankan `SOURCE /docker-entrypoint-initdb.d/V06__admin_panel.sql;`
-sekali jika `V6__admin_panel` belum ada di schema_migrations. Migrasi ini menambah
-panel_configuration, panel_sessions, dan checker_traces tanpa menghapus chat.
-
-Siapkan login di VM dari root repository:
+The root password is read from the container environment, so it does not need to be typed or printed:
 
 ```bash
-python3 backend/scripts/setup_panel.py .env.azure
+sudo docker compose --env-file .env.azure -f docker-compose.azure.yml exec -T mysql \
+  sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers shadow_heist' \
+  > backup_sebelum_VXX_$(date +%Y%m%d_%H%M).sql
 ```
 
-Masukkan password administrator yang ditentukan pemilik saat diminta dua kali.
-Script memakai library standar Python; hanya hash salted PBKDF2 yang disimpan.
-Set username tetap `administrator`. Jangan commit file .env.azure.
-Kirim environment `PANEL_USERNAME`, `PANEL_PASSWORD_HASH`, `OPENROUTER_API_KEY`,
-dan opsional `OLLAMA_TUNNEL_TOKEN` ke container backend, lalu restart backend.
-Compose Azure sudah memuat MySQL, backend satu worker, dan Caddy HTTPS. Lihat AZURE_SETUP.md untuk urutan deploy.
-Sesi admin berlaku 8 jam, dapat dicabut melalui logout, dan tidak valid setelah
-hash password di environment diganti. Token hanya berada di memori tab browser;
-refresh halaman memerlukan login ulang. Jalankan satu worker backend untuk engine game.
+Keep a copy of the dump outside the VM. External volumes (database and Caddy certificates) are not removed by
+`down` or `down -v`, but manually deleting a volume or losing the VM disk still destroys the data. Volumes are
+not backups.
 
-API: OpenRouter `qwen/qwen3-14b`. API key dapat diisi langsung melalui menu
-Konfigurasi AI di /panel. Kolom kosong mempertahankan key; key baru mengganti yang
-tersimpan. Nilainya tidak dikembalikan oleh API panel dan input dibersihkan setelah simpan.
-Database menyimpan ciphertext Fernet di JSON panel_configuration (tanpa migrasi tambahan).
-OPENROUTER_API_KEY di environment tetap menjadi fallback jika belum ada key dari panel.
-Script setup_panel.py menyiapkan PANEL_ENCRYPTION_KEY sekali dan mempertahankannya
-saat password admin diganti. Kirim PANEL_ENCRYPTION_KEY ke container backend.
-Backup kunci ini terpisah dari database: key panel tidak bisa didekripsi jika kunci
-server hilang atau diganti. Pemakaian HTTPS wajib pada deployment publik.
-Token tunnel (LLM_TOKEN ai-docker) diisi di kolom yang sama dan disimpan terenkripsi dengan cara
-yang sama; token panel menimpa OLLAMA_TUNNEL_TOKEN dari environment, dan centang "Hapus token"
-mengembalikannya ke environment.
-Lokal: Qwen3 `qwen3:14b`, masukkan URL dasar tunnel HTTPS di panel. Endpoint harus
-meneruskan POST /api/chat ke Ollama dan model harus sudah diunduh pada mesin lokal.
-Jika tunnel menggunakan Bearer auth, set OLLAMA_TUNNEL_TOKEN pada backend.
-Konfigurasi provider/URL tersimpan di MySQL dan dimuat ulang saat startup.
-Tidak ada fallback otomatis ke provider lain untuk mode chat LLM lama. Rantai penulis kalimat
-otak NPC (menu Otak NPC) berbeda: jalurnya dicoba sesuai prioritas panel dan jalur yang ditolak
-dilewati; key OpenRouter dan URL tunnel di menu ini ikut dipakai rantai tersebut. Tombol Cek AI mengirim prompt pendek
-untuk benar-benar menguji jawaban; mode API memakai saldo OpenRouter.
+## Applying migrations to an existing database
 
-Riwayat menampilkan semua pesan chat yang tercatat, pemain dan bot. Download
-menghasilkan CSV UTF-8 (BOM) dengan tepat dua kolom: chat_id, isi_chat. Filter tanggal
-opsional menggunakan hari WIB, batas awal inklusif dan akhir sampai penghujung hari.
-Download selalu semua room, meski tampilan sedang memilih satu room. CSV mempertahankan
-isi pesan persis termasuk tanda kutip dan baris baru; ketika mengimpor ke spreadsheet,
-perlakukan isi_chat sebagai teks agar isi pesan tidak dievaluasi sebagai formula.
-ID dipakai untuk urutan stabil; pesan baru selama export tidak ditambahkan ke snapshot export.
+1. Open the MySQL client:
 
-Di frontend Vercel, route /panel mengarah ke origin BACKEND_URL + /panel, jadi set
-BACKEND_URL ke origin HTTPS backend dan redeploy frontend setelah backend tersedia.
-Checker publik lama /api/rooms/{code}/checker ditutup (410), dan /games/checker
-mengarahkan ke panel. /api/admin lama dan /api/history lama tidak dipasang lagi.
+   ```bash
+   sudo docker compose --env-file .env.azure -f docker-compose.azure.yml exec mysql \
+     sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" shadow_heist'
+   ```
 
+2. List recorded versions: `SELECT version FROM schema_migrations;`
+3. Apply files whose versions are missing, in order:
 
-### Pilihan key OpenRouter
+   | Version in `schema_migrations` | Command |
+   | --- | --- |
+   | `V5__chat_history` | `SOURCE /docker-entrypoint-initdb.d/V05__chat_history.sql;` |
+   | `V6__admin_panel` | `SOURCE /docker-entrypoint-initdb.d/V06__admin_panel.sql;` |
+   | `V7__add_skin_preference` | `SOURCE /docker-entrypoint-initdb.d/V07__add_skin_preference.sql;` |
+   | `V7__survey_and_npc` | `SOURCE /docker-entrypoint-initdb.d/V07__survey_and_npc.sql;` |
+   | `V8__fix_role_stalker_enum` | `SOURCE /docker-entrypoint-initdb.d/V08__fix_role_stalker_enum.sql;` (first ensure `SELECT COUNT(*) FROM players WHERE role = 'detective';` returns 0) |
+   | `V9__chat_nlu` | `SOURCE /docker-entrypoint-initdb.d/V09__chat_nlu.sql;` |
+   | `V10__match_participants` | `SOURCE /docker-entrypoint-initdb.d/V10__match_participants.sql;` |
+   | `V11__survey_player_feedback` | `SOURCE /docker-entrypoint-initdb.d/V11__survey_player_feedback.sql;` |
+   | `V12__survey_formal` | `SOURCE /docker-entrypoint-initdb.d/V12__survey_formal.sql;` (back up first: V12 deletes unanswered older survey questions and participant archives from before November 13, 2026) |
 
-Di Konfigurasi AI tersedia `Default dari server` dan `API key sendiri`.
-Default membaca `openrouter_default` (atau `OPENROUTER_DEFAULT`) dari environment;
-`OPENROUTER_API_KEY` lama tetap didukung jika key default belum diisi.
-API key sendiri menggunakan ciphertext yang disimpan melalui panel, tidak beralih
-ke key default jika key sendiri kosong atau tidak valid. Pilihan sumber tersimpan
-bersama konfigurasi dan berlaku untuk chat game maupun tombol Cek AI.
-Beralih ke Default tidak menghapus key sendiri; pilih kembali API key sendiri
-untuk memakainya lagi tanpa mengetik ulang. Tidak ada key mentah dalam respons API.
-Kedua pilihan tetap OpenRouter, model qwen/qwen3-14b. Restart backend setelah
-mengubah environment; perubahan pilihan di panel langsung berlaku untuk request berikutnya.
+   Alternatively, send a file through stdin without opening an interactive client:
+   `sudo docker compose ... exec -T mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" shadow_heist' < backend/migrations/V12__survey_formal.sql`.
+
+Azure databases created before October 26, 2026 use an older baseline: `AZURE_BASELINE_1` replaces V1–V4, so
+**do not run V01–V04 on those databases**. Do not delete volumes to force migrations. If SQL fails partway
+through, inspect the column structure before retrying because `ALTER TABLE` cannot be rolled back together
+with the migration-marker `INSERT`.
+
+## Table audit
+
+The complete schema contains 15 tables. `players` differs from `user_accounts`: one account can participate in
+many rooms.
+
+| Table | Backend usage |
+| --- | --- |
+| `user_accounts`, `auth_sessions`, `account_identities` | Accounts, login sessions, and Google identities (`models/auth_queries.py`). Older `account_identities` rows without a Google `sub` (registration form email, `email_verified = 0`) are not used for login and are automatically removed when Google login uses the same email; no migration is needed |
+| `game_sessions`, `players` | Room and room participant identities (`models/game_queries.py`) |
+| `chat_messages` | Human and bot chat archives with NLU interpretations (`game_queries.py`, `panel_queries.py`) |
+| `checker_traces` | Completed Checker traces (`game_queries.py`, `panel_queries.py`) |
+| `panel_configuration`, `panel_sessions` | Panel settings (row 1 Konfigurasi AI / AI Configuration, row 2 Otak NPC / NPC Brain) and administrator sessions (`panel_queries.py`) |
+| `survey_questions`, `survey_responses`, `match_bots`, `match_participants` | Surveys, bot methods and personas, and completed-match participants (`survey_queries.py`) |
+| `schema_migrations` | Migration version records; read by `/ready` |
+| `ai_analyses` | Archived SVM/fuzzy analyses and older bot replies. No longer written |
+
+Legacy columns `players.aggressiveness`, `players.suspicion_score`, `chat_messages.intent`, and
+`chat_messages.suspicion_score` have not been populated since the old analysis was removed; their data is retained
+as an archive.
+
+**Chat history.** Human chat is stored before broadcasting; bot chat is stored in separate rows. Because the
+commit precedes the broadcast, an archive entry does not prove that every browser received the message. Nothing
+is automatically deleted on logout, leaving a room, or restart. Messages from before V5 are marked `legacy`;
+their original bot identities or rounds are not reconstructed. Old rooms never recorded in the database and
+traces from before V6 cannot be recovered.
+
+## Panel and secrets on the VM
+
+- `setup_azure.py` (initial setup) or `python3 backend/scripts/setup_panel.py .env.azure` (password change) writes
+  `PANEL_PASSWORD_HASH` and creates `PANEL_ENCRYPTION_KEY` once. The key is retained when the password changes.
+  Keep a backup separately from the database: keys saved through the panel cannot be decrypted if it is lost.
+  `setup_panel.py` requires an environment filename (the script stops without an argument), and both scripts
+  write the file with permissions `600`.
+- The panel username remains `administrator` (set in Compose). Administrator sessions last 8 hours, can be revoked
+  by logging out, and become invalid after the password hash changes. Panel tokens exist only in tab memory, so
+  refreshing the page requires logging in again.
+- Other variables in `.env.azure`: `GOOGLE_CLIENT_ID`, `FRONTEND_ORIGIN` (mapped to `CORS_ORIGINS`),
+  `BACKEND_DOMAIN`, `openrouter_default`, optional `OPENROUTER_API_KEY`, `OLLAMA_TUNNEL_TOKEN`, and `NPC_*`.
+  Each variable is explained in [backend/README.md](../README.md#environment-variables).
+- After changing `.env.azure`, apply it with
+  `sudo docker compose --env-file .env.azure -f docker-compose.azure.yml up -d backend` (the container is recreated).
+- The OpenRouter key, custom LLM endpoint, and writer model can be configured directly through the panel without
+  restarting (see [backend/README.md](../README.md#panel-settings)). Production uses the OpenRouter model
+  `google/gemini-2.5-flash` in Otak NPC. The laptop LLM endpoint is sent automatically by `ai-docker/jalankan.bat`.
+- The Vercel frontend redirects `/panel` to `BACKEND_URL` + `/panel`. The panel must be opened over HTTPS.

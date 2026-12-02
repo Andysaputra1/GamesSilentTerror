@@ -16,7 +16,8 @@ const waitingRoom: Room = {
   owner: 'alice',
   members: [{ name: 'alice', skin_id: 'dexter' }],
   bots: [],
-  bot_enabled: false,
+  bot_count: 0,
+  bot_max: 5,
   phase: 'lobby',
 };
 
@@ -85,7 +86,7 @@ describe('active match recovery', () => {
     TestBed.inject(ActiveMatchService)
       .lookup()
       .subscribe((value) => expect(value).toBe(null));
-    navigate('/games/checker').subscribe((value) => expect(value).toBe(true));
+    navigate('/panel').subscribe((value) => expect(value).toBe(true));
     TestBed.inject(HttpTestingController).expectNone((r) => r.url.includes('/api/rooms'));
   });
 

@@ -59,8 +59,16 @@
               <span class="eyebrow">DOCUMENTATION</span>
               <h2>Dokumen sistem</h2>
               <p>
-                Halaman penjelasan yang dibangun langsung dari kode bot, kode aplikasi, dan migrasi
-                database, jadi isinya sama dengan yang berjalan di server. Dibuka di tab baru.
+                Halaman penjelasan yang dibangun dari kode aplikasi, kode bot, migrasi database, dan notebook
+                skripsi, jadi nama, angka, dan potongan kodenya sama dengan yang berjalan di server; dokumen
+                notebook menampilkan keluaran run tersimpan. Dibuka di tab baru.
+              </p>
+              <p class="doc-src-legend">
+                <em class="doc-src" data-sumber="training">Training</em> dibangun dari notebook dan dataset
+                skripsi (repo prethesis) ·
+                <em class="doc-src" data-sumber="backend">Backend</em> dibangun dari kode game yang berjalan di
+                server ·
+                <em class="doc-src" data-sumber="panduan">Panduan</em> peta yang merangkum dokumen lain
               </p>
             </div>
           </div>
@@ -68,24 +76,38 @@
             <h3>1. Gambaran sistem</h3>
             <p class="hint">Mulai dari sini: susunan aplikasi, database, dan alur AI secara utuh.</p>
             <div class="metric-grid">
-              <a class="metric" href="/panel/dokumen/arsitektur" target="_blank" rel="noopener"
-                ><small>Sistem</small><strong>Arsitektur Sistem</strong
+              <a class="metric" href="/panel/dokumen/peta-dokumen" target="_blank" rel="noopener" data-sumber="panduan"
+                ><small>Mulai di sini</small><em class="doc-src">Panduan</em><strong>Peta Dokumen</strong
                 ><span class="hint"
-                  >Frontend, backend, API, database, dan deployment dari umum ke khusus, plus diagram
-                  UML (use case, class, sequence, state, activity, flowchart).</span
+                  >Semua dokumen dalam satu peta: untuk apa, untuk siapa, isinya, dan kapan dibaca, urutan
+                  baca untuk orang baru, dan diagram sistem utuh yang menaut ke dokumennya.</span
                 ></a
               >
-              <a class="metric" href="/panel/dokumen/erd" target="_blank" rel="noopener"
-                ><small>Database</small><strong>ERD Silent Terror</strong
+              <a class="metric" href="/panel/dokumen/arsitektur" target="_blank" rel="noopener" data-sumber="backend"
+                ><small>Sistem</small><em class="doc-src">Backend</em><strong>Arsitektur Sistem</strong
                 ><span class="hint"
-                  >14 tabel MySQL beserta kunci dan relasinya (migrasi V1–V9).</span
+                  >Frontend, backend, bot AI, survei, panel, database, dan deployment dari umum ke khusus,
+                  dengan pop-up kode asli, peta alur, dan diagram UML.</span
                 ></a
               >
-              <a class="metric" href="/panel/dokumen/proses-ai" target="_blank" rel="noopener"
-                ><small>Bot</small><strong>Proses AI</strong
+              <a class="metric" href="/panel/dokumen/erd" target="_blank" rel="noopener" data-sumber="backend"
+                ><small>Database</small><em class="doc-src">Backend</em><strong>ERD Silent Terror</strong
                 ><span class="hint"
-                  >IndoBERT, Fuzzy, Utility AI, Behavior Tree, dan NLG, dengan satu ronde nyata dan
-                  alasan tiap keputusan.</span
+                  >15 tabel MySQL beserta kolom, kunci, relasi, dan alur datanya (migrasi V01–V12).</span
+                ></a
+              >
+              <a class="metric" href="/panel/dokumen/proses-ai" target="_blank" rel="noopener" data-sumber="backend"
+                ><small>Bot</small><em class="doc-src">Backend</em><strong>Proses AI</strong
+                ><span class="hint"
+                  >IndoBERT, Fuzzy, dan NLG: perjalanan data satu langkah nyata, semua parameter
+                  beserta asalnya, dan semua output bot.</span
+                ></a
+              >
+              <a class="metric" href="/panel/dokumen/bedah-alur" target="_blank" rel="noopener" data-sumber="backend"
+                ><small>Kode</small><em class="doc-src">Backend</em><strong>Bedah Alur Backend</strong
+                ><span class="hint"
+                  >Alur backend dari main.py sampai ujung tiap fungsi, per fitur (login, lobby, chat, fase,
+                  bot, survei, panel): alur, kode, dan gunanya per bagian.</span
                 ></a
               >
             </div>
@@ -97,22 +119,29 @@
               dituduh, dibela, atau diajak bicara. Label dataset mengikuti aturan relabel 26 Oktober.
             </p>
             <div class="metric-grid">
-              <a class="metric" href="/panel/dokumen/diagram-alir-nlu" target="_blank" rel="noopener"
-                ><small>Diagram alir</small><strong>Diagram Alir NLU</strong
+              <a class="metric" href="/panel/dokumen/dataset-nlu" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Dataset</small><em class="doc-src">Training</em><strong>Dataset NLU</strong
+                ><span class="hint"
+                  >Cara dataset intent dan target dibuat, setiap kasus beserta contohnya, aturan label, dan
+                  jumlah data yang masuk training.</span
+                ></a
+              >
+              <a class="metric" href="/panel/dokumen/diagram-alir-nlu" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Diagram alir</small><em class="doc-src">Training</em><strong>Diagram Alir NLU</strong
                 ><span class="hint"
                   >Alur training kedua model, relabel dataset, asumsi, dan cara hitung metrik dari
                   artefak model.</span
                 ></a
               >
-              <a class="metric" href="/panel/dokumen/kode-nlu-intent" target="_blank" rel="noopener"
-                ><small>Kode</small><strong>Kode NLU Intent</strong
+              <a class="metric" href="/panel/dokumen/kode-nlu-intent" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Kode</small><em class="doc-src">Training</em><strong>Kode NLU Intent</strong
                 ><span class="hint"
                   >Training Model 1 (intent) sel demi sel: aturan label, EDA, IndoBERT, dengan
                   keluaran run 27 Oktober.</span
                 ></a
               >
-              <a class="metric" href="/panel/dokumen/kode-nlu-target" target="_blank" rel="noopener"
-                ><small>Kode</small><strong>Kode NLU Target</strong
+              <a class="metric" href="/panel/dokumen/kode-nlu-target" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Kode</small><em class="doc-src">Training</em><strong>Kode NLU Target</strong
                 ><span class="hint"
                   >Training Model 2 (target dan relasi per pemain), dari preprocessing pasangan sampai
                   IndoBERT, dengan keluaran run 27 Oktober.</span
@@ -121,52 +150,41 @@
             </div>
           </div>
           <div class="doc-section">
-            <h3>3. Otak bot: Fuzzy Logic</h3>
+            <h3>3. Otak bot: Fuzzy Logic dan NLG</h3>
             <div class="metric-grid">
-              <a class="metric" href="/panel/dokumen/diagram-alir-fuzzy" target="_blank" rel="noopener"
-                ><small>Diagram alir</small><strong>Diagram Alir Fuzzy Logic</strong
+              <a class="metric" href="/panel/dokumen/diagram-alir-fuzzy" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Diagram alir</small><em class="doc-src">Training</em><strong>Diagram Alir Fuzzy Logic</strong
                 ><span class="hint"
-                  >Inferensi Mamdani, hierarki tujuh sistem, keputusan chat/vote/aksi, tabel aturan, asumsi, dan cara hitung dengan angka contoh.</span
+                  >Gambar alur bernomor: satu langkah bot, satu sistem Mamdani, pohon kecurigaan, ancaman, vote,
+                  chat, aksi malam, NLG, dan chat tim, dengan tabel 21 sistem, asumsi, dan cara hitung berangka.</span
                 ></a
               >
-              <a class="metric" href="/panel/dokumen/kode-fuzzy" target="_blank" rel="noopener"
-                ><small>Kode</small><strong>Kode Fuzzy Logic</strong
+              <a class="metric" href="/panel/dokumen/bedah-otak-fuzzy" target="_blank" rel="noopener" data-sumber="backend"
+                ><small>Bahasan</small><em class="doc-src">Backend</em><strong>Bedah Otak Fuzzy</strong
+                ><span class="hint"
+                  >Isi bahasan otak bot yang sudah terpasang: bahan mentah, cara memilih tindakan,
+                  [FUZZY 1] dan [FUZZY 2] dengan 21 sistemnya, keputusannya, dan NLG (keputusan jadi
+                  kalimat).</span
+                ></a
+              >
+              <a class="metric" href="/panel/dokumen/cara-kerja-bot" target="_blank" rel="noopener" data-sumber="backend"
+                ><small>Kode</small><em class="doc-src">Backend</em><strong>Cara Kerja Bot</strong
+                ><span class="hint"
+                  >Jalur kode satu langkah bot dari input sampai chat terkirim: alur tiap tahap, kode asli
+                  dan letaknya, serta satu giliran bot nyata dengan angkanya.</span
+                ></a
+              >
+              <a class="metric" href="/panel/dokumen/kode-fuzzy" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Kode</small><em class="doc-src">Training</em><strong>Kode Fuzzy Logic</strong
                 ><span class="hint"
                   >Notebook Fuzzy sel demi sel: kurva, sistem Mamdani, hierarki kecurigaan, keputusan, dengan keluaran run dan lokasinya di backend.</span
                 ></a
               >
-            </div>
-          </div>
-          <div class="doc-section">
-            <h3>4. Otak bot: Utility AI</h3>
-            <div class="metric-grid">
-              <a class="metric" href="/panel/dokumen/diagram-alir-utility" target="_blank" rel="noopener"
-                ><small>Diagram alir</small><strong>Diagram Alir Utility AI</strong
+              <a class="metric" href="/panel/dokumen/kode-nlg" target="_blank" rel="noopener" data-sumber="training"
+                ><small>Kode</small><em class="doc-src">Training</em><strong>Kode NLG</strong
                 ><span class="hint"
-                  >Utilitas IAUS satu kandidat, noisy-OR, keputusan chat/vote/aksi, tabel consideration, asumsi, dan cara hitung.</span
-                ></a
-              >
-              <a class="metric" href="/panel/dokumen/kode-utility" target="_blank" rel="noopener"
-                ><small>Kode</small><strong>Kode Utility AI</strong
-                ><span class="hint"
-                  >Notebook Utility AI sel demi sel: kurva respons, IAUS, noisy-OR, keputusan, dengan keluaran run dan lokasinya di backend.</span
-                ></a
-              >
-            </div>
-          </div>
-          <div class="doc-section">
-            <h3>5. Otak bot: Behavior Tree</h3>
-            <div class="metric-grid">
-              <a class="metric" href="/panel/dokumen/diagram-alir-bt" target="_blank" rel="noopener"
-                ><small>Diagram alir</small><strong>Diagram Alir Behavior Tree</strong
-                ><span class="hint"
-                  >Cara kerja tick, bendera merah, setiap pohon digambar dari kodenya, asumsi, dan cara hitung dengan angka contoh.</span
-                ></a
-              >
-              <a class="metric" href="/panel/dokumen/kode-bt" target="_blank" rel="noopener"
-                ><small>Kode</small><strong>Kode Behavior Tree</strong
-                ><span class="hint"
-                  >Notebook Behavior Tree sel demi sel: node, bendera merah, pohon chat/vote/aksi, dengan keluaran run dan lokasinya di backend.</span
+                  >Notebook NLG sel demi sel: rencana chat jadi kalimat lewat templat atau LLM, pemeriksa
+                  aturan, dan evaluasinya, dengan keluaran run dan lokasinya di backend.</span
                 ></a
               >
             </div>
@@ -178,17 +196,15 @@
               <span class="eyebrow">NPC BRAIN</span>
               <h2>Otak NPC</h2>
               <p>
-                Metode penalaran bot (hasil notebook skripsi), rantai penulis kalimat, dan status
-                NLU IndoBERT.
+                Rantai penulis kalimat bot dan status NLU IndoBERT.
               </p>
             </div>
             <button id="refresh-npc" class="secondary">Refresh</button>
           </div>
           <div class="ai-layout">
             <section class="config-panel" aria-label="Pengaturan otak NPC">
-              <h3>01 / Metode dan penulis</h3>
+              <h3>01 / Penulis kalimat</h3>
               <form id="npc-form">
-                <label>Metode penalaran<select id="npc-method"></select></label>
                 <label>Penulis kalimat<select id="npc-writer"></select></label>
                 <fieldset id="npc-chain-box" class="chain-box">
                   <legend>Prioritas rantai penulis</legend>
@@ -214,12 +230,8 @@
                     AI.
                   </p>
                 </fieldset>
-                <label class="check"
-                  ><input id="npc-validate" type="checkbox" checked /> Validasi ulang kalimat bot
-                  dengan IndoBERT</label
-                >
                 <p class="hint">
-                  Metode berlaku untuk pertandingan berikutnya; rantai penulis langsung dipakai. Key
+                  Rantai penulis langsung dipakai. Key
                   OpenRouter dan link LLM (Docker/tunnel) diatur di menu Konfigurasi AI. Nilai key
                   tidak pernah ditampilkan.
                 </p>
@@ -244,10 +256,22 @@
               <h2>Survei akhir pertandingan</h2>
               <p>
                 Atur pertanyaan, jenis jawaban, skala, dan arti nilai terkecil/terbesar. Pertanyaan
-                tidak dihapus agar jawaban lama tetap utuh; nonaktifkan bila tidak dipakai.
+                yang masih punya jawaban tidak bisa dihapus; nonaktifkan, atau bersihkan jawabannya
+                dulu. CSV per orang sama dengan diagram; CSV semua kiriman juga memuat kiriman lama.
               </p>
             </div>
-            <button id="download-survey">&darr; Download jawaban (CSV)</button>
+            <div class="survey-downloads">
+              <button id="download-survey">&darr; CSV per orang (kiriman terbaru)</button>
+              <button id="download-survey-all" class="secondary">&darr; CSV semua kiriman</button>
+            </div>
+          </div>
+          <div class="survey-order-bar">
+            <p class="hint">
+              Seret pegangan &#8942;&#8942; untuk mengubah urutan, atau pakai tombol &#9650;&#9660;
+              (Alt+&uarr;/&darr;). Urutan langsung tersimpan dan dipakai form pemain serta CSV.
+              Pertanyaan baru selalu masuk paling bawah.
+            </p>
+            <span id="survey-order-status" role="status" aria-live="polite"></span>
           </div>
           <div class="table-scroll">
             <table>
@@ -265,6 +289,52 @@
               <tbody id="survey-rows"></tbody>
             </table>
           </div>
+          <h3>Pengisi survei</h3>
+          <p class="hint">
+            Satu kiriman = satu akun mengisi survei untuk satu pertandingan. Bila satu orang mengisi
+            di beberapa pertandingan, hanya kiriman terbarunya yang ditampilkan, dihitung di diagram,
+            dan ikut CSV. Kiriman lama tetap tersimpan.
+          </p>
+          <div id="survey-stats" class="metric-grid"></div>
+          <h3>Diagram jawaban</h3>
+          <p class="hint">
+            Sebaran jawaban setiap pertanyaan dari kiriman terbaru tiap orang. Panjang batang =
+            persentase dari jawaban pertanyaan itu; arahkan kursor ke batang untuk rinciannya.
+          </p>
+          <div id="survey-charts" class="survey-charts"></div>
+          <h3>Daftar pengisi</h3>
+          <p class="hint">
+            Satu baris per orang (kiriman terbarunya), terbaru di atas. Klik nama untuk membuka semua
+            isian kiriman itu.
+          </p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Nama</th>
+                  <th>Room</th>
+                  <th>Role</th>
+                  <th>Hasil</th>
+                  <th>Jawaban</th>
+                </tr>
+              </thead>
+              <tbody id="survey-respondent-rows"></tbody>
+            </table>
+          </div>
+          <details id="survey-clean-box" class="create-user">
+            <summary>Bersihkan jawaban survei</summary>
+            <p class="hint">
+              Semua jawaban dan pengingat survei pertandingan lama dihapus permanen dan tidak bisa
+              dikembalikan. Download CSV dulu bila masih perlu. Pertanyaan tidak ikut terhapus.
+            </p>
+            <label
+              >Ketik BERSIHKAN untuk mengonfirmasi<input
+                id="survey-clean-confirm"
+                autocomplete="off"
+            /></label>
+            <button id="survey-clean" type="button" class="danger">Hapus semua jawaban</button>
+          </details>
           <details id="survey-editor-box" class="create-user">
             <summary id="survey-editor-title">+ Tambah pertanyaan</summary>
             <form id="survey-form" class="form-grid">
@@ -277,9 +347,6 @@
                   maxlength="40"
                   pattern="[a-z0-9_]+"
                   autocomplete="off"
-              /></label>
-              <label
-                >Urutan<input id="survey-position" type="number" min="-1000" max="1000" value="0"
               /></label>
               <label class="full-width"
                 >Pertanyaan<input id="survey-prompt" required minlength="3" maxlength="300"
@@ -315,6 +382,10 @@
                   id="survey-options"
                   rows="3"
                 ></textarea>
+                <small
+                  >Pilihan bernama persis <strong>Lainnya</strong> membuka isian bebas untuk pemain;
+                  jawabannya tersimpan sebagai "Lainnya: &hellip;".</small
+                >
               </label>
               <label class="check"
                 ><input id="survey-required" type="checkbox" checked /> Wajib dijawab</label
@@ -328,24 +399,6 @@
               </div>
             </form>
           </details>
-          <h3>Rata-rata per metode bot</h3>
-          <p class="hint">
-            Setiap jawaban dihitung sekali. Pertandingan yang semua botnya memakai satu metode masuk
-            ke metode itu; pertandingan dengan beberapa metode masuk kelompok "campuran".
-          </p>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pertanyaan</th>
-                  <th>Metode</th>
-                  <th>Jawaban</th>
-                  <th>Rata-rata</th>
-                </tr>
-              </thead>
-              <tbody id="survey-method-rows"></tbody>
-            </table>
-          </div>
         </section>
         <section id="menu-simulasi" class="card" hidden>
           <div class="section-head">
@@ -353,8 +406,8 @@
               <span class="eyebrow">SANDBOX</span>
               <h2>Simulasi chat dengan bot</h2>
               <p>
-                Pertandingan tiruan dengan engine, otak (Fuzzy, Utility AI, Behavior Tree), NLU
-                IndoBERT, dan penulis kalimat yang sama seperti room asli. Tidak masuk room, riwayat
+                Pertandingan tiruan dengan engine, otak Fuzzy, NLU IndoBERT, dan penulis kalimat yang
+                sama seperti room asli. Tidak masuk room, riwayat
                 chat, maupun survei. Setiap chat atau tombol jalan membuat semua bot hidup melangkah
                 sekali; klik item chat untuk melihat prosesnya.
               </p>
@@ -373,7 +426,6 @@
                 <option>10</option>
               </select></label
             >
-            <div id="sim-bots" class="sim-bots"></div>
             <button id="sim-start">Mulai simulasi baru</button>
           </form>
           <p class="hint">
@@ -438,9 +490,9 @@
                 Atur koneksi model, lalu uji satu putaran keputusan NPC dari teks hingga output.
               </p>
             </div>
-            <span class="badge">Qwen3 &middot; 14B</span>
+            <span class="badge">Koneksi bersama</span>
           </div>
-          <div class="ai-layout">
+          <div class="ai-layout ai-layout--tunggal">
             <section class="config-panel" aria-label="Pengaturan koneksi">
               <h3>01 / Koneksi model</h3>
               <form id="config-form">
@@ -509,7 +561,7 @@
                     </p>
                   </div>
                   <p class="info">
-                    Model otomatis: <strong>qwen/qwen3-14b</strong><br /><span id="key-status"
+                    Model otomatis menu ini: <strong>qwen/qwen3-14b</strong>. Model penulis kalimat bot diatur di menu <strong>05 Otak NPC</strong>.<br /><span id="key-status"
                       >Memeriksa konfigurasi key...</span
                     >
                   </p>
@@ -522,95 +574,117 @@
                 <small id="config-draft"></small>
               </div>
             </section>
-            <section class="probe-panel" aria-label="Pengujian AI">
-              <h3>02 / Uji skenario game</h3>
-              <p class="hint">
-                Menggunakan konfigurasi yang sudah tersimpan. Skenario ini terpisah dari room
-                pemain. Satu tes mengirim satu request LLM; mode API memakai saldo provider.
-              </p>
-              <form id="probe-form">
-                <label
-                  >Skenario<select id="probe-scenario">
-                    <option value="discussion">Diskusi siang · respons alibi</option>
-                    <option value="vote">Tribunal · keputusan voting</option>
-                    <option value="night">Malam · keputusan Guard</option>
-                  </select></label
-                >
-                <label
-                  >Teks pemain<textarea id="probe-message" rows="4" maxlength="1000" required>
-Aku melihat Pemain_B menghindari pertanyaan. Apa alibimu?</textarea>
-                </label>
-                <div class="form-actions">
-                  <button id="check-ai" type="submit">Jalankan pengujian</button
-                  ><span id="probe-progress" class="hint" role="status"></span>
-                </div>
-              </form>
-              <p id="ai-status" role="status" aria-live="polite">Belum diperiksa.</p>
-              <div id="probe-result" class="report empty-state">
-                Hasil tes akan menampilkan status AI, durasi, request, respons, dan keputusan yang
-                dihasilkan.
-              </div>
-            </section>
           </div>
         </section>
         <section id="menu-checker" class="card" hidden>
           <div class="section-head">
             <div>
-              <span class="eyebrow">LIVE & ARCHIVED</span>
+              <span class="eyebrow">LIVE &amp; ARSIP</span>
               <h2>Checker per room</h2>
               <p>
-                Pilih room untuk melihat setiap bot: role, metode (Fuzzy, Utility AI, Behavior
-                Tree), parameter yang dibaca, cara metodenya menalar, dan keputusan yang diambil.
+                Lihat apa yang terjadi di satu room: kondisi tiap bot, setiap chat dan langkah bot,
+                tahap mana yang sedang berjalan, dan berapa lama tiap tahap.
               </p>
             </div>
             <button id="refresh-checker" class="secondary">Refresh</button>
           </div>
-          <div class="toolbar">
-            <label
-              >Ruangan<select id="checker-room">
-                <option value="">Pilih ruangan</option>
-              </select></label
-            ><label
-              >Tampilkan<select id="checker-filter">
-                <option value="">Semua jejak</option>
-              </select></label
-            ><label class="check"
-              ><input id="auto-checker" type="checkbox" checked /> Update otomatis / 5 detik</label
-            >
-          </div>
-          <section
-            id="room-summary"
-            class="room-summary"
-            aria-label="Ringkasan room"
-            hidden
-          ></section>
-          <details class="room-legend">
-            <summary>Arti parameter dan cara membaca tiap metode</summary>
-            <div id="checker-legend"></div>
-          </details>
-          <p class="hint">
-            Room tampil seperti chat di game: gelembung = chat pemain atau bot, baris kecil =
-            langkah bot tanpa chat (vote, aksi rahasia, diam). Klik satu item untuk melihat
-            prosesnya: bacaan NLU, lama tiap tahap, penalaran metode, dan kalimat NLG. Jejak selesai
-            tersimpan; aktivitas fungsi adalah buffer live.
-          </p>
-          <div class="split chat-split">
-            <div>
-              <h3>Chat room</h3>
-              <button id="older-traces" class="secondary" hidden>Jejak lebih lama</button>
-              <div id="traces" class="chat-room"></div>
+          <section class="checker-bagian" aria-labelledby="judul-checker-room">
+            <h3 id="judul-checker-room" class="bagian-judul">
+              <span class="bagian-no">1</span> Pilih room
+            </h3>
+            <p class="hint bagian-petunjuk">
+              Room yang masih berjalan diperbarui otomatis; room lama dibaca dari arsip database.
+            </p>
+            <div class="toolbar">
+              <label
+                >Ruangan<select id="checker-room">
+                  <option value="">Pilih ruangan</option>
+                </select></label
+              ><label
+                >Tampilkan<select id="checker-filter">
+                  <option value="">Semua jejak</option>
+                </select></label
+              ><label class="check"
+                ><input id="auto-checker" type="checkbox" checked /> Update otomatis (jejak tiap 5
+                detik, proses live tiap 1 detik)</label
+              >
             </div>
-            <div>
-              <h3>Detail</h3>
-              <div id="trace-detail" class="report empty-state">
-                Pilih room dan jejak untuk melihat detail.
+            <ul class="legenda-keadaan" aria-label="Arti warna dan ikon">
+              <li class="keadaan-sedang"><span class="alur-tanda">●</span> sedang berjalan</li>
+              <li class="keadaan-selesai"><span class="alur-tanda">✓</span> selesai</li>
+              <li class="keadaan-menunggu"><span class="alur-tanda">…</span> menunggu</li>
+              <li class="keadaan-gagal"><span class="alur-tanda">✗</span> error / ditolak</li>
+              <li class="keadaan-tidakbisa">
+                <span class="alur-tanda">⊘</span> tidak bisa bertindak
+              </li>
+              <li class="keadaan-lewat">
+                <span class="alur-tanda">–</span> redup = belum dimulai / tidak dilalui
+              </li>
+            </ul>
+          </section>
+          <section class="checker-bagian" aria-labelledby="judul-checker-ringkasan">
+            <h3 id="judul-checker-ringkasan" class="bagian-judul">
+              <span class="bagian-no">2</span> Ringkasan room
+            </h3>
+            <p class="hint bagian-petunjuk">
+              Fase, ronde, komposisi role, dan kondisi tiap bot saat ini. Klik nama bot untuk
+              menampilkan jejak bot itu saja.
+            </p>
+            <section
+              id="room-summary"
+              class="room-summary"
+              aria-label="Ringkasan room"
+              hidden
+            ></section>
+            <details class="room-legend">
+              <summary>Arti parameter dan cara membaca tiap metode</summary>
+              <div id="checker-legend"></div>
+            </details>
+          </section>
+          <section class="checker-bagian" aria-labelledby="judul-checker-chat">
+            <h3 id="judul-checker-chat" class="bagian-judul">
+              <span class="bagian-no">3</span> Chat room dan detail
+            </h3>
+            <p class="hint bagian-petunjuk">
+              Chat dan langkah bot tampil seperti di game (lama di atas, terbaru di bawah). Klik satu
+              item: detailnya dimulai dengan alur proses, lalu rinciannya per tab.
+            </p>
+            <div class="split chat-split">
+              <div>
+                <h4 class="kolom-judul">Chat room</h4>
+                <ul class="legenda-item" aria-label="Jenis item chat">
+                  <li class="legenda-manusia">chat manusia</li>
+                  <li class="legenda-bot">chat bot</li>
+                  <li class="legenda-langkah">langkah bot tanpa chat</li>
+                  <li class="legenda-error">error</li>
+                </ul>
+                <button id="older-traces" class="secondary" hidden>Jejak lebih lama</button>
+                <div id="traces" class="chat-room"></div>
+              </div>
+              <div>
+                <h4 class="kolom-judul">Detail item terpilih</h4>
+                <div id="trace-detail" class="report empty-state">
+                  Pilih room dan jejak untuk melihat detail.
+                </div>
               </div>
             </div>
-          </div>
-          <details>
-            <summary>Aktivitas fungsi di room</summary>
-            <pre id="events">Belum ada aktivitas.</pre>
-          </details>
+            <details class="checker-teknis">
+              <summary>Teknis: aktivitas fungsi di room (buffer live)</summary>
+              <pre id="events">Belum ada aktivitas.</pre>
+            </details>
+          </section>
+          <section class="checker-bagian" aria-labelledby="judul-checker-antrean">
+            <h3 id="judul-checker-antrean" class="bagian-judul">
+              <span class="bagian-no">4</span> Antrean
+            </h3>
+            <p class="hint bagian-petunjuk">
+              Siapa sedang antre untuk apa. Thread otak (1 thread) mengerjakan langkah berpikir bot dan
+              IndoBERT membaca setiap chat; thread penulis (6 thread) menulis kalimat bot. Keduanya
+              dipakai bersama semua room, jadi pekerjaan room lain ikut tampil dengan label room-nya.
+              Simulasi panel memakai thread simulasinya sendiri.
+            </p>
+            <div id="checker-antrean" class="antrean">Belum ada data antrean.</div>
+          </section>
         </section>
         <section id="menu-history" class="card" hidden>
           <div class="section-head">
