@@ -1,5 +1,10 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { PreloadAllModules, provideRouter, withPreloading } from '@angular/router';
+import {
+  PreloadAllModules,
+  provideRouter,
+  withPreloading,
+  withViewTransitions,
+} from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { routes } from './app.routes';
@@ -15,7 +20,13 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     // Chunk game (lazy) diunduh di latar setelah halaman pertama tampil, sehingga lobby -> game
     // tidak menunggu unduhan JavaScript saat pertandingan dimulai.
-    provideRouter(routes, withPreloading(PreloadAllModules)),
+    // View Transitions: pindah halaman memakai animasi di styles.css (GERAK BERSAMA), bukan potongan
+    // mendadak; halaman pertama tidak dianimasikan karena sudah ditutupi layar loading.
+    provideRouter(
+      routes,
+      withPreloading(PreloadAllModules),
+      withViewTransitions({ skipInitialTransition: true }),
+    ),
     provideClientHydration(withEventReplay()),
     provideHttpClient(withInterceptors([sesiDitolakInterceptor])),
   ],

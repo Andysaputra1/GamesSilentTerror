@@ -11,7 +11,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
-import { GameService, PendingSurvey, SurveyStatus } from '../../../core/game.service';
+import { STORAGE } from '../../../core/storage';
+import {
+  GameService,
+  googleSurveyUrl,
+  PendingSurvey,
+  SurveyStatus,
+} from '../../../core/game.service';
 import { SurveyForm } from '../../../core/survey-form/survey-form';
 
 const REMINDER_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -46,7 +52,15 @@ export class SurveyReminder {
   private permintaanSurvei?: Subscription;
 
   pending: DatedSurvey[] = [];
-  dismissed = false;
+  dismissedMatches = new Set<string>();
+  get visiblePending(): DatedSurvey[] {
+    return this.pending.filter((item) => !this.dismissedMatches.has(item.match_id));
+  }
+
+  dismissReminder(item: DatedSurvey): void {
+    this.dismissedMatches.add(item.match_id);
+    this.changeDetector.markForCheck();
+  }
 
   // Pop-up survei untuk satu pertandingan.
   surveiDibuka: DatedSurvey | null = null;
@@ -119,33 +133,28 @@ export class SurveyReminder {
   bukaSurvei(item: DatedSurvey): void {
     this.expireReminders();
     if (Date.now() > item.expiresAt) return;
-    this.permintaanSurvei?.unsubscribe();
-    this.surveiDibuka = item;
-    this.survey = null;
-    this.statusDialog = 'loading';
-    this.error = '';
-    this.permintaanSurvei = this.api
-      .survey(item.room_code, item.match_id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (survey) => {
-          if (survey.submitted || !survey.questions.length) {
-            this.tandaiSurveiSelesai();
-          } else {
-            this.survey = survey;
-            this.statusDialog = 'ready';
-          }
-          this.changeDetector.markForCheck();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.statusDialog = 'error';
-          this.error =
-            typeof error.error?.detail === 'string'
-              ? error.error.detail
-              : 'Survei belum bisa dimuat. Coba lagi nanti.';
-          this.changeDetector.markForCheck();
-        },
-      });
+    // Membuka GForm tidak berarti jawaban sudah dikirim. Pengingat cukup disembunyikan
+    // saat tombol ditekan; pengguna tetap bisa kembali ke game tanpa menunggu submit.
+    this.dismissReminder(item);
+    window.open(
+      googleSurveyUrl({ ...item, display_name: item.display_name || this.namaAkun() }),
+      '_blank',
+      'noopener,noreferrer',
+    );
+  }
+
+  // Pending-surveys lama tidak menyertakan nama. Ambil profil akun yang sedang login
+  // dari cache sesi; Google Form meminta nama tampilan, dengan username sebagai fallback.
+  private namaAkun(): string | undefined {
+    try {
+      const user = JSON.parse(localStorage.getItem(STORAGE.user) ?? '{}') as {
+        displayName?: unknown;
+        username?: unknown;
+      };
+      if (typeof user.displayName === 'string' && user.displayName.trim()) return user.displayName.trim();
+      if (typeof user.username === 'string' && user.username.trim()) return user.username.trim();
+    } catch {}
+    return undefined;
   }
 
   // Survei terkirim (atau ternyata sudah pernah dikirim): pertandingan itu hilang dari daftar.

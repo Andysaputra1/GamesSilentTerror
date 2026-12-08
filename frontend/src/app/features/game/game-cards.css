@@ -135,15 +135,6 @@
   rotate: 14deg;
   animation: cap 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) 0.7s both;
 }
-@keyframes cap-pudar {
-  0%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .peek-role,

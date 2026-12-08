@@ -46,6 +46,12 @@ class CancelVoteOption(BaseModel):
     phase: Literal["tribunal"]
 
 
+class SkipTribunalOption(BaseModel):
+    match_id: str = Field(min_length=1, max_length=40)
+    round_number: int = Field(ge=1)
+    phase: Literal["tribunal"]
+
+
 class CancelActionOption(BaseModel):
     match_id: str = Field(min_length=1, max_length=40)
     round_number: int = Field(ge=1)
@@ -96,6 +102,13 @@ def current(user=Depends(require_authenticated_user)):
 def skip(code: str, body: SkipOption, user=Depends(require_authenticated_user)):
     return _jalankan_perintah_game(
         lambda: room_service.skip(code, user.username, **body.model_dump())
+    )
+
+
+@router.post("/{code}/skip-tribunal")
+def skip_tribunal(code: str, body: SkipTribunalOption, user=Depends(require_authenticated_user)):
+    return _jalankan_perintah_game(
+        lambda: room_service.skip_tribunal(code, user.username, **body.model_dump())
     )
 
 

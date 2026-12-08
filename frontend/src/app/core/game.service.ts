@@ -55,6 +55,7 @@ export interface MatchView {
   } | null;
   tribunal_votes: { target: string; voters: string[] }[];
   discussion_skip: { agreed: number; required: number; consented: boolean; can_consent: boolean };
+  tribunal_skip?: { locked: number; required: number; all_locked: boolean; can_skip: boolean; seconds_left: number };
   events: string[];
   players: {
     name: string;
@@ -141,10 +142,43 @@ export interface SurveyStatus {
 export interface PendingSurvey {
   match_id: string;
   room_code: string;
+  display_name?: string;
   role: string;
   team: 'hitman' | 'civilians';
   outcome: 'won' | 'lost';
   finished_at: string;
+}
+
+const GOOGLE_SURVEY_FORM =
+  'https://docs.google.com/forms/d/e/1FAIpQLSdKMMabZkLZiykyBrbPt1z0dIMMfwdirwSz21cdKuu2J7v2xA/viewform';
+const GOOGLE_SURVEY_ENTRIES = {
+  name: 'entry.1310013643',
+  role: 'entry.271246658',
+  outcome: 'entry.448884314',
+  room: 'entry.705098317',
+} as const;
+
+// Isi jawaban GForm dari hasil pertandingan; nama field/ID disalin dari prefilled link pemilik form.
+export function googleSurveyUrl(item: {
+  display_name?: string;
+  role: string;
+  outcome: 'won' | 'lost';
+  room_code: string;
+}): string {
+  const roleLabels: Record<string, string> = {
+    hitman: 'Hitman',
+    spy: 'Spy',
+    stalker: 'Stalker',
+    civilian: 'Civilian',
+  };
+  const params = new URLSearchParams({
+    usp: 'pp_url',
+    [GOOGLE_SURVEY_ENTRIES.name]: item.display_name?.trim() || 'Pemain',
+    [GOOGLE_SURVEY_ENTRIES.role]: roleLabels[item.role] ?? item.role,
+    [GOOGLE_SURVEY_ENTRIES.outcome]: item.outcome === 'won' ? 'WIN DONGGG' : 'Kalah :(',
+    [GOOGLE_SURVEY_ENTRIES.room]: item.room_code,
+  });
+  return `${GOOGLE_SURVEY_FORM}?${params.toString()}`;
 }
 export interface SurveyAnswer {
   question_id: number;

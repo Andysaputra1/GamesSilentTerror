@@ -1,0 +1,305 @@
+/* Tirai pergantian fase: layar meredup, papan turun di talinya, lalu jendela langit memutar matahari
+   dan bulan ke fase baru (siang 0°, sore Tribunal 60°, malam 180°; sudut di game.ts SUDUT_LANGIT).
+   Durasi tirai `--dur` diisi game.ts dari angka yang sama dengan timer, jadi CSS dan setTimeout sepakat. */
+.phase-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+  animation: transisi-fase var(--dur, 2.6s) ease forwards;
+}
+.phase-transition[data-phase='night'] {
+  background: radial-gradient(circle at 50% 45%, rgb(32 41 52 / 0.72), rgb(8 11 16 / 0.97) 70%);
+}
+.phase-transition[data-phase='day'] {
+  background: radial-gradient(circle at 50% 40%, rgb(255 236 190 / 0.85), rgb(74 43 24 / 0.9) 75%);
+}
+.phase-transition[data-phase='tribunal'] {
+  background: radial-gradient(circle at 50% 45%, rgb(122 46 38 / 0.8), rgb(40 18 15 / 0.96) 70%);
+}
+.phase-transition[data-phase='finished'] {
+  background: radial-gradient(circle at 50% 45%, rgb(227 180 72 / 0.85), rgb(40 25 12 / 0.95) 75%);
+}
+/* Tirai mulai ronde 1: tembus pandang, jadi splash yang memudar dan meja yang muncul tetap terlihat
+   di baliknya (tidak ada potongan layar gelap). */
+.phase-transition[data-phase='start'] {
+  background: radial-gradient(circle at 50% 42%, rgb(74 46 26 / 0.5), rgb(20 12 6 / 0.86) 72%);
+}
+
+/* Papan fase: jendela langit duduk di atas secarik kertas. Ayunan tali dari game-motion.css. */
+.transition-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(380px, 100%);
+  min-width: 0;
+  filter: drop-shadow(0 0.8em 1em rgb(0 0 0 / 0.45));
+  animation: kartu-transisi var(--dur, 2.6s) ease forwards;
+}
+
+/* ---------- Jendela langit ---------- */
+.sky-window {
+  --sky-w: clamp(176px, 24vw, 236px);
+  position: relative;
+  z-index: 1;
+  width: var(--sky-w);
+  height: calc(var(--sky-w) / 2);
+  margin-bottom: -2px;
+  overflow: hidden;
+  border: 4px solid #8a5a33;
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  background: radial-gradient(circle at 50% 115%, #fbe7b6 0%, #c3dbd6 52%, #97c0cc 100%);
+  box-shadow:
+    0 0 0 2px var(--ink-strong),
+    inset 0 0 0 2px var(--ink-strong);
+}
+/* Lapisan senja dan malam memudar bersamaan dengan putaran; nilai akhir tetap tanpa animasi. */
+.sky-layer {
+  position: absolute;
+  inset: 0;
+  animation: 1.3s var(--ease-in-out) 0.35s both;
+}
+.sky-dusk {
+  opacity: var(--dusk-to);
+  background: radial-gradient(circle at 85% 100%, #f8c77c 0%, #e2894f 48%, #94545c 100%);
+  animation-name: senja;
+}
+.sky-night {
+  opacity: var(--night-to);
+  background: radial-gradient(circle at 30% 0%, #3d4c6e 0%, #232c47 58%, #161c30 100%);
+  animation-name: malam;
+}
+.sky-night i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #f6ead0;
+}
+.sky-night i:nth-child(1) {
+  left: 18%;
+  top: 36%;
+}
+.sky-night i:nth-child(2) {
+  left: 31%;
+  top: 16%;
+}
+.sky-night i:nth-child(3) {
+  left: 67%;
+  top: 22%;
+}
+.sky-night i:nth-child(4) {
+  left: 83%;
+  top: 50%;
+}
+.sky-night i:nth-child(5) {
+  left: 56%;
+  top: 58%;
+}
+/* Matahari dan bulan di satu piringan yang berporos di garis cakrawala (tepi bawah jendela). */
+.sky-dial {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  transform: rotate(var(--sky-to));
+  animation: putar-langit 1.3s var(--ease-in-out) 0.35s both;
+}
+.sky-rays {
+  stroke: #d38a33;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sky-sun {
+  fill: #f2bd4f;
+  stroke: var(--ink-strong);
+  stroke-width: 1.6;
+}
+.sky-glint {
+  fill: #f9db8c;
+  opacity: 0.8;
+}
+.sky-moon {
+  fill: #f4e6c6;
+  stroke: var(--ink-strong);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.sky-crater {
+  fill: #e0cc9f;
+}
+.sky-hills {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 22%;
+}
+.sky-hills path {
+  stroke: var(--ink-strong);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.hill-back {
+  fill: #9b7a4c;
+}
+.hill-front {
+  fill: #7a5733;
+}
+
+/* ---------- Kertas nama fase ---------- */
+.transition-plaque {
+  --edge: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 18px 26px 20px;
+  text-align: center;
+}
+.transition-plaque h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  margin: 0;
+  color: var(--ink-strong);
+  font: 800 clamp(26px, 3.2vw, 36px) / 1.05 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.transition-note {
+  max-width: 32ch;
+  margin: 6px auto 0;
+  color: var(--ink);
+  font: 18px/1.3 var(--font-hand);
+  overflow-wrap: anywhere;
+}
+.transition-label {
+  --stamp-size: 11px;
+  justify-content: center;
+  margin-bottom: 8px;
+  color: #8c3a2b;
+}
+/* Fase selesai tanpa langit: ikon bintang di atas kertas. */
+.transition-icon {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--wood-text);
+  font-size: clamp(38px, 6vw, 52px);
+  line-height: 1;
+  text-shadow: 0 0.06em 0 #3a200f;
+}
+/* Timbangan Tribunal: berayun lalu diam setelah papan mendarat. */
+.transition-scale {
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  fill: none;
+  stroke: var(--ink-strong);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 50% 16%;
+  animation: timbang 0.9s var(--ease-in-out) 0.7s both;
+}
+.transition-scale .pan,
+.transition-scale circle {
+  fill: #d8b16a;
+}
+
+/* Gerak minimal: langit langsung di posisi akhir, timbangan diam; tirai tetap memudar via game-motion. */
+@media (prefers-reduced-motion: reduce) {
+  .sky-layer,
+  .sky-dial,
+  .transition-scale {
+    animation: none;
+  }
+}
+
+/* Keyframes khusus file ini (Angular memberi awalan @keyframes per file). */
+/* Tirai: masuk cepat, bertahan, lalu memudar. */
+@keyframes transisi-fase {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Papan fase turun dari atas, berayun di talinya, lalu terangkat lagi. Persentase mengikuti `--dur`
+   (2,6–3,4 dtk), jadi ayunan selesai sekitar 0,8 dtk. */
+@keyframes kartu-transisi {
+  0% {
+    opacity: 0;
+    transform: translateY(-45vh) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.25, 0.8, 0.35, 1);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(3%) rotate(3deg);
+    animation-timing-function: ease-in-out;
+  }
+  21% {
+    transform: translateY(-1%) rotate(-1.6deg);
+    animation-timing-function: ease-in-out;
+  }
+  27% {
+    transform: rotate(0.6deg);
+    animation-timing-function: ease-out;
+  }
+  32%,
+  80% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12vh) scale(0.96);
+  }
+}
+@keyframes putar-langit {
+  from {
+    transform: rotate(var(--sky-from));
+  }
+  to {
+    transform: rotate(var(--sky-to));
+  }
+}
+@keyframes senja {
+  from {
+    opacity: var(--dusk-from);
+  }
+  to {
+    opacity: var(--dusk-to);
+  }
+}
+@keyframes malam {
+  from {
+    opacity: var(--night-from);
+  }
+  to {
+    opacity: var(--night-to);
+  }
+}
+@keyframes timbang {
+  0% {
+    transform: rotate(-14deg);
+  }
+  45% {
+    transform: rotate(9deg);
+  }
+  75% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: none;
+  }
+}

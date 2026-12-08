@@ -473,6 +473,19 @@ class RoomService:
             pertandingan.skip_discussion(username)
             return self.state(code, username)
 
+    # SKIP TRIBUNAL: tersedia bila seluruh hak vote terkunci atau saat lima detik terakhir.
+    @traced
+    def skip_tribunal(self, code, username, *, match_id, round_number, phase):
+        with self.lock:
+            pertandingan = self._ambil_pertandingan_sesuai_token(
+                code,
+                username,
+                (match_id, round_number, phase),
+                "Fase sudah berubah sebelum Tribunal dipercepat.",
+            )
+            pertandingan.skip_tribunal(username)
+            return self.state(code, username)
+
     # BATAL VOTE: token fase yang sama dengan play, agar klik basi tidak menarik suara ronde lain.
     @traced
     def cancel_vote(self, code, username, *, match_id, round_number, phase):

@@ -5,7 +5,9 @@
    HP landscape (tinggi <= 480px): kertas yang sama, tetapi berdampingan.
    ========================================================================== */
 
-@media (max-width: 640px), (max-height: 480px) {
+/* Tablet tegak ikut susunan HP: binder landscape di layar tegak hanya mengisi sepertiga tinggi
+   dan teksnya jadi terlalu kecil. */
+@media (max-width: 640px), (max-height: 480px), (max-width: 900px) and (orientation: portrait) {
   :host {
     height: auto;
     min-height: 100dvh;
@@ -52,6 +54,8 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    max-width: 560px;
+    margin-inline: auto;
   }
 
   .room-sheet,
@@ -93,7 +97,7 @@
   }
 
   .room-label,
-  .room-player__name small {
+  .seat__role {
     font-size: 11px;
   }
 
@@ -115,49 +119,38 @@
 
   .room-note,
   .room-facts .room-facts__timer,
-  .room-control-row p,
+  .room-bot-count,
   .room-hint {
     font-size: 13px;
-  }
-
-  .room-leave {
-    margin-top: 18px;
   }
 
   .room-facts dd {
     font-size: 18px;
   }
 
+  /* Kertas HP lebih lebar dari halaman binder: kursi tiga kolom cukup untuk potret 72px. */
   .room-roster {
-    max-height: 260px;
+    --seat-cols: 3;
+    max-height: none;
+    overflow: visible;
   }
 
-  .room-player {
-    min-height: 50px;
+  .seat__portrait {
+    width: min(100%, 72px);
   }
 
-  .room-player__avatar {
-    width: 38px;
+  .seat__name {
+    font-size: 14px;
   }
 
-  .room-player__name b,
-  .room-control-row b {
-    font-size: 15px;
+  /* Lemari: figur + gantungan 3x2 dengan tinggi tetap (kertas HP tingginya mengikuti isi). */
+  .room-wardrobe {
+    flex: none;
+    height: 190px;
   }
 
   .room-controls {
     padding-top: 14px;
-  }
-
-  /* HP: dua tombol bot selebar kertas, masing-masing setengah, dengan target sentuh 44px. */
-  .room-bot-buttons {
-    flex: 1 1 100%;
-  }
-
-  .room-bot-buttons .room-secondary {
-    flex: 1 1 0;
-    justify-content: center;
-    min-height: 44px;
   }
 
   .room-quick-mode,
@@ -171,7 +164,8 @@
   }
 
   .room-primary--wood {
-    min-height: 56px;
+    width: min(100%, 320px);
+    min-height: 0;
     font-size: 17px;
   }
 

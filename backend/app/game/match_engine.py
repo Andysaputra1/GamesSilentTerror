@@ -525,17 +525,53 @@ class Match:
         )
         return self.durations.get(self.phase, 0) + waktu_tambahan
 
-    # RESOLUSI TRIBUNAL: plurality; seri/tanpa suara tidak mengeksekusi siapa pun.
+    # RESOLUSI TRIBUNAL: butuh minimal dua suara dan pemimpin tunggal; 0/1 suara atau seri = skip.
     def resolve_votes(self):
         pemimpin_suara = self.vote_leaders()
-        if len(pemimpin_suara) == 1:
+        if len(self.votes) >= 2 and len(pemimpin_suara) == 1:
             self.players[pemimpin_suara[0]].alive = False
             self.events.append(
                 f"Tribunal mengeksekusi {self.labels[pemimpin_suara[0]]}.{self._catatan_tersingkir()}"
             )
         else:
-            self.events.append("Tribunal berakhir tanpa eksekusi: suara seri atau tidak ada suara.")
+            self.events.append("Tribunal skip: minimal dua suara dan satu target teratas diperlukan.")
         self.check_winner()
+
+    def eligible_voters(self):
+        return {
+            peserta.name for peserta in self.players.values()
+            if peserta.alive and not peserta.hostage
+        }
+
+    def tribunal_skip_status(self, viewer, now=None):
+        now = time.time() if now is None else now
+        eligible = self.eligible_voters() if self.phase == "tribunal" else set()
+        all_locked = bool(eligible) and eligible <= self.votes.keys()
+        seconds_left = max(0, self.deadline - now) if self.phase == "tribunal" else 0
+        peserta = self.players.get(viewer)
+        can_skip = bool(
+            self.phase == "tribunal"
+            and peserta and not peserta.bot and peserta.alive
+            and (all_locked or seconds_left <= 5)
+        )
+        return {
+            "locked": sum(name in self.votes for name in eligible),
+            "required": len(eligible),
+            "all_locked": all_locked,
+            "can_skip": can_skip,
+            "seconds_left": seconds_left,
+        }
+
+    # SKIP TUNGGU TRIBUNAL: manusia hidup boleh mengakhiri saat semua hak vote terkunci,
+    # atau pada lima detik terakhir agar timer tidak terasa menahan permainan.
+    def skip_tribunal(self, name, *, now=None):
+        status = self.tribunal_skip_status(name, now)
+        if not status["can_skip"]:
+            raise ValueError("Skip Tribunal tersedia saat semua vote terkunci atau pada 5 detik terakhir.")
+        now = time.time() if now is None else now
+        self.events.append(f"{self.labels[name]} mempercepat akhir Tribunal.")
+        self.deadline = now
+        self.tick(now)
 
     # Akhiran pengumuman eksekusi/keluar: Hitman tersisa (room ≥ 2 Hitman) dan kerahasiaan role.
     def _catatan_tersingkir(self):
@@ -892,6 +928,7 @@ class Match:
                 and pemain.alive
                 and viewer not in self.skip_consents,
             },
+            "tribunal_skip": self.tribunal_skip_status(viewer),
             "id": self.id,
             "phase": self.phase,
             "round": self.round,

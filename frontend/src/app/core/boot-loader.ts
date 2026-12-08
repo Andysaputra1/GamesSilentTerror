@@ -13,7 +13,7 @@ export const LOGIN_LOADER_MAX_WAIT_MS = 8000;
 export const BOOT_LOADER_SCAN_MS = 2400;
 // Gerak minimal (tanpa animasi): cukup tampil sebentar agar layar tidak berkedip pada cache hangat.
 const MIN_VISIBLE_MS = 450;
-const FONTS = ['700 1em Fraunces', '400 1em "Patrick Hand"'];
+const FONTS = ['700 1em Fraunces', '400 1em Unkempt', '700 1em Unkempt', '400 1em Tuffy', '700 1em Tuffy'];
 const FALLBACK_IMAGES = ['/assets/backgrounds/backwood.jpg'];
 
 // LAYAR LOADING AWAL: markup #boot-loader ada di index.html (di luar app-root) sehingga tampil

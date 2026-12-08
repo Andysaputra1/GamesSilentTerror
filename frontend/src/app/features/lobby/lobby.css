@@ -55,6 +55,7 @@
 .room-header app-profile-menu {
   min-width: 0;
   max-width: min(44vw, 260px);
+  --profile-name-font-size: 12px;
 }
 
 .room-hero {
@@ -72,6 +73,7 @@
   width: auto;
   height: min(100cqh, 65.33cqw);
   aspect-ratio: 1321 / 863;
+  transform: translateY(clamp(-54px, -4vh, -24px));
   background: url('/assets/backgrounds/binder-cropped.png') center / contain no-repeat;
   filter: drop-shadow(0 10px 20px rgb(20 8 3 / 0.4));
 }
@@ -213,6 +215,13 @@
   opacity: 0.55;
 }
 
+.room-copy:active,
+.room-secondary:active:not(:disabled),
+.room-primary:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 90ms;
+}
+
 .room-note {
   max-width: 34ch;
   margin: clamp(10px, 1.2cqw, 18px) 0 0;
@@ -247,19 +256,25 @@
   font: 600 clamp(12px, 0.95cqw, 15px) / 1.3 var(--font-body);
 }
 
-.room-leave {
-  align-self: flex-start;
-  margin-top: auto;
-}
+/* Lemari skin mengisi sisa kertas kiri (lobby-wardrobe.css). */
 
 /* ---------- Kanan: roster dan kontrol host ---------- */
 .roster-header {
+  display: grid;
+  gap: 4px;
+  padding-bottom: clamp(8px, 1cqw, 18px);
+  border-bottom: 1px solid rgb(103 62 36 / 0.4);
+}
+
+.roster-header__topline {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: clamp(10px, 1.2cqw, 20px);
-  border-bottom: 1px solid rgb(103 62 36 / 0.4);
+}
+
+.roster-header__topline .room-kicker {
+  margin: 0;
 }
 
 .roster-count {
@@ -274,82 +289,37 @@
   white-space: nowrap;
 }
 
-.room-roster {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  margin-top: clamp(6px, 0.8cqw, 12px);
-  overflow: auto;
+.room-bot-count {
+  margin: 0;
+  color: #7a5a44;
+  font: 500 clamp(11px, 0.85cqw, 13px) / 1.3 var(--font-body);
 }
 
-.room-player {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: clamp(44px, 3.5cqw, 58px);
-  padding: 6px 4px;
-  border-bottom: 1px solid rgb(103 62 36 / 0.22);
-}
-
-.room-player__avatar {
-  display: grid;
+.room-fill-bots {
   flex: none;
-  place-items: center;
-  width: clamp(32px, 2.6cqw, 42px);
-  aspect-ratio: 1;
-  overflow: hidden;
-  border: 2px solid #6b4328;
-  border-radius: 50%;
-  color: #5d3b23;
-  background: #f0d9b0;
-}
-
-/* Skin seluruh badan dipotong ke wajah (kepala ada di 13-37% tinggi gambar). */
-.room-player__avatar img {
-  align-self: start;
-  width: 240%;
-  max-width: none;
-  margin-top: -22%;
-}
-
-.room-player--bot .room-player__avatar {
-  background: #d6ddd6;
-}
-
-.room-player__name {
-  min-width: 0;
-}
-
-.room-player__name b {
-  display: block;
-  overflow: hidden;
-  color: var(--paper-ink);
-  font: 700 clamp(13px, 1.05cqw, 16px) / 1.2 var(--font-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.room-player__name small {
-  display: block;
-  margin-top: 2px;
-  color: #8b6045;
-  font: 700 clamp(10px, 0.75cqw, 12px) / 1 var(--font-body);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.room-player em {
-  flex: none;
-  margin-left: auto;
-  padding: 4px 9px;
+  padding: 5px 9px;
+  border: 1px solid rgb(120 78 45 / 0.55);
   border-radius: 999px;
-  color: #fff3dc;
-  background: #5a3420;
-  font: 700 11px/1 var(--font-body);
-  font-style: normal;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: #6b4328;
+  background: rgb(255 248 230 / 0.72);
+  font: 700 clamp(10px, 0.78cqw, 12px) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.room-fill-bots:hover:not(:disabled) {
+  background: #fff4d7;
+}
+
+.room-fill-bots:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.room-bot-count b {
+  margin-right: 4px;
+  color: var(--paper-ink);
+  font-weight: 700;
 }
 
 .room-controls {
@@ -359,39 +329,11 @@
   padding-top: clamp(10px, 1.2cqw, 20px);
 }
 
-.room-control-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.room-control-row b {
-  color: var(--paper-ink);
-  font: 700 clamp(13px, 1cqw, 16px) / 1.2 var(--font-body);
-}
-
-.room-control-row p,
-.room-hint {
-  margin: 2px 0 0;
-  color: #7a5a44;
-  font: 500 clamp(11px, 0.85cqw, 13px) / 1.3 var(--font-body);
-}
-
 .room-hint {
   margin: 0;
+  color: #7a5a44;
+  font: 500 clamp(11px, 0.85cqw, 13px) / 1.3 var(--font-body);
   text-align: center;
-}
-
-/* Bot ditambah atau dikurangi satu per satu; tombolnya turun ke baris sendiri bila kertas sempit. */
-.room-bot-control {
-  flex-wrap: wrap;
-}
-
-.room-bot-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .room-quick-mode {
@@ -433,10 +375,12 @@
 }
 
 .room-primary--wood {
-  min-height: clamp(46px, 3.9cqw, 64px);
+  width: min(100%, 340px);
+  min-height: 0;
+  aspect-ratio: 1335 / 436;
   border: 0;
   border-radius: 0;
-  background: url('/assets/buttons/btn-wood.png') center / 100% 100% no-repeat;
+  background: url('/assets/buttons/btn-wood.png') center / contain no-repeat;
   box-shadow: none;
   font-size: clamp(14px, 1.15cqw, 19px);
   text-shadow:
@@ -452,6 +396,28 @@
 .room-primary:disabled {
   opacity: 0.6;
   filter: saturate(0.55);
+}
+
+/* Baris opsi: Quick mode (host) atau teks menunggu (pemain lain), dengan jumlah bot di kanan. */
+.room-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.room-options .room-waiting {
+  padding: 0;
+  text-align: left;
+}
+
+.room-bot-count {
+  flex: none;
+  color: #6b4b35;
+  font: 700 clamp(11px, 0.85cqw, 13px) / 1 var(--font-body);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .room-waiting {
@@ -533,10 +499,14 @@
 .room-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 16px;
   min-height: 40px;
   padding-top: clamp(6px, 1vh, 10px);
+}
+
+.room-guide-trigger {
+  margin-left: auto;
 }
 
 /* ---------- Dialog panduan ---------- */
@@ -551,14 +521,24 @@
   backdrop-filter: blur(4px);
 }
 
+/* Lembar berkas sobek yang sama dengan Case File di Main (register-paper.png 9-slice). */
 .room-guide-dialog {
+  position: relative;
+  isolation: isolate;
   width: min(560px, 100%);
-  padding: clamp(20px, 4vw, 30px);
-  border: 2px solid #6d4025;
-  border-radius: 14px;
+  padding: clamp(30px, 5vw, 40px) clamp(28px, 5vw, 40px);
   color: var(--paper-ink);
-  background: #fff4db;
-  box-shadow: 0 22px 60px rgb(16 4 0 / 0.45);
+}
+
+.room-guide-dialog::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border: 20px solid transparent;
+  border-image: url('/assets/auth/register-paper.png') 60 fill / 20px stretch;
+  filter: drop-shadow(0 20px 30px rgb(16 4 0 / 0.5));
 }
 
 .room-guide-dialog header {
@@ -624,9 +604,69 @@
   font: 500 13px/1.45 var(--font-body);
 }
 
+/* Pemain/bot baru meluncur ke daftar; daftar awal masuk berurutan (jeda maksimal 6 baris). */
+.room-player-enter {
+  animation: room-player-in 320ms var(--ease-pop) both;
+  animation-delay: calc(min(var(--i, 0), 6) * 40ms);
+}
+
+@keyframes room-player-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px) scale(0.96);
+  }
+}
+
+/* Panduan: latar meredup, kartu diletakkan; menutup lebih cepat. Durasi latar = durasi kartu karena
+   animate.enter/leave hanya menunggu animasi elemen latar. */
+.room-guide-enter {
+  animation: room-guide-fade 260ms var(--ease-out) both;
+}
+
+.room-guide-enter > .room-guide-dialog {
+  animation: room-guide-drop 260ms var(--ease-out) both;
+}
+
+.room-guide-leave {
+  animation: room-guide-out 160ms var(--ease-out) both;
+}
+
+.room-guide-leave > .room-guide-dialog {
+  animation: room-guide-shrink 160ms var(--ease-out) both;
+}
+
+@keyframes room-guide-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes room-guide-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes room-guide-shrink {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes room-guide-drop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .room-sheet__content,
-  .room-loader {
+  .room-loader,
+  .room-player-enter,
+  .room-guide-enter > .room-guide-dialog,
+  .room-guide-leave > .room-guide-dialog {
     animation: none;
   }
 }

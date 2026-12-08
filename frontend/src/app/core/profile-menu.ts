@@ -93,7 +93,7 @@ import { STORAGE } from './storage';
       color: #4a2810; font: 700 15px/1 var(--font-display); font-style: normal; }
     .profile-trigger b { display: var(--profile-name-display, block); min-width: 0;
       max-width: var(--profile-name-max, 180px); overflow: hidden; text-overflow: ellipsis;
-      white-space: nowrap; font: 600 14px/1.2 var(--font-body); }
+      white-space: nowrap; font: 600 var(--profile-name-font-size, 14px)/1.2 var(--font-body); }
     .profile-trigger svg { flex: none; opacity: .85; transition: transform 160ms ease; }
     .profile-trigger[aria-expanded='true'] svg { transform: rotate(180deg); }
     .profile-actions { position: absolute; right: 0; top: calc(100% + 8px); width: min(280px, 85vw);

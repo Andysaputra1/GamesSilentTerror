@@ -1,7 +1,9 @@
 <main
   class="match-shell"
+  [class.day]="game?.phase === 'day'"
   [class.night]="game?.phase === 'night'"
   [class.tribunal]="game?.phase === 'tribunal'"
+  [class.threatened]="game?.phase === 'tribunal' && !!leadingTarget"
   [class.preparing]="showPreparation"
   [class.finished]="!!game?.winner"
 >
@@ -120,17 +122,75 @@
     </section>
   </ng-template>
 
-  @if (transition; as transisi) {
+  <!-- TIRAI FASE: papan turun di talinya; jendela langit memutar matahari dan bulan ke fase baru. -->
+  @if (transition; as t) {
     <div
       class="phase-transition"
-      [attr.data-phase]="transisi.phase"
+      [attr.data-phase]="t.phase"
+      [style.--dur]="(t.duration ?? 2600) + 'ms'"
       role="status"
       aria-live="polite"
     >
       <div class="transition-card">
-        <span class="transition-icon" aria-hidden="true">{{ phaseIcons[transisi.phase] }}</span>
-        <h2>{{ transisi.title }}</h2>
-        <p>{{ transisi.subtitle }}</p>
+        @if (t.sky; as sky) {
+          <div
+            class="sky-window"
+            aria-hidden="true"
+            [style.--sky-from]="sky.from + 'deg'"
+            [style.--sky-to]="sky.to + 'deg'"
+            [style.--dusk-from]="sky.dusk[0]"
+            [style.--dusk-to]="sky.dusk[1]"
+            [style.--night-from]="sky.night[0]"
+            [style.--night-to]="sky.night[1]"
+          >
+            <span class="sky-layer sky-dusk"></span>
+            <span class="sky-layer sky-night"><i></i><i></i><i></i><i></i><i></i></span>
+            <svg class="sky-dial" viewBox="0 0 240 240">
+              <g transform="translate(120 40)">
+                <g class="sky-rays">
+                  <line x1="0" y1="-19" x2="0" y2="-25" />
+                  <line x1="0" y1="19" x2="0" y2="25" />
+                  <line x1="-19" y1="0" x2="-25" y2="0" />
+                  <line x1="19" y1="0" x2="25" y2="0" />
+                  <line x1="13.4" y1="13.4" x2="17.7" y2="17.7" />
+                  <line x1="-13.4" y1="13.4" x2="-17.7" y2="17.7" />
+                  <line x1="13.4" y1="-13.4" x2="17.7" y2="-17.7" />
+                  <line x1="-13.4" y1="-13.4" x2="-17.7" y2="-17.7" />
+                </g>
+                <circle class="sky-sun" r="14" />
+                <circle class="sky-glint" cx="-4" cy="-4" r="7" />
+              </g>
+              <g transform="translate(120 200) rotate(180) translate(-21 -20)">
+                <path class="sky-moon" d="M26 6A15 15 0 1 0 34 28A12 12 0 1 1 26 6Z" />
+                <circle class="sky-crater" cx="13" cy="21" r="2.4" />
+                <circle class="sky-crater" cx="19" cy="29" r="1.6" />
+              </g>
+            </svg>
+            <svg class="sky-hills" viewBox="0 0 240 30" preserveAspectRatio="none">
+              <path class="hill-back" d="M0 30V15Q40 4 90 13T180 9T240 13V30Z" />
+              <path class="hill-front" d="M0 30V22Q60 12 120 20T240 18V30Z" />
+            </svg>
+          </div>
+        } @else {
+          <span class="transition-icon" aria-hidden="true">{{ phaseIcons[t.phase] }}</span>
+        }
+        <div class="transition-plaque paper">
+          @if (t.label) {
+            <p class="stamp-label transition-label">{{ t.label }}</p>
+          }
+          <h2>
+            @if (t.phase === 'tribunal') {
+              <svg class="transition-scale" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M16 5v22M10 27h12M5 9h22" />
+                <path d="M5 9l-3.5 9h7zM27 9l-3.5 9h7z" />
+                <path class="pan" d="M1.5 18a3.5 2 0 0 0 7 0zM23.5 18a3.5 2 0 0 0 7 0z" />
+                <circle cx="16" cy="5" r="1.8" />
+              </svg>
+            }
+            {{ t.title }}
+          </h2>
+          <p class="transition-note">{{ t.subtitle }}</p>
+        </div>
       </div>
     </div>
   }
@@ -258,12 +318,21 @@
           <small>Ruang {{ code }}</small>
         </div>
         <div class="hud-phase">
-          <div class="wood-sign phase-sign" [attr.data-phase]="state.phase">
-            <span class="phase-icon" aria-hidden="true">{{ phaseIcons[state.phase] }}</span>
-            <b>{{
-              state.winner ? 'Permainan selesai' : 'Ronde ' + state.round + ' · ' + phaseShort[state.phase]
-            }}</b>
-          </div>
+          <!-- Papan dibuat ulang saat tirai fase hilang, jadi ayunannya (game-motion.css) terlihat. -->
+          @for (papan of [transition ? '' : state.phase]; track papan) {
+            <div class="wood-sign phase-sign" [attr.data-phase]="state.phase">
+              <span class="phase-icon" aria-hidden="true">{{ phaseIcons[state.phase] }}</span>
+              <!-- HP sempit: "Ronde n ·" disembunyikan (game-motion.css) agar nama fase tidak terpotong. -->
+              @if (state.winner) {
+                <b>Permainan selesai</b>
+              } @else {
+                <b
+                  ><span class="phase-round">Ronde {{ state.round }} · </span
+                  >{{ phaseShort[state.phase] }}</b
+                >
+              }
+            </div>
+          }
           @if (!state.winner) {
             <ol class="round-flow" aria-label="Urutan fase">
               @for (step of phaseSteps; track step.key) {
@@ -412,6 +481,7 @@
                   [class.peeked]="!!hasilIntip"
                   [class.has-votes]="state.phase === 'tribunal' && votersFor(player.name).length > 0"
                   [class.leading]="state.phase === 'tribunal' && leadingTarget === player.name"
+                  [class.gugur-baru]="justEliminated(player.name)"
                   [attr.data-bump]="votersFor(player.name).length % 2"
                   [style.--heat]="state.phase === 'tribunal' ? voteHeat(player.name) : 0"
                   [style.--tag]="colorFor(player.name)"
@@ -459,9 +529,14 @@
                         role="img"
                         [attr.aria-label]="ambilNamaTampilan(player.name) + ' sedang berpikir'"
                       >
-                        <span class="thought__cloud"
-                          ><span class="thought__face" aria-hidden="true">🤔</span></span
-                        >
+                        <span class="thought__cloud">
+                          <svg class="thought__shape" viewBox="0 0 51.1 38.4" aria-hidden="true">
+                            <path
+                              d="M3 21.8A4.9 4.9 0 0 1 4.7 13.3A7.2 7.2 0 0 1 15.8 6.8A9.9 9.9 0 0 1 33.4 6.3A8.3 8.3 0 0 1 46.4 13.3A5.6 5.6 0 0 1 47.4 23.2A7.6 7.6 0 0 1 36.3 30.9A10.9 10.9 0 0 1 16.9 31.5A9.5 9.5 0 0 1 3 21.8Z"
+                            />
+                          </svg>
+                          <span class="thought__face" aria-hidden="true">🤔</span>
+                        </span>
                         <i class="thought__bubble"></i><i class="thought__bubble"></i>
                       </span>
                     }
@@ -635,6 +710,28 @@
                     ({{ state.discussion_skip.agreed }}/{{ state.discussion_skip.required }})
                   </button>
                 }
+                @if (state.phase === 'tribunal') {
+                  @if (state.tribunal_skip; as tribunalSkip) {
+                    @if (tribunalSkip.can_skip) {
+                      <button
+                        type="button"
+                        class="wood-button plank skip-button tribunal-skip"
+                        (click)="skipTribunal()"
+                        [disabled]="busy"
+                        [title]="tribunalSkip.all_locked
+                          ? 'Semua pemain sudah mengunci vote; akhiri Tribunal sekarang.'
+                          : 'Akhiri Tribunal pada lima detik terakhir.'"
+                      >
+                        {{ tribunalSkip.all_locked ? '⚖ Semua terkunci · Akhiri Tribunal' : '⏩ Skip sisa waktu' }}
+                        ({{ tribunalSkip.locked }}/{{ tribunalSkip.required }})
+                      </button>
+                    } @else {
+                      <span class="tribunal-vote-progress" role="status">
+                        Vote terkunci · {{ tribunalSkip.locked }}/{{ tribunalSkip.required }}
+                      </span>
+                    }
+                  }
+                }
               </div>
             </section>
           } @else {
@@ -660,12 +757,13 @@
               state.winner ? 'Riwayat' : connected ? 'Tersambung' : 'Menyambung…'
             }}</span>
           </header>
-          <p class="hint chat-hint">{{ chatHint }}</p>
+          <!-- <p class="hint chat-hint">{{ chatHint }}</p> -->
           <div class="messages-wrap">
             <div class="messages" #messageList aria-live="polite" (scroll)="onChatScroll()">
               @for (chat of state.messages; track chat.id) {
                 <article
                   class="message"
+                  animate.enter="pesan-masuk"
                   [class.self]="chat.sender === state.me.name"
                   [style.--tag]="colorFor(chat.sender)"
                 >
@@ -772,7 +870,7 @@
         </button>
       </nav>
 
-      <!-- AKHIR: pengumuman pemenang ala Among Us, lalu kuesioner. -->
+      <!-- AKHIR: berkas hasil pertandingan, lalu kuesioner. -->
       @if (state.winner && endView !== 'board') {
         <div
           class="end-stage"
@@ -784,6 +882,7 @@
             <section
               class="result celebrate"
               [class.is-loss]="outcomeLabel === 'KAMU KALAH'"
+              aria-labelledby="result-title"
               aria-live="polite"
             >
               @if (outcomeLabel === 'KAMU MENANG') {
@@ -797,76 +896,119 @@
                   }
                 </div>
               }
-              <p class="cheer">{{ outcomeLabel === 'KAMU MENANG' ? 'Horay!' : 'Yah…' }}</p>
-              <h2 class="victory-title">{{ victoryTitle }}</h2>
-              <p class="outcome-stamp">{{ outcomeLabel }}</p>
-              <p class="congrats-title">{{ congratsTitle }}</p>
-              <ul class="winner-list lineup" aria-label="Pemenang" [style.--count]="winners.length">
-                @for (player of winners; track player.name; let index = $index) {
-                  <li [style.--i]="index" [style.--tag]="colorFor(player.name)">
-                    <img class="lineup-skin" [src]="skinFor(player.name)" alt="" />
-                    <b>{{ ambilNamaTampilan(player.name) }}</b>
-                    <small>{{ winnerLabel(player) }}</small>
-                  </li>
-                }
-              </ul>
-              <p class="reason">
-                <b>{{ state.winner === 'hitman' ? 'Hitman menang.' : 'Kubu warga menang.' }}</b>
-                {{ resultExplanation }}
-              </p>
-              @if (state.result; as result) {
-                <div class="result-stats">
-                  <span
-                    ><b>{{
-                      result.civilians_voters ?? result.civilians_alive - result.civilians_hostage
-                    }}</b>
-                    warga masih punya suara</span
-                  >
-                  <span
-                    ><b>{{ result.civilians_alive }}</b> warga hidup</span
-                  >
-                  <span
-                    ><b>{{ result.civilians_hostage }}</b> disandera</span
-                  >
-                  <span
-                    ><b>{{ result.civilians_eliminated }}</b> dieksekusi</span
-                  >
+              <header class="result-topbar">
+                <div class="result-brand">
+                  <img src="/assets/brand/silent-terror-logo.png" alt="" />
+                  <span>Silent Terror<small>Setiap alibi punya akhir.</small></span>
                 </div>
-              }
-              <div class="end-actions">
-                @if (surveyState !== 'done') {
-                  <button type="button" class="wood-button green" (click)="goToSurvey()">
-                    Isi kuesioner →
+                <p class="result-file-meta">
+                  Ruang {{ code }}
+                  <span>Ronde {{ state.round }} · Selesai</span>
+                </p>
+              </header>
+
+              <article class="result-sheet paper">
+                <div class="result-sheet-scroll">
+                  <header class="result-heading">
+                    <div>
+                      <p class="result-eyebrow">Berkas pertandingan ditutup</p>
+                      <h2 id="result-title" class="victory-title">{{ victoryTitle }}</h2>
+                      <p class="congrats-title">{{ congratsTitle }}</p>
+                    </div>
+                    <p class="outcome-stamp">{{ outcomeLabel }}</p>
+                  </header>
+
+                  <div class="result-body">
+                    <section class="result-winners" aria-labelledby="result-winners-title">
+                      <div class="winner-heading">
+                        <h3 id="result-winners-title">
+                          {{ state.winner === 'hitman' ? 'Kubu Syndicate' : 'Kubu warga' }}
+                        </h3>
+                        <span>{{ winners.length }} pemain menang</span>
+                      </div>
+                      <ul
+                        class="winner-list lineup"
+                        aria-label="Pemenang"
+                        [class.many-winners]="winners.length > 4"
+                        [style.--winner-columns]="winners.length > 3 ? 3 : winners.length || 1"
+                      >
+                        @for (player of winners; track player.name; let index = $index) {
+                          <li
+                            [style.--i]="index"
+                            [style.--tag]="colorFor(player.name)"
+                            [class.is-you]="player.name === state.me.name"
+                          >
+                            <div class="result-role-card" aria-hidden="true">
+                              <app-role-reveal-card
+                                [role]="player.role || 'civilian'"
+                                [skinId]="skinIdFor(player.name)"
+                              />
+                            </div>
+                            <div class="winner-caption">
+                              <b>{{ ambilNamaTampilan(player.name) }}</b>
+                              <small>{{ winnerLabel(player) }}</small>
+                            </div>
+                          </li>
+                        }
+                      </ul>
+                    </section>
+                  </div>
+                </div>
+              </article>
+
+              <footer class="end-actions">
+                <div class="result-next">
+                  <b>Permainan selesai, ceritamu belum.</b>
+                  <span>Google Form terbuka otomatis dalam {{ endRedirectSeconds }} detik.</span>
+                </div>
+                <div class="result-action-buttons">
+                  @if (surveyState !== 'done') {
+                    <button type="button" class="wood-button green" (click)="goToSurvey()">
+                      Isi survei sekarang <span aria-hidden="true">→</span>
+                    </button>
+                  } @else {
+                    <p class="survey-thanks">
+                      <span aria-hidden="true">✓</span> Kuesioner tersimpan
+                    </p>
+                  }
+                  <button type="button" class="wood-button plank" (click)="showBoard()">
+                    Lihat meja & role
                   </button>
-                } @else {
-                  <p class="survey-thanks">Terima kasih, jawaban Anda sudah tersimpan.</p>
-                }
-                <button type="button" class="wood-button plank" (click)="showBoard()">
-                  Lihat meja & role
-                </button>
-                <a class="text-link" routerLink="/lobby">← Kembali ke lobby</a>
-              </div>
+                </div>
+                <a class="result-lobby" routerLink="/lobby">← Kembali ke lobby</a>
+              </footer>
             </section>
           } @else {
             <section class="survey" aria-labelledby="survey-title">
               <header class="survey-head">
-                <p class="hand">Kuesioner singkat · untuk penelitian</p>
-                <h2 id="survey-title">Bagaimana pertandingan tadi?</h2>
+                <div class="survey-heading">
+                  <p class="survey-eyebrow">
+                    <span aria-hidden="true">◆</span> Catatan akhir pertandingan
+                  </p>
+                  <h2 id="survey-title">Setiap permainan punya cerita.</h2>
+                  <p class="survey-intro">
+                    Bagikan pengalamanmu dan bantu penelitian NPC Silent Terror.
+                  </p>
+                </div>
+                <div class="survey-room">
+                  <span>Ruang permainan</span>
+                  <b>{{ code }}</b>
+                </div>
               </header>
               <div class="survey-body">
                 @switch (surveyState) {
                   @case ('loading') {
-                    <p class="hint">Memuat pertanyaan…</p>
+                    <p class="survey-note" role="status">Menyiapkan catatan pertandinganmu…</p>
                   }
                   @case ('unavailable') {
-                    <p class="hint">{{ surveyError }}</p>
+                    <p class="survey-note" role="alert">{{ surveyError }}</p>
                   }
                   @case ('done') {
-                    <div class="survey-done">
-                      <span aria-hidden="true">✉</span>
-                      <p class="survey-thanks">
-                        Terima kasih! Jawabanmu sudah tersimpan untuk penelitian.
-                      </p>
+                    <div class="survey-done" role="status">
+                      <span class="survey-done-icon" aria-hidden="true">✓</span>
+                      <h3>Catatanmu sudah diterima.</h3>
+                      <p>Terima kasih! Jawabanmu membantu penelitian NPC Silent Terror.</p>
+                      <small>Kamu bisa melihat kembali meja atau melanjutkan ke lobby.</small>
                     </div>
                   }
                   @default {
@@ -882,9 +1024,15 @@
                 }
               </div>
               <footer class="survey-foot">
-                <button type="button" class="text-link" (click)="showResult()">← Pengumuman</button>
-                <button type="button" class="text-link" (click)="showBoard()">Lihat meja</button>
-                <a class="text-link" routerLink="/lobby">Kembali ke lobby</a>
+                <button type="button" class="survey-nav" (click)="showResult()">
+                  <span aria-hidden="true">←</span> Pengumuman
+                </button>
+                <div class="survey-foot-links">
+                  <button type="button" class="survey-nav" (click)="showBoard()">Lihat meja</button>
+                  <a class="survey-nav survey-nav-lobby" routerLink="/lobby"
+                    >Kembali ke lobby <span aria-hidden="true">↗</span></a
+                  >
+                </div>
               </footer>
             </section>
           }
@@ -893,7 +1041,12 @@
 
       <!-- PANDUAN: tombol "?" dan "Cara bermain" membuka tiga kartu yang sama dengan layar persiapan. -->
       @if (showRules) {
-        <div class="modal-backdrop" (click)="tutupModal()">
+        <div
+          class="modal-backdrop"
+          animate.enter="modal-enter"
+          animate.leave="modal-leave"
+          (click)="tutupModal()"
+        >
           <section
             #modal
             class="rules-modal paper"
@@ -922,7 +1075,12 @@
       }
       @if (popupKeluarTerbuka) {
         <!-- Konfirmasi keluar: kertas di tengah meja, pilihan aman ("Tetap bermain") difokuskan dulu. -->
-        <div class="modal-backdrop" (click)="tutupModal()">
+        <div
+          class="modal-backdrop"
+          animate.enter="modal-enter"
+          animate.leave="modal-leave"
+          (click)="tutupModal()"
+        >
           <section
             #modal
             class="leave-modal paper"

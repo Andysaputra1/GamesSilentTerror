@@ -1,0 +1,317 @@
+/* ==========================================================================
+   LEMARI SKIN (halaman kiri room): figur besar memakai skin pilihan, di kanannya gantungan kayu
+   3x2 berisi potret tiap skin. Lemari mengisi ruang kosong kertas (flex: 1) dan menjadi container
+   query, jadi figur dan gantungan ikut membesar/mengecil dengan ruang itu (cqw/cqh di bawah
+   mengacu ke .room-wardrobe, bukan ke binder).
+   ========================================================================== */
+
+.room-wardrobe {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 104px;
+  margin-top: clamp(10px, 1.2cqw, 20px);
+  padding-top: clamp(8px, 1cqw, 16px);
+  border-top: 1px solid rgb(103 62 36 / 0.3);
+  container-type: size;
+}
+
+.wardrobe-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wardrobe-head .room-label {
+  flex: none;
+}
+
+.wardrobe-hint {
+  overflow: hidden;
+  color: #8b6a52;
+  font: 400 clamp(13px, 5.6cqw, 17px) / 1.1 var(--font-hand);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wardrobe-hint--error {
+  color: #9d321f;
+}
+
+/* Ukuran turunan: tinggi figur = tinggi lemari dikurangi baris judul (skin 600x750, jadi lebar
+   0,8 x tinggi); potret gantungan dibatasi lebar sel (3 kolom) dan tinggi baris (2 baris), mana
+   yang lebih kecil. Satu gantungan setinggi 1,45 x potret (kait + potret). */
+.wardrobe-body {
+  --gap: 8px;
+  --fig-h: calc(100cqh - 24px);
+  --fig-w: min(calc(var(--fig-h) * 0.8), 44cqw);
+  --cell-w: calc((100cqw - var(--fig-w) - var(--gap) * 3) / 3);
+  --cell-h: calc((var(--fig-h) - var(--gap)) / 2);
+  --face: min(calc(var(--cell-w) * 0.74), calc(var(--cell-h) * 0.66));
+
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: var(--fig-w) minmax(0, 1fr);
+  gap: var(--gap);
+  min-height: 0;
+  margin-top: 4px;
+}
+
+/* ---------- Figur: berputar seperti tokoh yang berbalik saat skin diganti ---------- */
+.wardrobe-figure {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  justify-items: center;
+  min-height: 0;
+  margin: 0;
+}
+
+/* Bayangan pijakan di bawah kaki. */
+.wardrobe-figure::before {
+  grid-area: 1 / 1;
+  align-self: end;
+  width: 72%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(60 30 12 / 0.3), transparent);
+  content: '';
+}
+
+.wardrobe-figure__skin {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 92%;
+  align-self: start;
+  min-height: 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 100%;
+}
+
+/* Label nama seperti tag kertas yang tergantung di depan kaki figur. */
+.wardrobe-figure figcaption {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: 50%;
+  padding: 2px 7px;
+  border: 1px solid rgb(107 67 40 / 0.5);
+  border-radius: 3px;
+  color: var(--paper-ink);
+  background: #fff8e6;
+  box-shadow: 0 1px 2px rgb(50 25 10 / 0.25);
+  font: 700 clamp(10px, 4.4cqw, 14px) / 1.1 var(--font-display);
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-4deg);
+}
+
+/* animate.enter/leave: figur lama menyempit, figur baru melebar sambil melompat kecil. */
+.wardrobe-out {
+  animation: wardrobe-turn-out 130ms ease-in both;
+}
+
+.wardrobe-in {
+  animation: wardrobe-turn-in 380ms var(--ease-out) 110ms both;
+}
+
+@keyframes wardrobe-turn-out {
+  to {
+    opacity: 0;
+    transform: scaleX(0.15);
+  }
+}
+
+@keyframes wardrobe-turn-in {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.15);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scaleX(1.04) translateY(-7%);
+  }
+
+  72% {
+    transform: scaleX(0.98);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+/* ---------- Gantungan: palang kuningan, gantungan kayu, potret bulat ---------- */
+.wardrobe-rack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.wardrobe-hanger {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tiap sel menggambar potongan palangnya sendiri; potongan bersambung melewati celah kolom. */
+.wardrobe-hanger::before {
+  position: absolute;
+  top: 1px;
+  right: calc(var(--gap) / -2);
+  left: calc(var(--gap) / -2);
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(#d8ae60, #8a6128);
+  box-shadow: 0 1px 1px rgb(60 30 10 / 0.3);
+  content: '';
+}
+
+.wardrobe-hanger:nth-child(3n + 1)::before {
+  left: 0;
+}
+
+.wardrobe-hanger:nth-child(3n)::before {
+  right: 0;
+}
+
+/* Gantungan berayun dari kaitnya di palang. */
+.wardrobe-hanger__swing {
+  display: grid;
+  justify-items: center;
+  transform-origin: 50% 2px;
+  transition: transform 220ms var(--ease-out);
+}
+
+/* hanger.png 192x192: ujung kait di ~12% tinggi gambar; potret menutupi bagian bawah gantungan
+   sehingga yang terlihat kait dan bahu gantungan. */
+.wardrobe-hanger__hook {
+  width: calc(var(--face) * 1.1);
+  margin: calc(var(--face) * -0.1) 0 calc(var(--face) * -0.55);
+  pointer-events: none;
+}
+
+.wardrobe-hanger__face {
+  display: grid;
+  width: var(--face);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid #6b4328;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #f8e6c2, #e6c792);
+  box-shadow: 0 2px 3px rgb(50 25 10 / 0.25);
+  opacity: 0.82;
+  transition:
+    transform 180ms var(--ease-out),
+    opacity 180ms ease;
+}
+
+/* Kepala sampai bahu, sama dengan potret kursi. */
+.wardrobe-hanger__face img {
+  align-self: start;
+  width: 160%;
+  max-width: none;
+  margin: -10% 0 0 -30%;
+}
+
+.wardrobe-hanger:hover:not(:disabled) .wardrobe-hanger__swing {
+  transform: rotate(5deg);
+}
+
+.wardrobe-hanger:hover:not(:disabled) .wardrobe-hanger__face {
+  opacity: 1;
+}
+
+.wardrobe-hanger:active:not(:disabled) .wardrobe-hanger__face {
+  transform: scale(0.92);
+}
+
+.wardrobe-hanger[aria-checked='true'] .wardrobe-hanger__face {
+  border-color: #b98a2e;
+  box-shadow:
+    0 0 0 2px rgb(233 190 98 / 0.75),
+    0 3px 6px rgb(50 25 10 / 0.3);
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+/* Gantungan yang baru dipilih berayun lalu diam. */
+.wardrobe-hanger[aria-checked='true'] .wardrobe-hanger__swing {
+  animation: wardrobe-swing 900ms ease-out;
+}
+
+@keyframes wardrobe-swing {
+  18% {
+    transform: rotate(9deg);
+  }
+
+  38% {
+    transform: rotate(-6deg);
+  }
+
+  58% {
+    transform: rotate(3.5deg);
+  }
+
+  78% {
+    transform: rotate(-1.5deg);
+  }
+}
+
+.wardrobe-hanger:focus-visible {
+  outline: none;
+}
+
+.wardrobe-hanger:focus-visible .wardrobe-hanger__face {
+  outline: 2px solid #754122;
+  outline-offset: 3px;
+}
+
+/* Pertandingan berjalan: skin dibekukan, hanya pilihan aktif yang tetap terang. */
+.room-wardrobe.is-locked .wardrobe-hanger {
+  cursor: not-allowed;
+}
+
+.room-wardrobe.is-locked .wardrobe-hanger__face {
+  opacity: 0.45;
+}
+
+.room-wardrobe.is-locked .wardrobe-hanger[aria-checked='true'] .wardrobe-hanger__face {
+  opacity: 1;
+}
+
+.room-skin-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wardrobe-in,
+  .wardrobe-out,
+  .wardrobe-hanger[aria-checked='true'] .wardrobe-hanger__swing {
+    animation: none;
+  }
+
+  .wardrobe-hanger__swing,
+  .wardrobe-hanger__face {
+    transition: none;
+  }
+}

@@ -1,0 +1,208 @@
+/* ==========================================================================
+   ROOM PAGE - GRID KURSI (halaman kanan): satu kartu kertas per kursi meja, termasuk kursi kosong
+   dan tombol tambah/keluarkan bot. Dipisah dari lobby.css agar tiap stylesheet di bawah 12 kB.
+   ========================================================================== */
+
+/* Grid kursi: kartu kertas kecil per peserta; kolom dari Lobby.kolomKursi (--seat-cols). */
+.room-roster {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(var(--seat-cols, 3), minmax(0, 1fr));
+  align-content: start;
+  gap: clamp(6px, 0.7cqw, 12px);
+  min-height: 0;
+  margin: clamp(4px, 0.6cqw, 12px) 0 0;
+  /* Ruang untuk tag You dan tombol × yang menonjol keluar kartu, tanpa scrollbar horizontal. */
+  padding: 8px 7px 4px;
+  overflow: hidden auto;
+  list-style: none;
+}
+
+.seat {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: clamp(4px, 0.5cqw, 9px) clamp(4px, 0.45cqw, 8px) clamp(5px, 0.55cqw, 10px);
+  border: 1.5px solid rgb(128 90 58 / 0.5);
+  border-radius: 10px;
+  background: rgb(255 250 236 / 0.78);
+  box-shadow: 0 2px 4px rgb(67 32 15 / 0.12);
+  text-align: center;
+}
+
+/* Potret kepala sampai dada (kepala ada di 13-37% tinggi gambar 600x750), bukan potongan leher. */
+.seat__portrait {
+  display: grid;
+  place-items: center;
+  width: min(100%, clamp(40px, 6cqw, 92px));
+  aspect-ratio: 1;
+  overflow: hidden;
+  margin-bottom: 1px;
+  border: 2px solid #6b4328;
+  border-radius: 8px;
+  color: #5d3b23;
+  background: radial-gradient(circle at 50% 35%, #f8e6c2, #e6c792);
+  font: 700 clamp(16px, 1.6cqw, 26px) / 1 var(--font-display);
+}
+
+.seat__portrait img {
+  grid-area: 1 / 1;
+  align-self: start;
+  width: 150%;
+  max-width: none;
+  margin-top: -12%;
+}
+
+.seat__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--paper-ink);
+  font: 700 clamp(11px, 0.95cqw, 15px) / 1.2 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat__role {
+  color: #8b6045;
+  font: 700 clamp(9px, 0.7cqw, 11px) / 1 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.seat--you {
+  border-color: #8a5a2c;
+  background: #fff6dc;
+  box-shadow:
+    0 0 0 2px rgb(201 150 62 / 0.45),
+    0 3px 6px rgb(67 32 15 / 0.18);
+}
+
+.seat--you .seat__portrait {
+  border-color: #b98a2e;
+}
+
+.seat__tag {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: #fff3dc;
+  background: #5a3420;
+  font: 700 clamp(9px, 0.7cqw, 11px) / 1 var(--font-body);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(4deg);
+}
+
+.seat--bot .seat__portrait {
+  background: radial-gradient(circle at 50% 35%, #eef2ec, #c9d3c9);
+}
+
+/* Avatar yang baru diganti (lemari skin, atau pemain lain ganti skin) muncul dengan pop kecil. */
+.seat-skin-in {
+  animation: seat-skin-in 300ms var(--ease-pop) both;
+}
+
+@keyframes seat-skin-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82) translateY(6%);
+  }
+}
+
+.seat--empty {
+  border: 1.5px dashed rgb(128 90 58 / 0.45);
+  background: transparent;
+  box-shadow: none;
+}
+
+.seat--empty .seat__portrait {
+  border: 1.5px dashed rgb(107 67 40 / 0.45);
+  background: rgb(255 250 236 / 0.4);
+}
+
+/* Kursi kosong pertama milik host: seluruh kursi jadi tombol "Tambah bot". */
+.seat__add {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.seat--empty:has(.seat__add) {
+  border-color: #8a5a2c;
+  transition: background-color 160ms ease;
+}
+
+.seat--empty:has(.seat__add:hover) {
+  background: rgb(255 246 220 / 0.7);
+}
+
+.seat__add .seat__portrait {
+  border-color: #8a5a2c;
+  transition: transform 180ms var(--ease-out);
+}
+
+.seat__add:hover .seat__portrait {
+  transform: scale(1.06);
+}
+
+.seat__add:active .seat__portrait {
+  transform: scale(0.96);
+}
+
+.seat__add:focus-visible,
+.seat__remove:focus-visible {
+  outline: 2px solid #754122;
+  outline-offset: 3px;
+}
+
+.seat__remove {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid #6d201b;
+  border-radius: 50%;
+  color: #fff3dc;
+  background: #9d321f;
+  font: 700 16px / 1 var(--font-body);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.seat__remove::after {
+  position: absolute;
+  inset: -9px;
+  content: '';
+}
+
+.seat__remove:hover {
+  transform: scale(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-skin-in {
+    animation: none;
+  }
+
+  .seat--empty:has(.seat__add),
+  .seat__add .seat__portrait,
+  .seat__remove {
+    transition: none;
+  }
+}

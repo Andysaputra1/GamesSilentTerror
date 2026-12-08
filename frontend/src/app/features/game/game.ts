@@ -24,6 +24,7 @@ import {
   GameMessage,
   GameService,
   MatchView,
+  googleSurveyUrl,
   RoleComposition,
   SurveyStatus,
 } from '../../core/game.service';
@@ -52,6 +53,17 @@ const ROLES = ['hitman', 'spy', 'stalker', 'civilian'];
 const ROLE_REVEAL_READ_MS = 3000;
 // Pesan saat socket chat gagal tersambung; dihapus lagi begitu socket tersambung.
 const PESAN_CHAT_TERPUTUS = 'Chat belum tersambung. Periksa koneksi atau kembali ke lobby.';
+// Jendela langit di tirai fase: sudut putar matahari/bulan. 0° siang (matahari di puncak), 60° sore
+// saat Tribunal, 180° malam (bulan di puncak). Putaran selalu searah jarum jam, jadi waktu terus maju.
+const SUDUT_LANGIT: Record<string, number> = { day: 0, tribunal: 60, night: 180 };
+
+// Busur langit satu tirai: sudut awal/akhir dan tebal lapisan senja/malam di awal dan akhir.
+interface BusurLangit {
+  from: number;
+  to: number;
+  dusk: [number, number];
+  night: [number, number];
+}
 
 // KOMPONEN: render snapshot privat server; tidak mengacak role atau memutuskan hasil aksi di browser.
 @Component({
@@ -71,8 +83,10 @@ const PESAN_CHAT_TERPUTUS = 'Chat belum tersambung. Periksa koneksi atau kembali
     './game-table.css',
     './game-cards.css',
     './game-screens.css',
+    './game-transition.css',
     './game-preparation.css',
     './game-end.css',
+    './game-result.css',
     './game-motion.css',
   ],
 })
@@ -112,6 +126,7 @@ export class Game implements OnInit, OnDestroy {
   unread = 0;
   showRules = false;
   endView: 'reveal' | 'survey' | 'board' = 'reveal';
+  endRedirectSeconds = 5;
   durations: PhaseDurations | null = null;
   @ViewChild('messageList') private messageList?: ElementRef<HTMLElement>;
   // CHAT: pemain di dasar daftar ikut turun ke pesan baru; yang sedang membaca riwayat tidak ditarik.
@@ -124,6 +139,7 @@ export class Game implements OnInit, OnDestroy {
   private feltObserver?: ResizeObserver;
   private idPertandinganBerakhir = '';
   private endTimer?: ReturnType<typeof setTimeout>;
+  private endCountdownTimer?: ReturnType<typeof setInterval>;
   readonly phaseSteps = [
     { key: 'day', label: 'Diskusi', icon: '☀' },
     { key: 'tribunal', label: 'Tribunal', icon: '⚖' },
@@ -154,8 +170,15 @@ export class Game implements OnInit, OnDestroy {
     stalker: '👁️',
     civilian: '👤',
   };
-  // Overlay pergantian fase (meredup saat malam, terang saat pagi).
-  transition: { phase: string; title: string; subtitle: string } | null = null;
+  // Overlay pergantian fase (meredup saat malam, terang saat pagi). `duration` dipakai timer dan CSS.
+  transition: {
+    phase: string;
+    title: string;
+    subtitle: string;
+    label?: string;
+    sky?: BusurLangit;
+    duration?: number;
+  } | null = null;
   // Survei akhir: pertanyaan dari server dan status tampilannya (jawaban diurus SurveyForm).
   survey: SurveyStatus | null = null;
   surveyState: 'idle' | 'loading' | 'ready' | 'done' | 'unavailable' = 'idle';
@@ -192,6 +215,8 @@ export class Game implements OnInit, OnDestroy {
   private kunciFaseTampil = '';
   private idPertandinganSurvei = '';
   private transitionTimer?: ReturnType<typeof setTimeout>;
+  // Nama pemain → `id/ronde/fase` saat snapshot pertama kali menunjukkan ia tereliminasi.
+  private readonly gugur = new Map<string, string>();
   readonly phaseIcons: Record<string, string> = {
     day: '☀',
     night: '☾',
@@ -372,6 +397,25 @@ export class Game implements OnInit, OnDestroy {
     );
   }
 
+  // GUGUR BARU: kartu pemain yang tereliminasi pada fase ini (eksekusi Tribunal atau keluar) memainkan
+  // cap "Dieksekusi" sekali, sesudah tirai fase hilang supaya momennya terlihat. Muat ulang halaman tidak
+  // mengulanginya karena snapshot pertama tidak punya pembanding.
+  justEliminated(name: string): boolean {
+    const game = this.game;
+    if (!game || this.transition) return false;
+    return this.gugur.get(name) === `${game.id}/${game.round}/${game.phase}`;
+  }
+
+  private catatGugur(next: MatchView): void {
+    const prev = this.game;
+    if (!prev || prev.id !== next.id) return;
+    const fase = `${next.id}/${next.round}/${next.phase}`;
+    for (const player of next.players) {
+      const before = prev.players.find((p) => p.name === player.name);
+      if (before?.alive && !player.alive) this.gugur.set(player.name, fase);
+    }
+  }
+
   // Terjemahkan pemenang tim menjadi hasil pribadi.
   get outcomeLabel(): string {
     if (!this.game?.winner) return '';
@@ -461,7 +505,7 @@ export class Game implements OnInit, OnDestroy {
     return 'Baca alibi. Amati siapa yang menjawab, bukan sekadar siapa yang diam.';
   }
 
-  // Judul panggung akhir, seperti layar kemenangan Among Us.
+  // Judul tim pemenang di berkas hasil pertandingan.
   get victoryTitle(): string {
     return this.game?.winner === 'hitman' ? 'Hitman menang!' : 'Warga menang!';
   }
@@ -482,11 +526,13 @@ export class Game implements OnInit, OnDestroy {
   }
 
   // Skin pilihan akun (dibagikan server tanpa kembar); urutan kursi hanya cadangan snapshot lama.
-  skinFor(name: string): string {
+  skinIdFor(name: string): string {
     const chosen = this.game?.players.find((player) => player.name === name)?.skin_id;
-    const skin =
-      chosen && SKINS.includes(chosen) ? chosen : SKINS[this.playerIndex(name) % SKINS.length];
-    return `/assets/characters/skin_${skin}.png`;
+    return chosen && SKINS.includes(chosen) ? chosen : SKINS[this.playerIndex(name) % SKINS.length];
+  }
+
+  skinFor(name: string): string {
+    return `/assets/characters/skin_${this.skinIdFor(name)}.png`;
   }
 
   colorFor(name: string): string {
@@ -504,6 +550,7 @@ export class Game implements OnInit, OnDestroy {
   // Suara terbanyak tunggal: pemain ini dieksekusi jika Tribunal berakhir sekarang.
   get leadingTarget(): string {
     const suaraMasuk = (this.game?.tribunal_votes ?? []).filter((item) => item.voters.length > 0);
+    if (suaraMasuk.reduce((jumlah, item) => jumlah + item.voters.length, 0) < 2) return '';
     if (!suaraMasuk.length) return '';
     const suaraTerbanyak = Math.max(...suaraMasuk.map((item) => item.voters.length));
     const targetTeratas = suaraMasuk.filter((item) => item.voters.length === suaraTerbanyak);
@@ -583,9 +630,7 @@ export class Game implements OnInit, OnDestroy {
   }
 
   get mySkinId(): string {
-    return this.game
-      ? this.skinFor(this.game.me.name).split('skin_')[1].replace('.png', '')
-      : 'arthur';
+    return this.game ? this.skinIdFor(this.game.me.name) : 'arthur';
   }
 
   readonly roleSummary: Record<string, string> = {
@@ -702,7 +747,22 @@ export class Game implements OnInit, OnDestroy {
 
   // LAYAR AKHIR: pengumuman pemenang → kuesioner, dengan opsi melihat meja dan role akhir.
   goToSurvey(): void {
-    this.endView = 'survey';
+    const state = this.game;
+    if (!state?.winner || !isPlatformBrowser(this.platform)) return;
+    if (this.endTimer) clearTimeout(this.endTimer);
+    if (this.endCountdownTimer) clearInterval(this.endCountdownTimer);
+    const player = state.players.find((item) => item.name === state.me.name);
+    const outcome =
+      state.result?.outcome ??
+      ((state.me.role === 'hitman') === (state.winner === 'hitman') ? 'won' : 'lost');
+    window.location.assign(
+      googleSurveyUrl({
+        display_name: player?.label ?? state.me.name,
+        role: state.me.role,
+        outcome,
+        room_code: this.code,
+      }),
+    );
   }
 
   showBoard(): void {
@@ -837,6 +897,7 @@ export class Game implements OnInit, OnDestroy {
     if (this.timerSisaDetik) clearInterval(this.timerSisaDetik);
     if (this.transitionTimer) clearTimeout(this.transitionTimer);
     if (this.endTimer) clearTimeout(this.endTimer);
+    if (this.endCountdownTimer) clearInterval(this.endCountdownTimer);
     this.feltObserver?.disconnect();
   }
 
@@ -906,26 +967,37 @@ export class Game implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  // AKHIR: pengumuman pemenang tampil dulu, lalu otomatis lanjut ke kuesioner bila belum diisi.
+  // AKHIR: tampilkan hasil 5 detik sebelum pengalihan otomatis ke GForm prefilled.
   private mulaiLayarAkhir(): void {
     if (!this.game?.winner || this.idPertandinganBerakhir === this.game.id) return;
     this.idPertandinganBerakhir = this.game.id;
     this.endView = 'reveal';
     if (this.endTimer) clearTimeout(this.endTimer);
-    this.endTimer = setTimeout(() => {
-      if (this.endView === 'reveal' && this.surveyState === 'ready') this.endView = 'survey';
+    if (!isPlatformBrowser(this.platform)) return;
+    const key = `google-survey-opened:${this.game.id}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      // Browser privacy settings can disable session storage; still honor the requested immediate redirect.
+    }
+    this.endRedirectSeconds = 5;
+    this.endCountdownTimer = setInterval(() => {
+      this.endRedirectSeconds = Math.max(0, this.endRedirectSeconds - 1);
       this.changeDetector.markForCheck();
-    }, 10000);
+    }, 1000);
+    this.endTimer = setTimeout(() => this.goToSurvey(), 5000);
   }
 
   // TRANSISI FASE: overlay singkat (malam meredup, pagi terang) setiap kali fase berganti. Dari layar
   // persiapan, tirai tembus pandang menaungi splash yang memudar dan meja yang muncul (cross-fade).
   // Malam sesudah Tribunal membawa hasil vote dan pagi membawa hasil malam (siapa yang disandera, atau
-  // tidak ada); keduanya pengumuman publik server, jadi tampil lebih lama. Malam ronde 1 belum punya
-  // hasil Tribunal, jadi lastVerdict kosong dan subjudul biasa yang tampil.
-  private showTransition(phase: string, fromSplash = false): void {
+  // tidak ada); keduanya pengumuman publik server, jadi tampil lebih lama dengan cap di atasnya. Malam
+  // ronde 1 belum punya hasil Tribunal, jadi lastVerdict kosong dan subjudul biasa yang tampil.
+  private showTransition(phase: string, previous = ''): void {
     const teksFase = this.transitions[phase];
     if (!teksFase) return;
+    const fromSplash = previous === 'preparing';
     const hasilFaseSebelumnya = fromSplash
       ? ''
       : phase === 'night'
@@ -933,17 +1005,38 @@ export class Game implements OnInit, OnDestroy {
         : phase === 'day'
           ? this.lastNightResult
           : '';
+    const duration = fromSplash ? 3000 : hasilFaseSebelumnya ? 3400 : 2600;
+    const sky = this.skyArc(phase, previous);
     this.transition = fromSplash
-      ? { phase: 'start', title: 'Ronde 1 dimulai', subtitle: teksFase.subtitle }
-      : { phase, ...teksFase, subtitle: hasilFaseSebelumnya || teksFase.subtitle };
+      ? { phase: 'start', title: 'Ronde 1 dimulai', subtitle: teksFase.subtitle, sky, duration }
+      : {
+          phase,
+          ...teksFase,
+          subtitle: hasilFaseSebelumnya || teksFase.subtitle,
+          label: hasilFaseSebelumnya ? (phase === 'night' ? 'Hasil Tribunal' : 'Hasil malam') : '',
+          sky,
+          duration,
+        };
     if (this.transitionTimer) clearTimeout(this.transitionTimer);
-    this.transitionTimer = setTimeout(
-      () => {
-        this.transition = null;
-        this.changeDetector.markForCheck();
-      },
-      fromSplash ? 3000 : hasilFaseSebelumnya ? 3400 : 2600,
-    );
+    this.transitionTimer = setTimeout(() => {
+      this.transition = null;
+      this.changeDetector.markForCheck();
+    }, duration);
+  }
+
+  // Busur langit dari fase sebelumnya ke fase baru. Fase selesai tidak punya langit (ikon bintang).
+  // Dari layar persiapan, ronde 1 dibuka dengan matahari terbit dari langit malam.
+  private skyArc(phase: string, previous: string): BusurLangit | undefined {
+    const to = SUDUT_LANGIT[phase];
+    if (to === undefined) return undefined;
+    const asal = previous in SUDUT_LANGIT ? previous : 'night';
+    const from = SUDUT_LANGIT[asal];
+    return {
+      from,
+      to: to >= from ? to : to + 360,
+      dusk: [asal === 'tribunal' ? 1 : 0, phase === 'tribunal' ? 1 : 0],
+      night: [asal === 'night' ? 1 : 0, phase === 'night' ? 1 : 0],
+    };
   }
 
   private updatePhaseTransition(): void {
@@ -951,7 +1044,7 @@ export class Game implements OnInit, OnDestroy {
     const kunciFase = `${this.game.id}/${this.game.phase}`;
     // Hanya saat fase berganti di pertandingan yang sama, setelah jeda membaca role selesai.
     if (this.kunciFaseTampil.startsWith(this.game.id + '/') && this.kunciFaseTampil !== kunciFase)
-      this.showTransition(this.game.phase, this.kunciFaseTampil.endsWith('/preparing'));
+      this.showTransition(this.game.phase, this.kunciFaseTampil.slice(this.game.id.length + 1));
     this.kunciFaseTampil = kunciFase;
   }
 
@@ -1065,6 +1158,7 @@ export class Game implements OnInit, OnDestroy {
             ...snapshot.game.messages,
             ...pesanSelamaPermintaan.filter((message) => !idPesanSnapshot.has(message.id)),
           ].slice(-100);
+          this.catatGugur(snapshot.game);
 
           // PROSES: ganti snapshot, lalu sesuaikan kartu role, pesan, timer, dan pilihan fase
           this.game = snapshot.game;
@@ -1096,10 +1190,7 @@ export class Game implements OnInit, OnDestroy {
 
           // OUTPUT: transisi fase, layar akhir, dan pembersihan pesan error
           this.updatePhaseTransition();
-          if (this.game.winner) {
-            this.loadSurvey();
-            this.mulaiLayarAkhir();
-          }
+          if (this.game.winner) this.mulaiLayarAkhir();
           // Aksi berhasil, atau polling pulih dari gangguan jaringan: hapus pesan error sebelumnya.
           if ((body && action !== 'reveal') || this.errorDariPollingLatar) {
             this.error = '';
@@ -1166,6 +1257,14 @@ export class Game implements OnInit, OnDestroy {
     this.kirimPermintaanGame(
       { match_id: this.game.id, round_number: this.game.round, phase: this.game.phase },
       'skip-discussion',
+    );
+  }
+
+  skipTribunal(): void {
+    if (!this.game?.tribunal_skip?.can_skip || this.busy) return;
+    this.kirimPermintaanGame(
+      { match_id: this.game.id, round_number: this.game.round, phase: 'tribunal' },
+      'skip-tribunal',
     );
   }
 

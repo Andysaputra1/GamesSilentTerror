@@ -1,47 +1,31 @@
-@if (pending.length && !dismissed) {
-  <section class="reminder" aria-labelledby="survey-reminder-title">
-    <div class="reminder__intro">
-      <span class="reminder__icon" aria-hidden="true">📝</span>
-      <div>
-        <h2 id="survey-reminder-title">Survei menunggu</h2>
-        <p>{{ pending.length }} pertandingan belum dinilai</p>
-      </div>
-    </div>
-    <ul class="reminder__list">
-      @for (item of pending; track item.match_id) {
-        <li>
-          <p>
-            Mohon isi survei untuk pertandingan di ruangan <b>{{ item.room_code }}</b>
-            <small
-              >{{ roleLabel[item.role] ?? item.role }} ·
-              {{ item.outcome === 'won' ? 'Menang' : 'Kalah' }}</small
-            >
-            <small>
-              Selesai <time [attr.datetime]="item.finished_at">{{ item.finishedLabel }}</time>
-            </small>
-          </p>
-          <button
-            class="reminder__fill"
-            type="button"
-            aria-haspopup="dialog"
-            [attr.aria-label]="'Isi survei ruangan ' + item.room_code"
-            (click)="bukaSurvei(item)"
-          >
-            Isi survei
-          </button>
-        </li>
-      }
-    </ul>
-    <button
-      class="reminder__close"
-      type="button"
-      aria-label="Tutup pengingat survei"
-      title="Tutup (muncul lagi saat kembali ke halaman ini)"
-      (click)="dismissed = true"
-    >
-      ×
-    </button>
-  </section>
+@if (visiblePending.length) {
+  <div class="reminder-stack" aria-label="Survei yang belum diisi">
+    @for (item of visiblePending; track item.match_id) {
+      <section class="reminder" [attr.aria-label]="'Survei ruangan ' + item.room_code">
+        <span class="reminder__icon" aria-hidden="true">✎</span>
+        <p class="reminder__details">
+          <b>{{ item.room_code }}</b>
+          <small>{{ roleLabel[item.role] ?? item.role }} · {{ item.outcome === 'won' ? 'Menang' : 'Kalah' }}</small>
+        </p>
+        <button
+          class="reminder__fill"
+          type="button"
+          [attr.aria-label]="'Isi survei ruangan ' + item.room_code"
+          (click)="bukaSurvei(item)"
+        >
+          Isi survei
+        </button>
+        <button
+          class="reminder__close"
+          type="button"
+          [attr.aria-label]="'Tutup pengingat ruangan ' + item.room_code"
+          (click)="dismissReminder(item)"
+        >
+          ×
+        </button>
+      </section>
+    }
+  </div>
 }
 
 @if (surveiDibuka) {

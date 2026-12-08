@@ -86,6 +86,9 @@ export class Auth implements OnInit, AfterViewInit {
   googleReady = false;
   // Waktu nonce tombol Google sekarang diambil (Date.now); dipakai untuk menyiapkan ulang sebelum kedaluwarsa.
   private nonceGoogleDiambil = 0;
+  // Google memang tidak tersedia di sini (Client ID kosong / LAN HTTP): coba ulang tidak membantu,
+  // jadi tampil sebagai catatan kecil, bukan galat merah dengan tombol "coba lagi".
+  googleDisabled = false;
   @ViewChild('googleButton') googleButton!: ElementRef<HTMLElement>;
 
   // REGISTER: validasi konfirmasi; backend tetap memvalidasi dan menangani duplikat.
@@ -172,6 +175,7 @@ export class Auth implements OnInit, AfterViewInit {
     )
       return;
     this.googleError = '';
+    this.googleDisabled = false;
     this.googleLoading = true;
     try {
       // INPUT: client ID dan nonce sekali pakai dari backend
@@ -179,6 +183,7 @@ export class Auth implements OnInit, AfterViewInit {
         location.protocol !== 'https:' &&
         !['localhost', '127.0.0.1'].includes(location.hostname)
       ) {
+        this.googleDisabled = true;
         throw new Error(
           'Login Google perlu localhost atau domain HTTPS. Untuk LAN HTTP gunakan login biasa.',
         );
@@ -188,7 +193,10 @@ export class Auth implements OnInit, AfterViewInit {
           .get<{ client_id: string }>(this.backendUrl + '/api/auth/google/config')
           .pipe(timeout(15000)),
       );
-      if (!config.client_id) throw new Error('Login Google belum diaktifkan pengelola.');
+      if (!config.client_id) {
+        this.googleDisabled = true;
+        throw new Error('Login Google belum diaktifkan pengelola.');
+      }
       const challenge = await firstValueFrom(
         this.http
           .post<{ nonce: string }>(this.backendUrl + '/api/auth/google/challenge', {})
@@ -211,13 +219,12 @@ export class Auth implements OnInit, AfterViewInit {
         throw new Error('Tombol Google belum siap. Muat ulang halaman lalu coba lagi.');
       }
       wadahTombol.replaceChildren();
-      // Pakai varian icon resmi Google agar aksinya tetap langsung tersedia,
-      // tetapi visualnya tidak mengambil alih desain buku pada halaman ini.
+      // Tombol ikon saja: ringkas dan tidak mengubah lebar kartu saat pesan status muncul.
       identity.renderButton(wadahTombol, {
         theme: 'outline',
         size: 'large',
         type: 'icon',
-        shape: 'circle',
+        shape: 'pill',
       });
       this.googleReady = true;
       this.nonceGoogleDiambil = Date.now();

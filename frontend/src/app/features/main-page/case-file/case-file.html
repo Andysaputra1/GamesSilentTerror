@@ -1,0 +1,199 @@
+<!-- CASE FILE: map kulit berjahit (judul di sampul), tab indeks kertas, lalu lembar berkas sobek
+     berisi kartu yang disemat/ditempel. Gaya di case-file.css. -->
+<div
+  class="case-file-overlay"
+  animate.enter="case-file-enter"
+  [class.case-file-leave]="leaving"
+  (click)="close()"
+>
+  <section
+    #caseFileDialog
+    id="case-file-dialog"
+    class="case-file-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="case-file-title"
+    (click)="$event.stopPropagation()"
+    (keydown)="onDialogKeydown($event)"
+  >
+    <header class="case-file-dialog__header">
+      <div>
+        <p class="case-label">Case file · 001</p>
+        <h2 id="case-file-title">Panduan meja</h2>
+      </div>
+      <button #caseFileClose class="case-file-close" type="button" (click)="close()">
+        <span>Tutup</span><b aria-hidden="true">×</b>
+      </button>
+    </header>
+
+    <div class="case-file-tabs" role="tablist" aria-label="Isi case file">
+      @for (tab of caseFileTabs; track tab.id; let index = $index) {
+        <button
+          class="case-file-tab"
+          type="button"
+          role="tab"
+          [attr.data-tab]="tab.id"
+          [id]="'case-file-tab-' + tab.id"
+          [attr.aria-controls]="'case-file-panel-' + tab.id"
+          [attr.aria-selected]="activeCaseTab === tab.id"
+          [attr.tabindex]="activeCaseTab === tab.id ? 0 : -1"
+          (click)="selectCaseTab(tab.id)"
+          (keydown)="onTabKeydown($event, index)"
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
+
+    <div class="case-file-sheet">
+      <div class="case-file-dialog__body">
+        @switch (activeCaseTab) {
+          @case ('phases') {
+            <section
+              id="case-file-panel-phases"
+              class="case-file-panel"
+              role="tabpanel"
+              tabindex="0"
+              aria-labelledby="case-file-tab-phases"
+            >
+              <p class="case-file-intro">Satu meja bergerak dalam tiga fase berulang.</p>
+              <ol class="phase-list">
+                <li class="phase-card phase-card--day">
+                  <span class="phase-card__icon" aria-hidden="true">☀</span>
+                  <span class="phase-card__number">01</span>
+                  <b>Siang</b>
+                  <p>Diskusikan alibi dan cari kejanggalan. Hitman dapat memakai Gag Order.</p>
+                </li>
+                <li class="phase-card phase-card--night">
+                  <span class="phase-card__icon" aria-hidden="true">☾</span>
+                  <span class="phase-card__number">02</span>
+                  <b>Malam</b>
+                  <p>Aksi berlangsung secara rahasia: Hostage, Guard, dan Peek.</p>
+                </li>
+                <li class="phase-card phase-card--tribunal">
+                  <span class="phase-card__icon" aria-hidden="true">⚖</span>
+                  <span class="phase-card__number">03</span>
+                  <b>Tribunal</b>
+                  <p>Pemain yang masih bersuara memilih tersangka untuk dieksekusi.</p>
+                </li>
+              </ol>
+              <p class="case-file-note">
+                Tidak ada batas ronde. Gunakan setiap fase untuk menguji cerita yang berubah.
+              </p>
+            </section>
+          }
+          @case ('roles') {
+            <section
+              id="case-file-panel-roles"
+              class="case-file-panel"
+              role="tabpanel"
+              tabindex="0"
+              aria-labelledby="case-file-tab-roles"
+            >
+              <p class="case-file-intro">Skill memberi petunjuk, bukan kepastian.</p>
+              <div class="role-notes">
+                <article class="role-note role-note--hitman">
+                  <div class="role-note__card" aria-hidden="true">
+                    <app-role-reveal-card role="hitman" />
+                  </div>
+                  <div>
+                    <span>01 / Syndicate</span>
+                    <h3>Hitman</h3>
+                    <p>
+                      Sandera satu pemain pada malam hari. Gag Order membungkam chat pada siang
+                      hari.
+                    </p>
+                  </div>
+                </article>
+                <article class="role-note role-note--spy">
+                  <div class="role-note__card" aria-hidden="true">
+                    <app-role-reveal-card role="spy" />
+                  </div>
+                  <div>
+                    <span>02 / Warga</span>
+                    <h3>Spy</h3>
+                    <p>
+                      Guard satu pemain, termasuk diri sendiri, untuk mencegah Hostage malam itu.
+                    </p>
+                  </div>
+                </article>
+                <article class="role-note role-note--stalker">
+                  <div class="role-note__card" aria-hidden="true">
+                    <app-role-reveal-card role="stalker" />
+                  </div>
+                  <div>
+                    <span>03 / Warga</span>
+                    <h3>Stalker</h3>
+                    <p>
+                      Peek role asli satu pemain secara privat. Skill tersedia sekali setiap dua
+                      ronde.
+                    </p>
+                  </div>
+                </article>
+                <article class="role-note role-note--civilian">
+                  <div class="role-note__card" aria-hidden="true">
+                    <app-role-reveal-card role="civilian" />
+                  </div>
+                  <div>
+                    <span>04 / Warga</span>
+                    <h3>Civilian</h3>
+                    <p>
+                      Tanpa aksi malam. Amati percakapan, uji alibi, lalu gunakan suaramu dengan
+                      hati-hati.
+                    </p>
+                  </div>
+                </article>
+              </div>
+              <aside class="silence-note">
+                <b>Diam bukan bukti.</b>
+                <p>
+                  Hostage tetap hidup tetapi kehilangan chat dan voting. Target aksi malam tidak
+                  diumumkan.
+                </p>
+              </aside>
+            </section>
+          }
+          @case ('win') {
+            <section
+              id="case-file-panel-win"
+              class="case-file-panel case-file-panel--verdict"
+              role="tabpanel"
+              tabindex="0"
+              aria-labelledby="case-file-tab-win"
+            >
+              <p class="case-file-intro">
+                Jaga siapa yang masih punya suara, bukan hanya siapa yang masih hidup.
+              </p>
+              <div class="verdict-grid">
+                <article class="verdict-card verdict-card--citizens">
+                  <span class="verdict-stamp">Warga menang</span>
+                  <h3>Semua Hitman dieksekusi.</h3>
+                  <p>
+                    Baca alibi, lindungi warga, dan gunakan Tribunal sebelum Syndicate menguasai
+                    meja.
+                  </p>
+                </article>
+                <article class="verdict-card verdict-card--syndicate">
+                  <span class="verdict-stamp">Syndicate menang</span>
+                  <h3>Hitman menyamai atau melampaui warga yang masih bebas bersuara.</h3>
+                  <p>
+                    Hostage masih hidup, tetapi tidak dihitung sebagai suara bebas untuk
+                    menyelamatkan kota.
+                  </p>
+                </article>
+              </div>
+              <p class="case-file-note">Diam bisa menjadi strategi—tetapi bukan bukti.</p>
+            </section>
+          }
+        }
+      </div>
+    </div>
+
+    <img
+      class="case-file-lens"
+      src="/assets/decorations/objects/case-lens.svg"
+      alt=""
+      aria-hidden="true"
+    />
+  </section>
+</div>

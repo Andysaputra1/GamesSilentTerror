@@ -29,9 +29,7 @@
 .invite-icon {
   margin: 0 0 4px;
   color: #8d512f;
-  font:
-    34px/1 Arial,
-    sans-serif;
+  font: 34px/1 var(--font-body);
 }
 
 h2 {
@@ -44,9 +42,7 @@ h2 {
 
 p {
   margin: 0 0 18px;
-  font:
-    18px/1.35 'Patrick Hand',
-    cursive;
+  font: 18px/1.35 var(--font-hand);
 }
 
 .invite-actions {
@@ -84,9 +80,7 @@ p {
   border: 0;
   background: none;
   color: #6b4a33;
-  font:
-    18px/1 'Patrick Hand',
-    cursive;
+  font: 18px/1 var(--font-hand);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;

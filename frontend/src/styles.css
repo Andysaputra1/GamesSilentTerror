@@ -1,6 +1,4 @@
-/* FONTS: Fraunces (judul) dan Patrick Hand (tulisan tangan) dipakai login dan game.
-   Disimpan sendiri di public/assets/fonts (lisensi OFL ada di folder yang sama) agar tetap
-   tampil tanpa internet/pihak ketiga; latin-ext hanya diunduh jika ada hurufnya. */
+/* Fraunces dan Tuffy dilayani lokal; Unkempt dimuat dari Google Fonts untuk teks tulisan tangan. */
 @font-face {
   font-family: 'Fraunces';
   font-style: normal;
@@ -23,25 +21,118 @@
     U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Patrick Hand';
+  font-family: 'Indie Flower';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/assets/fonts/patrick-hand-latin.woff2') format('woff2');
+  src: url('/assets/fonts/indie-flower-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Indie Flower';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/indie-flower-latin.woff2') format('woff2');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
 @font-face {
-  font-family: 'Patrick Hand';
+  font-family: 'Tuffy';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/assets/fonts/patrick-hand-latin-ext.woff2') format('woff2');
+  src: url('/assets/fonts/tuffy-regular-latin-ext.woff2') format('woff2');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
     U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-regular-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-italic-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-italic-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-italic-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Tuffy';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/tuffy-bold-italic-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* DESIGN TOKENS: edit these to tune every page consistently. */
@@ -49,7 +140,7 @@
   --color-bg: #d6c6ac;
   --color-gold: #825137;
   --color-text: #201d19;
-  --font-body: 'Segoe UI', Arial, sans-serif;
+  --font-body: 'Tuffy', 'Segoe UI', sans-serif;
 }
 *,
 *::before,
@@ -115,7 +206,7 @@ a {
    .stamp-label: label cap tinta di atas kertas; ukurannya lewat --stamp-size. */
 :root {
   --font-display: 'Fraunces', Georgia, serif;
-  --font-hand: 'Patrick Hand', cursive;
+  --font-hand: 'Unkempt', cursive;
   --desk-text: #fff3dc;
   --desk-chip-bg: rgb(43 20 8 / 0.62);
   --desk-chip-bg-hover: rgb(92 46 18 / 0.86);
@@ -126,9 +217,7 @@ a {
   --danger: #8f2a1c;
   --danger-hover: #a8321f;
   --radius-control: 10px;
-  --shadow-control:
-    inset 0 1px 0 rgb(255 236 200 / 0.14),
-    0 3px 8px rgb(15 5 1 / 0.35);
+  --shadow-control: inset 0 1px 0 rgb(255 236 200 / 0.14), 0 3px 8px rgb(15 5 1 / 0.35);
 }
 .desk-chip,
 .danger-button {
@@ -179,6 +268,12 @@ a {
 }
 .danger-button:disabled {
   opacity: 0.6;
+}
+/* Tekan: kontrol meja mengempis sebentar, terasa seperti tombol game. */
+.desk-chip:active:not(:disabled),
+.danger-button:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 90ms;
 }
 /* Emblem Arthur yang sama dengan favicon; judul tetap berupa teks yang dapat dibaca. */
 .brand-emblem {
@@ -330,7 +425,7 @@ a {
 .boot-loader__tagline {
   margin: 0;
   color: #f2dbb0;
-  font: 1.05em / 1 'Patrick Hand', cursive;
+  font: 1.05em / 1 var(--font-hand);
   letter-spacing: 0.05em;
   text-shadow: 0 0.08em 0 rgb(34 16 6 / 0.8);
 }
@@ -346,8 +441,7 @@ a {
   border: 1px solid #d9c49b;
   border-radius: 6px;
   background:
-    repeating-linear-gradient(0deg, transparent 0 27px, rgb(122 86 50 / 0.09) 27px 28px),
-    #f6e7c8;
+    repeating-linear-gradient(0deg, transparent 0 27px, rgb(122 86 50 / 0.09) 27px 28px), #f6e7c8;
   box-shadow:
     0 10px 22px rgb(14 6 2 / 0.5),
     inset 0 0 26px rgb(150 105 55 / 0.25);
@@ -370,7 +464,11 @@ a {
   aspect-ratio: 1;
   border: 5px solid #3d2416;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), rgb(200 225 240 / 0.18) 60%);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgb(255 255 255 / 0.55),
+    rgb(200 225 240 / 0.18) 60%
+  );
   box-shadow:
     0 4px 10px rgb(14 6 2 / 0.35),
     inset 0 0 0 2px rgb(232 192 115 / 0.7);
@@ -391,7 +489,7 @@ a {
 .boot-loader__hint {
   margin: 0;
   color: #f2dbb0;
-  font: 20px/1 'Patrick Hand', cursive;
+  font: 20px/1 var(--font-hand);
   letter-spacing: 0.06em;
   text-shadow: 0 2px 3px #241006;
 }
@@ -436,6 +534,94 @@ a {
   .boot-loader__hint b {
     animation: none;
     transition: none;
+  }
+}
+
+/* GERAK BERSAMA: kurva, transisi antarhalaman, dan keyframes yang dipakai lintas stylesheet.
+   Angular memberi awalan unik pada @keyframes di setiap file CSS komponen, jadi `animation: cap` di
+   game-table.css tidak menemukan `@keyframes cap` milik game-motion.css dan animasinya diam.
+   Keyframes yang dipakai lebih dari satu file karena itu didefinisikan global di sini; keyframes yang
+   hanya dipakai satu file tetap di file itu. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* muncul/hilang: cepat di awal, terasa responsif */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* berpindah di layar */
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1); /* sedikit memantul: tombol dilepas, ikon muncul */
+  --ease-stamp: cubic-bezier(0.2, 1.6, 0.4, 1); /* cap dihantam ke kertas */
+}
+
+/* Pindah halaman (router withViewTransitions): halaman lama mundur dan meredup, halaman baru
+   diletakkan di atasnya. Kayu latar sama di semua halaman, jadi yang terasa bergerak hanya isinya.
+   Browser tanpa View Transitions langsung berganti seperti biasa. */
+::view-transition-old(root) {
+  animation: halaman-mundur 420ms var(--ease-out) both;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: halaman-masuk 420ms var(--ease-out) both;
+}
+@keyframes halaman-mundur {
+  to {
+    transform: scale(0.97);
+    filter: brightness(0.55);
+  }
+}
+@keyframes halaman-masuk {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Cap tinta dihantam ke kertas: dari besar ke ukuran asli. */
+@keyframes cap {
+  0% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes guncang-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.05) rotate(-2deg);
+  }
+  60% {
+    transform: scale(0.98) rotate(1.5deg);
+  }
+}
+@keyframes naik {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+/* Referensi animasi di dalam @media tidak ikut diberi awalan oleh Angular, jadi keyframes yang dipakai
+   di blok @media (tab HP, cap gagal versi gerak minimal) juga harus global. */
+@keyframes panel-tab {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes cap-pudar {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
