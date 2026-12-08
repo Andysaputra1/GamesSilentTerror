@@ -1,6 +1,4 @@
-/* FONTS: Fraunces (judul), Indie Flower (tulisan tangan), dan Tuffy (UI).
-   Disimpan sendiri di public/assets/fonts (lisensi OFL ada di folder yang sama) agar tetap
-   tampil tanpa internet/pihak ketiga; latin-ext hanya diunduh jika ada hurufnya. */
+/* Fraunces dan Tuffy dilayani lokal; Unkempt dimuat dari Google Fonts untuk teks tulisan tangan. */
 @font-face {
   font-family: 'Fraunces';
   font-style: normal;
@@ -208,7 +206,7 @@ a {
    .stamp-label: label cap tinta di atas kertas; ukurannya lewat --stamp-size. */
 :root {
   --font-display: 'Fraunces', Georgia, serif;
-  --font-hand: 'Indie Flower', cursive;
+  --font-hand: 'Unkempt', cursive;
   --desk-text: #fff3dc;
   --desk-chip-bg: rgb(43 20 8 / 0.62);
   --desk-chip-bg-hover: rgb(92 46 18 / 0.86);
@@ -270,6 +268,12 @@ a {
 }
 .danger-button:disabled {
   opacity: 0.6;
+}
+/* Tekan: kontrol meja mengempis sebentar, terasa seperti tombol game. */
+.desk-chip:active:not(:disabled),
+.danger-button:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 90ms;
 }
 /* Emblem Arthur yang sama dengan favicon; judul tetap berupa teks yang dapat dibaca. */
 .brand-emblem {
@@ -530,6 +534,94 @@ a {
   .boot-loader__hint b {
     animation: none;
     transition: none;
+  }
+}
+
+/* GERAK BERSAMA: kurva, transisi antarhalaman, dan keyframes yang dipakai lintas stylesheet.
+   Angular memberi awalan unik pada @keyframes di setiap file CSS komponen, jadi `animation: cap` di
+   game-table.css tidak menemukan `@keyframes cap` milik game-motion.css dan animasinya diam.
+   Keyframes yang dipakai lebih dari satu file karena itu didefinisikan global di sini; keyframes yang
+   hanya dipakai satu file tetap di file itu. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* muncul/hilang: cepat di awal, terasa responsif */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* berpindah di layar */
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1); /* sedikit memantul: tombol dilepas, ikon muncul */
+  --ease-stamp: cubic-bezier(0.2, 1.6, 0.4, 1); /* cap dihantam ke kertas */
+}
+
+/* Pindah halaman (router withViewTransitions): halaman lama mundur dan meredup, halaman baru
+   diletakkan di atasnya. Kayu latar sama di semua halaman, jadi yang terasa bergerak hanya isinya.
+   Browser tanpa View Transitions langsung berganti seperti biasa. */
+::view-transition-old(root) {
+  animation: halaman-mundur 420ms var(--ease-out) both;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: halaman-masuk 420ms var(--ease-out) both;
+}
+@keyframes halaman-mundur {
+  to {
+    transform: scale(0.97);
+    filter: brightness(0.55);
+  }
+}
+@keyframes halaman-masuk {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Cap tinta dihantam ke kertas: dari besar ke ukuran asli. */
+@keyframes cap {
+  0% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes guncang-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.05) rotate(-2deg);
+  }
+  60% {
+    transform: scale(0.98) rotate(1.5deg);
+  }
+}
+@keyframes naik {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+/* Referensi animasi di dalam @media tidak ikut diberi awalan oleh Angular, jadi keyframes yang dipakai
+   di blok @media (tab HP, cap gagal versi gerak minimal) juga harus global. */
+@keyframes panel-tab {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes cap-pudar {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

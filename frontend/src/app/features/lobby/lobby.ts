@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectorRef,
   Component,
   DestroyRef,
@@ -15,19 +16,28 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, firstValueFrom } from 'rxjs';
 import { Room, RoomService } from '../../core/room.service';
 import { ProfileMenu } from '../../core/profile-menu';
-import { skinImageUrl } from '../../core/asset-preloader';
+import { AssetPreloader, SKIN_IDS, skinImageUrl } from '../../core/asset-preloader';
+import { SessionService } from '../../core/session.service';
 import { forgetRoom, STORAGE } from '../../core/storage';
 import { saveRoomSession } from '../../shared/room-helpers';
+
+// Jeda sesudah pilihan skin terakhir sebelum disimpan ke akun (ms).
+const JEDA_SIMPAN_SKIN = 450;
 
 // DECORATOR: hubungkan Lobby dengan template, CSS, navigasi, dan binding form.
 @Component({
   selector: 'app-lobby',
   imports: [RouterLink, FormsModule, ProfileMenu],
   templateUrl: './lobby.html',
-  styleUrls: ['./lobby.css', './lobby-responsive.css'],
+  styleUrls: [
+    './lobby.css',
+    './lobby-seats.css',
+    './lobby-wardrobe.css',
+    './lobby-responsive.css',
+  ],
 })
 // CLASS KOMPONEN: mengatur ruangan aktif, roster, pilihan bot, dan masuk chat.
 export class Lobby implements OnInit, OnDestroy {
@@ -41,6 +51,16 @@ export class Lobby implements OnInit, OnDestroy {
   modeCepat = false;
   capacity = 6;
   helpOpen = false;
+  skinSaving = false;
+  skinAnnouncement = '';
+  skinError = '';
+  readonly skins = SKIN_IDS;
+  // Lemari skin: skin terakhir yang sudah tersimpan di server, skin yang menunggu disimpan, dan
+  // nomor request simpan (respons lama tidak boleh menutup penyimpanan yang lebih baru).
+  private skinTersimpan = '';
+  private skinMenunggu = '';
+  private timerSimpanSkin?: ReturnType<typeof setTimeout>;
+  private nomorSimpanSkin = 0;
 
   // Fokus kembali ke tombol yang membuka Case File setelah overlay ditutup.
   private helpReturnFocus?: HTMLElement;
@@ -82,7 +102,11 @@ export class Lobby implements OnInit, OnDestroy {
     private readonly rooms: RoomService,
     private readonly changeDetector: ChangeDetectorRef,
     private readonly destroyRef: DestroyRef,
-  ) {}
+    private readonly session: SessionService,
+    preloader: AssetPreloader,
+  ) {
+    afterNextRender(() => void preloader.preload(SKIN_IDS.map(skinImageUrl)));
+  }
 
   // LIFECYCLE METHOD: baca sesi browser, ambil kembali ruangan, lalu perbarui roster tiap 3 detik.
   ngOnInit(): void {
@@ -100,7 +124,7 @@ export class Lobby implements OnInit, OnDestroy {
     // Tab tersembunyi tidak polling; saat tab tampil lagi, monitor /active di App yang memindahkan ke game bila
     // pertandingan sudah dimulai.
     this.timerPolling = setInterval(() => {
-      if (this.room && !this.busy && !this.sedangPolling && !document.hidden)
+      if (this.room && !this.busy && !this.skinSaving && !this.sedangPolling && !document.hidden)
         this.kirimPermintaanRoom('GET', '/' + this.room.code, undefined, true);
     }, 3000);
   }
@@ -114,6 +138,113 @@ export class Lobby implements OnInit, OnDestroy {
   // Foto skin pemain untuk roster; skin kosong memakai skin bawaan yang sama dengan game.
   skinUrl(skinId: string | undefined): string {
     return skinImageUrl(skinId || 'dexter');
+  }
+
+  skinLabel(skinId: string): string {
+    return skinId[0]!.toUpperCase() + skinId.slice(1);
+  }
+
+  get currentMember() {
+    return this.room?.members.find((member) => member.name === this.username);
+  }
+
+  // Kursi kosong di grid roster (kapasitas dikurangi manusia dan bot).
+  get kursiKosong(): number[] {
+    const room = this.room;
+    if (!room) return [];
+    const terisi = room.members.length + room.bots.length;
+    return Array.from({ length: Math.max(0, (room.capacity ?? this.capacity) - terisi) }, (_, i) => i);
+  }
+
+  // Kolom grid kursi: kapasitas 4 jadi 2x2, 5-6 jadi 3 kolom, 7 ke atas 4 kolom, jadi kursi tetap
+  // cukup besar untuk potret dan nama di halaman binder yang sempit.
+  get kolomKursi(): number {
+    const kapasitas = this.room?.capacity ?? this.capacity;
+    return Math.min(4, Math.max(2, Math.ceil(kapasitas / 2)));
+  }
+
+  // Skin yang sedang dipakai pemain ini di roster (berubah langsung saat dipilih di lemari).
+  get mySkin(): string {
+    return this.currentMember?.skin_id || 'dexter';
+  }
+
+  // Lemari hanya bisa dipakai di lobby; saat pertandingan berjalan skin sudah dibekukan server.
+  get wardrobeLocked(): boolean {
+    return !this.room || this.room.phase !== 'lobby' || !this.currentMember;
+  }
+
+  // LEMARI SKIN: klik atau panah langsung memakaikan skin di roster (optimistis), lalu simpan sekali ke
+  // akun sesudah pemain berhenti memilih JEDA_SIMPAN_SKIN ms, jadi menggulir enam skin hanya satu request.
+  // Selama itu polling ditahan (skinSaving) dan nomor aksi dinaikkan supaya snapshot lama yang sedang
+  // dalam perjalanan tidak mengembalikan avatar sebelumnya.
+  // Alur: 1 boleh ganti? -> 2 pakai di roster -> 3 tunda simpan -> 4 PUT /auth/skin
+  //                                                            \> 4.1 gagal: kembali ke skin tersimpan
+  pilihSkin(skinId: string): void {
+    if (this.wardrobeLocked || this.busy || skinId === this.mySkin) return;
+    if (!this.skinSaving) this.skinTersimpan = this.mySkin;
+    this.pakaiSkin(skinId);
+    this.skinSaving = true;
+    this.skinError = '';
+    this.skinAnnouncement = '';
+    ++this.nomorAksiTerakhir;
+    clearTimeout(this.timerSimpanSkin);
+    this.skinMenunggu = skinId;
+    this.timerSimpanSkin = setTimeout(() => this.simpanSkin(), JEDA_SIMPAN_SKIN);
+  }
+
+  // Panah kiri/kanan (atau atas/bawah), Home, dan End berpindah skin seperti grup radio biasa.
+  onWardrobeKeydown(event: KeyboardEvent): void {
+    const langkah: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    const sekarang = SKIN_IDS.findIndex((id) => id === this.mySkin);
+    let indeks: number;
+    if (event.key in langkah)
+      indeks = (sekarang + langkah[event.key]! + SKIN_IDS.length) % SKIN_IDS.length;
+    else if (event.key === 'Home') indeks = 0;
+    else if (event.key === 'End') indeks = SKIN_IDS.length - 1;
+    else return;
+    event.preventDefault();
+    const skin = SKIN_IDS[indeks]!;
+    this.pilihSkin(skin);
+    document.getElementById('wardrobe-' + skin)?.focus();
+  }
+
+  private simpanSkin(): void {
+    const skinId = this.skinMenunggu;
+    this.timerSimpanSkin = undefined;
+    this.skinMenunggu = '';
+    const nomor = ++this.nomorSimpanSkin;
+    this.session
+      .updateSkin(skinId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (saved) => {
+          this.skinTersimpan = saved;
+          // Pilihan yang lebih baru masih menunggu: biarkan yang terakhir yang mengakhiri penyimpanan.
+          if (nomor !== this.nomorSimpanSkin || this.timerSimpanSkin) return;
+          this.skinSaving = false;
+          if (this.room) saveRoomSession(this.room);
+          this.skinAnnouncement = `Skin ${this.skinLabel(saved)} tersimpan di akunmu.`;
+          this.changeDetector.markForCheck();
+        },
+        error: () => {
+          if (nomor !== this.nomorSimpanSkin || this.timerSimpanSkin) return;
+          this.skinSaving = false;
+          this.pakaiSkin(this.skinTersimpan);
+          this.skinError = 'Gagal menyimpan skin. Coba lagi.';
+          this.changeDetector.markForCheck();
+        },
+      });
+  }
+
+  // Ganti skin pemain ini saja di roster; pemain lain tidak disentuh.
+  private pakaiSkin(skinId: string): void {
+    if (!this.room || !skinId) return;
+    this.room = {
+      ...this.room,
+      members: this.room.members.map((member) =>
+        member.name === this.username ? { ...member, skin_id: skinId } : member,
+      ),
+    };
   }
 
   // Snapshot room tab ini hanya dipakai bila kodenya sama dengan pointer room yang aktif.
@@ -131,6 +262,11 @@ export class Lobby implements OnInit, OnDestroy {
   // LIFECYCLE METHOD: hentikan polling saat komponen dilepas agar tidak berjalan di belakang.
   ngOnDestroy(): void {
     if (this.timerPolling) clearInterval(this.timerPolling);
+    // Pindah halaman sebelum jeda simpan habis: kirim pilihan terakhir tanpa menunggu jawabannya.
+    if (this.timerSimpanSkin) {
+      clearTimeout(this.timerSimpanSkin);
+      this.session.updateSkin(this.skinMenunggu).subscribe({ error: () => {} });
+    }
   }
 
   // Case File adalah overlay agar aturan lengkap tidak mengambil tinggi waiting room.
@@ -194,7 +330,7 @@ export class Lobby implements OnInit, OnDestroy {
   //                                   \> 2.2.1 kurangi: masih ada bot
   bisaUbahBot(aksi: 'tambah' | 'kurangi'): boolean {
     const room = this.room;
-    if (!room || this.busy || room.owner !== this.username || room.phase !== 'lobby') return false;
+    if (!room || this.busy || this.skinSaving || room.owner !== this.username || room.phase !== 'lobby') return false;
     if (aksi === 'kurangi') return this.jumlahBot > 0;
     const kursiTerisi = room.members.length + this.jumlahBot;
     return this.jumlahBot < this.batasBot && kursiTerisi < (room.capacity ?? this.capacity);
@@ -209,16 +345,51 @@ export class Lobby implements OnInit, OnDestroy {
     this.kirimPermintaanRoom('POST', '/' + this.room.code + '/bot', { aksi });
   }
 
+  // Isi kursi yang tersedia dengan bot berurutan sampai penuh, tanpa mengirim request bersamaan.
+  async isiBotCepat(): Promise<void> {
+    const awal = this.room;
+    if (!awal || !this.bisaUbahBot('tambah')) return;
+
+    this.busy = true;
+    this.memulai = false;
+    this.error = '';
+    const nomorAksi = ++this.nomorAksiTerakhir;
+    try {
+      let roomAktif = awal;
+      while (
+        roomAktif.bots.length < (roomAktif.bot_max ?? 5) &&
+        roomAktif.members.length + roomAktif.bots.length < (roomAktif.capacity ?? this.capacity)
+      ) {
+        roomAktif = await firstValueFrom(
+          this.rooms.request('POST', '/' + roomAktif.code + '/bot', { aksi: 'tambah' }),
+        );
+        if (nomorAksi !== this.nomorAksiTerakhir) return;
+        this.room = roomAktif;
+        sessionStorage.setItem(STORAGE.room, roomAktif.code);
+      }
+    } catch (error) {
+      const httpError = error as HttpErrorResponse;
+      this.error = httpError.error?.detail || 'Server belum bisa dihubungi. Coba lagi.';
+      if (httpError.status === 401) {
+        localStorage.removeItem(STORAGE.token);
+        void this.router.navigateByUrl('/login');
+      }
+    } finally {
+      this.busy = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
   // START: backend memeriksa host/jumlah peserta lalu mengacak role.
   startGame(): void {
-    if (!this.room || this.busy) return;
+    if (!this.room || this.busy || this.skinSaving) return;
     this.memulai = true;
     this.kirimPermintaanRoom('POST', '/' + this.room.code + '/start', { quick: this.modeCepat });
   }
 
   // Keluar hanya dari lobby atau game selesai; tidak mengeluarkan pemain lain.
   leaveRoom(): void {
-    if (!this.room || this.busy) return;
+    if (!this.room || this.busy || this.skinSaving) return;
     this.busy = true;
     this.rooms
       .request('POST', '/' + this.room.code + '/leave')
@@ -245,7 +416,7 @@ export class Lobby implements OnInit, OnDestroy {
 
   // Ambil keanggotaan terbaru dari server dan pulihkan tampilan lobby setelah login ulang.
   restoreRoom(): void {
-    if (this.busy) return;
+    if (this.busy || this.skinSaving) return;
     this.busy = true;
     this.rooms
       .current()
@@ -285,7 +456,7 @@ export class Lobby implements OnInit, OnDestroy {
   // METHOD EVENT TOMBOL: simpan ruangan dan tanda navigasi pada tab ini, lalu buka /game.
   // Tanda lokal bukan otorisasi backend; koneksi chat tetap memeriksa token dan keanggotaan.
   enterGame(): void {
-    if (!this.room || this.busy) return;
+    if (!this.room || this.busy || this.skinSaving) return;
     saveRoomSession(this.room);
     sessionStorage.setItem(STORAGE.gameEntry, 'allowed');
     void this.router.navigateByUrl('/game');

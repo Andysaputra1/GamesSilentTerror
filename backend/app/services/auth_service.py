@@ -187,6 +187,7 @@ class AuthService:
     # Ubah skin pilihan pengguna; hanya skin dalam daftar yang diizinkan.
     def update_skin(self, user: AuthenticatedUser, skin_id: str) -> str:
         from app.config.skins import ALL_SKINS
+        from app.services.room_service import room_service
 
         if skin_id not in ALL_SKINS:
             raise ValueError(f"Skin tidak valid. Pilihan: {', '.join(ALL_SKINS)}")
@@ -194,7 +195,12 @@ class AuthService:
         def simpan_skin(database):
             auth_queries.update_skin(database, user.id, skin_id)
 
-        jalankan_transaksi(simpan_skin, PESAN_LOGIN)
+        # Polling lobby membaca cache profil; simpan dan perbarui cache sebelum match bisa mulai.
+        with room_service.lock:
+            jalankan_transaksi(simpan_skin, PESAN_LOGIN)
+            room = room_service.current(user.username)
+            if room and room.match is None:
+                room.members_skin[user.username] = skin_id
         return skin_id
 
     # Cabut token lewat transaksi database; token kosong tidak memerlukan operasi.

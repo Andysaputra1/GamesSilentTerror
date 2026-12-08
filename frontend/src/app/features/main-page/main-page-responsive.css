@@ -46,7 +46,9 @@
   }
 }
 
-@media (max-width: 640px), (max-height: 480px) {
+/* Tablet tegak ikut susunan HP: binder landscape di layar tegak hanya mengisi sepertiga tinggi
+   dan teksnya jadi terlalu kecil. */
+@media (max-width: 640px), (max-height: 480px), (max-width: 900px) and (orientation: portrait) {
   :host {
     height: auto;
     min-height: 100dvh;
@@ -96,6 +98,8 @@
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
+    max-width: 560px;
+    margin-inline: auto;
   }
 
   .binder-page,
@@ -126,15 +130,8 @@
     padding: 0;
   }
 
-  .skin-cycle {
-    top: -10px;
-    left: -8px;
-    width: 46px;
-  }
-
   .suspect-deck__heading {
-    --stamp-size: 12px;
-    margin-bottom: 10px;
+    --stamp-size: 11px;
   }
 
   .role-deck-carousel {

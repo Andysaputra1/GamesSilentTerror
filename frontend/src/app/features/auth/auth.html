@@ -180,31 +180,37 @@
             <p class="form-alert" role="alert" aria-live="assertive">{{ errorMessage }}</p>
           }
 
-          <button
-            class="storybook-button storybook-button--signin submit-button"
-            type="submit"
-            [disabled]="isSubmitting"
-          >
-            {{ isSubmitting ? 'VERIFYING...' : 'SIGN IN' }}
-          </button>
-        </form>
-        <section class="google-access" aria-label="Google sign in">
-          @if (!googleReady) {
+          <div class="login-submit-row">
             <button
-              type="button"
-              class="storybook-button storybook-button--google"
-              (click)="siapkanTombolGoogle()"
-              [disabled]="isSubmitting || googleLoading"
-              [attr.aria-busy]="googleLoading"
+              class="storybook-button storybook-button--signin submit-button"
+              type="submit"
+              [disabled]="isSubmitting"
             >
-              {{ googleLoading ? 'Menyiapkan Google...' : 'Muat ulang Login Google' }}
+              {{ isSubmitting ? 'VERIFYING...' : 'SIGN IN' }}
             </button>
-          }
-          <div #googleButton class="google-provider"></div>
-          @if (googleError) {
-            <p class="form-alert" role="alert">{{ googleError }}</p>
-          }
-        </section>
+            <!-- Ikon Google saja; status tetap berada di area kertas tanpa menggeser tombol. -->
+            <section class="google-access" aria-label="Google sign in">
+              <div #googleButton class="google-provider"></div>
+              @if (googleLoading) {
+                <p class="google-note" role="status">Menyiapkan login Google…</p>
+              } @else if (googleDisabled) {
+                <p class="google-note">{{ googleError }}</p>
+              } @else if (googleError) {
+                <p class="google-note google-note--error" role="alert">
+                  {{ googleError }}
+                  <button
+                    type="button"
+                    class="google-retry"
+                    (click)="siapkanTombolGoogle()"
+                    [disabled]="isSubmitting"
+                  >
+                    Coba lagi
+                  </button>
+                </p>
+              }
+            </section>
+          </div>
+        </form>
       </div>
 
       <img

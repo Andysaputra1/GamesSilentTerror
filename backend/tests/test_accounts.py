@@ -144,7 +144,8 @@ class AccountTests(unittest.TestCase):
         token = self.register().json()["access_token"]
         headers = {"Authorization": "Bearer " + token}
         with patch(
-            "app.models.auth_queries.update_display_name", side_effect=SQLAlchemyError("test failure")
+            "app.models.auth_queries.update_display_name",
+            side_effect=SQLAlchemyError("test failure"),
         ):
             response = self.client.post(
                 "/api/auth/me", headers=headers, json={"display_name": "New Name"}
@@ -153,6 +154,42 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(
             self.client.get("/api/auth/me", headers=headers).json()["display_name"],
             self.body["username"],
+        )
+
+    # Ganti skin di lobby harus terlihat pada polling berikutnya, tanpa mengubah pemain lain.
+    def test_skin_update_refreshes_lobby_snapshot_only_after_successful_save(self):
+        from sqlalchemy.exc import SQLAlchemyError
+        from app.services.room_service import Room, RoomService
+
+        token = self.register().json()["access_token"]
+        headers = {"Authorization": "Bearer " + token}
+        username = self.body["username"]
+        rooms = RoomService()
+        room = Room(
+            "ABC123",
+            username,
+            [username, "other_player"],
+            members_skin={username: "dexter", "other_player": "kiera"},
+        )
+        rooms.rooms[room.code] = room
+        with patch("app.services.room_service.room_service", rooms):
+            response = self.client.put("/api/auth/skin", headers=headers, json={"skin_id": "jenny"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {"skin_id": "jenny"})
+            self.assertEqual(
+                [member["skin_id"] for member in rooms.snapshot(room)["members"]],
+                ["jenny", "kiera"],
+            )
+            with patch(
+                "app.models.auth_queries.update_skin", side_effect=SQLAlchemyError("test failure")
+            ):
+                failed = self.client.put(
+                    "/api/auth/skin", headers=headers, json={"skin_id": "sadie"}
+                )
+            self.assertEqual(failed.status_code, 503)
+            self.assertEqual(rooms.snapshot(room)["members"][0]["skin_id"], "jenny")
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=headers).json()["skin_id"], "jenny"
         )
 
     # H1: email dari form daftar tidak disimpan, jadi tidak bisa dipakai login dan tidak menghalangi pendaftar lain.

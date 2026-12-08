@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 
 import { MainPage } from './features/main-page/main-page';
 import { Auth } from './features/auth/auth';
-import { Lobby } from './features/lobby/lobby';
 import { PanelRedirect } from './features/panel/panel-redirect';
 import { authGuard } from './core/auth.guard';
 import { loginRedirectGuard } from './core/flow.guard';
@@ -13,8 +12,14 @@ export const routes: Routes = [
   { path: '', redirectTo: '/login', pathMatch: 'full' },
   { path: 'login', component: Auth, canActivate: [activeMatchGuard, loginRedirectGuard] },
   { path: 'main', component: MainPage, canActivate: [authGuard, activeMatchGuard] },
-  { path: 'lobby', component: Lobby, canActivate: [authGuard, activeMatchGuard] },
-  // Layar game (aset dan gaya terbesar) dimuat saat dibutuhkan agar login/lobby tetap ringan.
+  // Room (lemari skin, grid kursi) dan layar game (aset dan gaya terbesar) dimuat terpisah agar
+  // bundle awal login/main tetap di bawah 500 kB; PreloadAllModules mengunduhnya di latar sesudah
+  // halaman pertama tampil, jadi pindah ke room tetap tanpa menunggu.
+  {
+    path: 'lobby',
+    loadComponent: () => import('./features/lobby/lobby').then((module) => module.Lobby),
+    canActivate: [authGuard, activeMatchGuard],
+  },
   {
     path: 'game',
     loadComponent: () => import('./features/game/game').then((module) => module.Game),

@@ -1,63 +1,5 @@
-/* Layar khusus: transisi fase, persiapan, pengumuman pemenang, kuesioner, aturan. */
-/* ---------- Transisi fase ---------- */
-.phase-transition {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  pointer-events: none;
-  animation: transisi-fase 2.6s ease forwards;
-}
-.phase-transition[data-phase='night'] {
-  background: radial-gradient(circle at 50% 45%, rgb(32 41 52 / 0.72), rgb(8 11 16 / 0.97) 70%);
-}
-.phase-transition[data-phase='day'] {
-  background: radial-gradient(circle at 50% 40%, rgb(255 236 190 / 0.85), rgb(74 43 24 / 0.9) 75%);
-}
-.phase-transition[data-phase='tribunal'] {
-  background: radial-gradient(circle at 50% 45%, rgb(122 46 38 / 0.8), rgb(40 18 15 / 0.96) 70%);
-}
-.phase-transition[data-phase='finished'] {
-  background: radial-gradient(circle at 50% 45%, rgb(227 180 72 / 0.85), rgb(40 25 12 / 0.95) 75%);
-}
-.transition-card {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: min(680px, 100%);
-  min-width: 0;
-  min-height: clamp(192px, 45vw, 338px);
-  padding: clamp(14px, 4vw, 50px) clamp(42px, 10vw, 130px);
-  color: var(--wood-text);
-  text-align: center;
-  background: url('/assets/buttons/btn-leather.png') center / 100% 100% no-repeat;
-  filter: drop-shadow(0 1em 1.2em rgb(0 0 0 / 0.55));
-  text-shadow: 0 0.06em 0 #3a200f;
-  animation: kartu-transisi 2.6s ease forwards;
-}
-.transition-card h2 {
-  margin: 6px 0 4px;
-  max-width: 100%;
-  font: 800 clamp(28px, 4.2vw, 50px) / 1.05 var(--font-display);
-  overflow-wrap: anywhere;
-}
-.transition-card p {
-  margin: 0;
-  max-width: min(100%, 34ch);
-  font: 18px/1.3 var(--font-hand);
-  color: #f2dbb0;
-  overflow-wrap: anywhere;
-}
-.transition-icon {
-  flex: none;
-  display: block;
-  font-size: clamp(38px, 6vw, 58px);
-  line-height: 1;
-}
-
+/* Layar khusus: persiapan, pengumuman pemenang, kuesioner, aturan. Tirai fase ada di
+   game-transition.css. */
 /* ---------- Layar persiapan ---------- */
 .splash {
   flex: 1;
@@ -212,9 +154,9 @@
 }
 .cast-portrait img {
   display: block;
-  width: 170%;
+  width: 190%;
   max-width: none;
-  translate: -20.5% -4%;
+  translate: -23.7% -10%;
 }
 /* Nama tampilan boleh dua baris (mis. "Andy Saputra"); lebih panjang lagi dipotong. */
 .splash-cast b {
@@ -297,21 +239,6 @@
   height: 100%;
   background: repeating-linear-gradient(-45deg, #4f7f35 0 10px, #5f9443 10px 20px);
   transition: width 0.6s ease;
-}
-
-/* ---------- Tirai mulai ronde 1: tembus pandang, jadi splash yang memudar dan meja yang muncul
-   tetap terlihat di baliknya (tidak ada potongan layar gelap) ---------- */
-.phase-transition[data-phase='start'] {
-  background: radial-gradient(circle at 50% 42%, rgb(74 46 26 / 0.5), rgb(20 12 6 / 0.86) 72%);
-  animation-duration: 3s;
-}
-.phase-transition[data-phase='start'] .transition-card {
-  animation-duration: 3s;
-}
-/* Pagi membawa hasil Tribunal, jadi tampil lebih lama (sama dengan timer di game.ts). */
-.phase-transition[data-phase='day'],
-.phase-transition[data-phase='day'] .transition-card {
-  animation-duration: 3.4s;
 }
 
 /* ---------- Chat: ikut turun bila di dasar; tombol untuk pesan baru saat membaca riwayat ---------- */
@@ -447,4 +374,31 @@
 }
 .nudge-card .role-flip {
   width: 100%;
+}
+
+/* Keyframes khusus file ini (Angular memberi awalan @keyframes per file; yang dipakai lintas
+   file ada di styles.css bagian GERAK BERSAMA). */
+@keyframes hitung-akhir {
+  0% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  20% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.6;
+    transform: scale(0.94);
+  }
+}
+@keyframes tirai {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sorot {
+  50% {
+    box-shadow: 0 0 0 12px rgb(232 192 115 / 0.35);
+  }
 }

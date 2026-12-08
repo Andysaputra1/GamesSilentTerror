@@ -37,7 +37,7 @@ with responsive sections at the bottom of each file.
 
 The **game** page uses the login page's visual language (wooden desk, 9-slice `register-paper.png`, `btn-wood.png`
 boards, wood/leather buttons, Fraunces and Patrick Hand fonts). It always fits one screen (100dvh) without page
-scrolling; only panel contents scroll. Its styles are split across seven files because of the component stylesheet
+scrolling; only panel contents scroll. Its styles are split across nine files because of the component stylesheet
 budget in `angular.json` (12 kB warning, 16 kB error per file). The `Game` component's `styleUrls` order is:
 
 | File | Contents |
@@ -45,10 +45,20 @@ budget in `angular.json` (12 kB warning, 16 kB error per file). The `Game` compo
 | `game.css` | `--pad`/`--game-gap` tokens, paper, boards, buttons, HUD, left panel, role cards, `.sr-only` |
 | `game-table.css` | Suspect board, player cards, vote effects, action tray, chat, phone tabs |
 | `game-cards.css` | Player-card markers: Intip (Peek) results, Jaga (Guard) aura, GAG labels, *Disandera* (Hostage) and *Gagal* (Failed) stamps, bot-stage letters |
-| `game-screens.css` | Phase transitions (including the `[data-phase='start']` opening curtain), `.splash`, `.reveal-nudge` card-reveal prompt, `.chat-jump` new-message button, `.final-count` five-second countdown, composition chips, teammate markers |
+| `game-screens.css` | `.splash`, `.reveal-nudge` card-reveal prompt, `.chat-jump` new-message button, `.final-count` five-second countdown, composition chips, teammate markers |
+| `game-transition.css` | Phase curtain: a paper plaque under a sky window whose sun/moon disc turns clockwise (angles per phase in `SUDUT_LANGIT` in `game.ts`; the overlay length comes from `--dur`, set by the same duration as the timer) |
 | `game-preparation.css` | Three preparation-screen cards (`.prep-*`) |
-| `game-end.css` | `.end-stage` winner announcement, `.survey` questionnaire, rules modal, `.loading-card` and its error message |
+| `game-end.css` | `.survey` questionnaire, rules modal, `.loading-card` and its error message |
+| `game-result.css` | `.end-stage` match result file, winner cards, and the continue navigation |
 | `game-motion.css` | Animations, responsive rules, `prefers-reduced-motion` (loaded last to override base rules) |
+
+**Keyframes rule:** Angular prefixes `@keyframes` per component CSS file, but `animation:` references inside
+`@media` blocks are not prefixed. Keyframes used by more than one file, or inside `@media`, must live in the
+GERAK BERSAMA (Shared Motion) section of `src/styles.css` (e.g. `cap`, `naik`, `guncang-a`, `panel-tab`); otherwise the
+animation silently does nothing. Keyframes used by one file outside `@media` stay in that file. Shared easing curves:
+`--ease-out`, `--ease-in-out`, `--ease-pop`, `--ease-stamp`. Page changes use router View Transitions
+(`app.config.ts`); modals use `animate.enter`/`animate.leave` with the backdrop lasting as long as the paper, because
+Angular only waits for the backdrop element's animation.
 
 Vote heat is controlled by `--heat` (0–1) on each card; `Game.tableColumns` selects the number of table columns from
 the board size. Player characters and label colors follow seat order, not roles. Room role composition
@@ -73,10 +83,15 @@ with the action tray beside the table. Changes to these game files do not affect
 sized with `--stamp-size`). The account box (`core/profile-menu.ts`) uses the same tokens; its parent can set
 `--profile-name-max` and `--profile-name-display: none` (avatar only).
 
-**Main and Room** use the same leather binder (`main-page.css`, `lobby.css`; Main's case-file guide is styled in
-`main-page-case-file.css`). On phones (<= 640px), the binder becomes two stacked sheets of paper
-(`main-page-responsive.css`, `lobby-responsive.css`), and the page can scroll vertically. Phone landscape mode
+**Main and Room** use the same leather binder (`main-page.css`, `lobby.css`). On phones (<= 640px) and portrait
+tablets (<= 900px, portrait), the binder becomes two stacked sheets of paper (max 560px wide;
+`main-page-responsive.css`, `lobby-responsive.css`), and the page can scroll vertically. Phone landscape mode
 (height <= 480px) uses the same sheets, arranged side by side.
+
+**Case file (Main's guide)** is its own component, `features/main-page/case-file/`, loaded through `@defer`
+(prefetched when idle) so its styles stay out of the initial bundle (500 kB budget). Its cover is a 9-slice
+`btn-leather.png`, its sheets are 9-slice `register-paper.png`, index tabs are colored per section (`data-tab`), and
+role cards use `app-role-reveal-card`. The Room guide (`.room-guide-dialog`) uses the same paper sheet.
 
 **Initial loading screen:** `#boot-loader` markup is in `src/index.html` (outside `app-root`, so it appears on first
 paint), with styles in `styles.css`. `core/boot-loader.ts` removes it after the first page, fonts, and Main's critical

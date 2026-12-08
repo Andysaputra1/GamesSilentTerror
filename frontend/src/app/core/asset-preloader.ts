@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-// Skin karakter yang bisa dipilih di Main; urutannya dipakai tombol gantungan.
+// Skin karakter yang bisa dipilih di Room; urutannya dipakai tombol gantungan.
 export const SKIN_IDS = ['sadie', 'kiera', 'eloise', 'jenny', 'arthur', 'dexter'] as const;
 
 export function skinImageUrl(id: string): string {
@@ -16,7 +16,7 @@ export const MAIN_CRITICAL_IMAGES: readonly string[] = [
   '/assets/buttons/btn-leather.png',
 ];
 
-// Semua gambar halaman utama, termasuk skin untuk tombol gantungan; dipreload Main setelah render.
+// Semua gambar pratinjau role di halaman utama; aset skin juga disiapkan untuk Room.
 export const MAIN_PAGE_IMAGES: readonly string[] = [
   ...MAIN_CRITICAL_IMAGES,
   '/assets/decorations/icons/hanger.png',

@@ -162,36 +162,24 @@
   right: 0;
   display: grid;
   place-items: center;
-  width: 3.2em;
-  height: 2.2em;
-  border-radius: 50%;
-  background: #fffaf0;
-  /* Garis tinta mengikuti gabungan elips + gumpalan (::before/::after) tanpa garis sambungan. */
-  filter: drop-shadow(0.07em 0 0 #3d2416) drop-shadow(-0.07em 0 0 #3d2416)
-    drop-shadow(0 0.07em 0 #3d2416) drop-shadow(0 -0.07em 0 #3d2416)
-    drop-shadow(0 0.25em 0.25em rgb(20 10 5 / 0.35));
+  width: 3.4em;
+  height: 2.55em;
 }
-.thought__cloud::before,
-.thought__cloud::after {
-  content: '';
+/* Siluet awan bergerigi (SVG) supaya garis tinta menyatu di sepanjang tepi tanpa sambungan. */
+.thought__shape {
   position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  background: #fffaf0;
-}
-.thought__cloud::before {
-  top: -0.45em;
-  left: 0.4em;
-  width: 1.4em;
-  height: 1.4em;
-}
-.thought__cloud::after {
-  top: -0.28em;
-  right: 0.35em;
-  width: 1.15em;
-  height: 1.15em;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #fffaf0;
+  stroke: #3d2416;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0.25em 0.25em rgb(20 10 5 / 0.35));
 }
 .thought__face {
+  position: relative;
   font-size: 1.45em;
   line-height: 1;
   transform-origin: 50% 80%;
@@ -201,12 +189,12 @@
   position: absolute;
   border-radius: 50%;
   background: #fffaf0;
-  box-shadow: 0 0 0 0.07em #3d2416;
+  box-shadow: 0 0 0 0.08em #3d2416;
   animation: thought-bubble 1.2s ease-in-out infinite;
 }
 .thought__bubble:nth-of-type(1) {
-  top: 2.25em;
-  left: 0.45em;
+  top: 2.3em;
+  left: 0.4em;
   width: 0.55em;
   height: 0.55em;
   animation-delay: 0.3s;
@@ -413,6 +401,14 @@
   justify-content: flex-end;
   gap: 10px;
 }
+.tribunal-vote-progress {
+  align-self: center;
+  color: #76543a;
+  font: 700 0.88rem/1.2 var(--font-hand);
+}
+.tribunal-skip {
+  border-color: #d1a45c;
+}
 .board-bar p {
   margin: 0;
   font-size: 17px;
@@ -478,7 +474,6 @@
   border-radius: 0.2em 0.9em 0.9em 0.9em;
   background: #fffaf0;
   box-shadow: 0 2px 0 rgb(139 90 43 / 0.15);
-  animation: masuk 0.25s ease both;
 }
 .message.self {
   align-self: flex-end;
@@ -502,6 +497,7 @@
 }
 .message p {
   margin: 3px 0 0;
+  font-family: 'Unkempt', var(--font-hand);
   font-size: 14px;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -586,4 +582,41 @@
   border-radius: 8px;
   background: #fff7e5;
   cursor: pointer;
+}
+
+/* Keyframes khusus file ini (Angular memberi awalan @keyframes per file; yang dipakai lintas
+   file ada di styles.css bagian GERAK BERSAMA). */
+/* Chip pemilih muncul memantul (bukan dari scale 0: tidak ada benda muncul dari ketiadaan). */
+@keyframes muncul {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-40deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.2) rotate(8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes guncang-b {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.05) rotate(2deg);
+  }
+  60% {
+    transform: scale(0.98) rotate(-1.5deg);
+  }
+}
+@keyframes panas {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
 }

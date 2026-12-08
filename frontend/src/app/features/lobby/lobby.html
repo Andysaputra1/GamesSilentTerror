@@ -56,24 +56,6 @@
                   </p>
                 </div>
                 <dl class="room-facts">
-                  <div>
-                    <dt class="room-label">Seats</dt>
-                    <dd>
-                      {{ room.members.length + room.bots.length }} / {{ room.capacity ?? capacity }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="room-label">Status</dt>
-                    <dd>
-                      {{
-                        room.phase === 'lobby'
-                          ? 'Waiting'
-                          : room.phase === 'finished'
-                            ? 'Finished'
-                            : 'In game'
-                      }}
-                    </dd>
-                  </div>
                   <div class="room-facts__wide">
                     <dt class="room-label">Timer per fase</dt>
                     <dd class="room-facts__timer">
@@ -82,29 +64,79 @@
                     </dd>
                   </div>
                 </dl>
-                @if (room.phase === 'lobby' || room.phase === 'finished') {
-                  <button
-                    class="danger-button room-leave"
-                    type="button"
-                    (click)="leaveRoom()"
-                    [disabled]="busy"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
+
+                <!-- LEMARI SKIN: figur besar memakai skin pilihan; gantungan kanan untuk mencoba skin lain.
+                     Klik/panah langsung mengganti avatar di roster, lalu tersimpan ke akun (lobby.ts). -->
+                <section
+                  class="room-wardrobe"
+                  aria-labelledby="wardrobe-title"
+                  [class.is-locked]="wardrobeLocked"
+                >
+                  <div class="wardrobe-head">
+                    <span class="room-label" id="wardrobe-title">Wardrobe</span>
+                    @if (skinError) {
+                      <span class="wardrobe-hint wardrobe-hint--error" role="alert">{{
+                        skinError
+                      }}</span>
+                    } @else {
+                      <span class="wardrobe-hint">{{
+                        wardrobeLocked
+                          ? 'Terkunci selama pertandingan'
+                          : skinSaving
+                            ? 'Menyimpan…'
+                            : 'Pilih gantungan untuk ganti skin'
+                      }}</span>
+                    }
+                  </div>
+                  <div class="wardrobe-body">
+                    <figure class="wardrobe-figure" aria-hidden="true">
+                      @for (skin of [mySkin]; track skin) {
+                        <img
+                          class="wardrobe-figure__skin"
+                          [src]="skinUrl(skin)"
+                          alt=""
+                          animate.enter="wardrobe-in"
+                          animate.leave="wardrobe-out"
+                        />
+                      }
+                      <figcaption>{{ skinLabel(mySkin) }}</figcaption>
+                    </figure>
+                    <div
+                      class="wardrobe-rack"
+                      role="radiogroup"
+                      aria-labelledby="wardrobe-title"
+                      (keydown)="onWardrobeKeydown($event)"
                     >
-                      <path
-                        d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11 13.5 8l-3-3M13.5 8H6"
-                      />
-                    </svg>
-                    Leave room
-                  </button>
-                }
+                      @for (skin of skins; track skin) {
+                        <button
+                          type="button"
+                          role="radio"
+                          class="wardrobe-hanger"
+                          [id]="'wardrobe-' + skin"
+                          [attr.aria-checked]="skin === mySkin"
+                          [attr.aria-label]="skinLabel(skin)"
+                          [attr.title]="skinLabel(skin)"
+                          [tabIndex]="skin === mySkin ? 0 : -1"
+                          [disabled]="wardrobeLocked"
+                          (click)="pilihSkin(skin)"
+                        >
+                          <span class="wardrobe-hanger__swing">
+                            <img
+                              class="wardrobe-hanger__hook"
+                              src="/assets/decorations/icons/hanger.png"
+                              alt=""
+                            />
+                            <span class="wardrobe-hanger__face"
+                              ><img [src]="skinUrl(skin)" alt=""
+                            /></span>
+                          </span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                  <p class="room-skin-status" role="status">{{ skinAnnouncement }}</p>
+                </section>
+
               </div>
             } @else {
               <div class="room-sheet__content room-sheet__content--loading">
@@ -121,92 +153,122 @@
             @if (room) {
               <div class="room-sheet__content room-sheet__content--roster">
                 <header class="roster-header">
-                  <div>
+                  <div class="roster-header__topline">
                     <p class="stamp-label room-kicker">Live roster</p>
-                    <h2>Players at the table.</h2>
+                    <span class="roster-count"
+                      >{{ room.members.length + room.bots.length }} /
+                      {{ room.capacity ?? capacity }}</span
+                    >
                   </div>
-                  <span class="roster-count"
-                    >{{ room.members.length + room.bots.length }} /
-                    {{ room.capacity ?? capacity }}</span
-                  >
+                  <h2>Players at the table.</h2>
                 </header>
-                <div class="room-roster" tabindex="0" aria-label="Daftar peserta room">
-                  @for (member of room.members; track member.name) {
-                    <article class="room-player">
-                      <span class="room-player__avatar" aria-hidden="true">
-                        <img [src]="skinUrl(member.skin_id)" alt="" />
+                <!-- KURSI MEJA: grid kursi sebanyak kapasitas. Kursi kosong pertama jadi tombol tambah bot
+                     untuk host, dan hanya bot terakhir yang bisa dikeluarkan (backend mengurangi dari belakang). -->
+                <ul
+                  class="room-roster"
+                  tabindex="0"
+                  aria-label="Kursi di meja"
+                  [style.--seat-cols]="kolomKursi"
+                >
+                  @for (member of room.members; track member.name; let i = $index) {
+                    <li
+                      class="seat"
+                      [class.seat--you]="member.name === username"
+                      animate.enter="room-player-enter"
+                      [style.--i]="i"
+                    >
+                      <span class="seat__portrait" aria-hidden="true">
+                        <!-- Kunci per skin: avatar yang berganti diganti elemen baru dan "pop" masuk. -->
+                        @for (skin of [member.skin_id]; track skin) {
+                          <img [src]="skinUrl(skin)" alt="" animate.enter="seat-skin-in" />
+                        }
                       </span>
-                      <div class="room-player__name">
-                        <b>{{ member.label || member.name }}</b>
-                        <small>{{ member.name === room.owner ? 'Host' : 'Player' }}</small>
-                      </div>
+                      <b class="seat__name" [attr.title]="member.label || member.name">{{
+                        member.label || member.name
+                      }}</b>
+                      <small class="seat__role">{{
+                        member.name === room.owner ? 'Host' : 'Player'
+                      }}</small>
                       @if (member.name === username) {
-                        <em>You</em>
+                        <em class="seat__tag">You</em>
                       }
-                    </article>
+                    </li>
                   }
-                  @for (bot of room.bots; track bot) {
-                    <article class="room-player room-player--bot">
-                      <span class="room-player__avatar" aria-hidden="true">✦</span>
-                      <div class="room-player__name">
-                        <b>{{ bot }}</b
-                        ><small>Bot AI</small>
-                      </div>
-                    </article>
+                  @for (bot of room.bots; track bot; let i = $index; let terakhir = $last) {
+                    <li
+                      class="seat seat--bot"
+                      animate.enter="room-player-enter"
+                      [style.--i]="room.members.length + i"
+                    >
+                      <span class="seat__portrait" aria-hidden="true">✦</span>
+                      <b class="seat__name">{{ bot }}</b>
+                      <small class="seat__role">Bot AI</small>
+                      @if (terakhir && bisaUbahBot('kurangi')) {
+                        <button
+                          type="button"
+                          class="seat__remove"
+                          [attr.aria-label]="'Keluarkan bot ' + bot"
+                          [attr.title]="'Keluarkan ' + bot"
+                          (click)="ubahBot('kurangi')"
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      }
+                    </li>
                   }
-                </div>
+                  @for (kursi of kursiKosong; track $index; let pertama = $first) {
+                    <li class="seat seat--empty">
+                      @if (pertama && bisaUbahBot('tambah')) {
+                        <button type="button" class="seat__add" (click)="ubahBot('tambah')">
+                          <span class="seat__portrait" aria-hidden="true">+</span>
+                          <b class="seat__name">Tambah bot</b>
+                        </button>
+                      } @else {
+                        <span class="seat__portrait" aria-hidden="true"></span>
+                        <small class="seat__role">Kursi kosong</small>
+                      }
+                    </li>
+                  }
+                </ul>
 
                 @if (room.phase === 'lobby') {
                   <div class="room-controls">
-                    <div class="room-control-row room-bot-control">
-                      <div>
-                        <b>Bot {{ jumlahBot }}/{{ batasBot }}</b>
-                        <p>
-                          {{ room.bots.length ? room.bots.join(', ') : 'Belum ada bot di meja.' }}
-                        </p>
-                      </div>
-                      <div class="room-bot-buttons">
-                        <button
-                          class="room-secondary"
-                          type="button"
-                          (click)="ubahBot('kurangi')"
-                          [disabled]="!bisaUbahBot('kurangi')"
+                    <div class="room-options">
+                      @if (room.owner === username) {
+                        <label class="room-quick-mode"
+                          ><input type="checkbox" [(ngModel)]="modeCepat" [disabled]="busy" /><span
+                            >Quick mode <small>(timer lebih singkat)</small></span
+                          ></label
                         >
-                          − Kurangi bot
-                        </button>
+                      } @else {
+                        <p class="room-waiting">Waiting for {{ ownerLabel }} to start the game.</p>
+                      }
+                      @if (room.owner === username && bisaUbahBot('tambah')) {
                         <button
-                          class="room-secondary"
+                          class="room-fill-bots"
                           type="button"
-                          (click)="ubahBot('tambah')"
-                          [disabled]="!bisaUbahBot('tambah')"
+                          (click)="isiBotCepat()"
+                          [disabled]="busy || skinSaving"
+                          title="Isi kursi kosong dengan bot"
                         >
-                          + Tambah bot
+                          ✦ Isi bot cepat
                         </button>
-                      </div>
+                      }
+                      <span class="room-bot-count">Bot {{ jumlahBot }}/{{ batasBot }}</span>
                     </div>
                     @if (room.owner === username) {
-                      <label class="room-quick-mode"
-                        ><input type="checkbox" [(ngModel)]="modeCepat" [disabled]="busy" /><span
-                          >Quick mode <small>(timer lebih singkat)</small></span
-                        ></label
-                      >
                       <button
                         class="room-primary room-primary--wood"
                         type="button"
                         (click)="startGame()"
-                        [disabled]="busy || room.members.length + room.bots.length < 4"
+                        [disabled]="busy || skinSaving || room.members.length + room.bots.length < 4"
                       >
                         {{ busy && memulai ? 'PREPARING…' : 'START GAME' }}
                         <b aria-hidden="true">↗</b>
                       </button>
                       @if (room.members.length + room.bots.length < 4) {
-                        <p class="room-hint">
-                          Butuh minimal 4 peserta (manusia + bot) untuk mulai. Tambah bot atau
-                          tunggu pemain lain.
-                        </p>
+                        <p class="room-hint">Minimal 4 peserta (manusia + bot) untuk mulai.</p>
                       }
-                    } @else {
-                      <p class="room-waiting">Waiting for {{ ownerLabel }} to start the game.</p>
                     }
                   </div>
                 } @else {
@@ -218,7 +280,7 @@
                       class="room-primary room-primary--wood"
                       type="button"
                       (click)="enterGame()"
-                      [disabled]="busy"
+                      [disabled]="busy || skinSaving"
                     >
                       {{ room.phase === 'finished' ? 'VIEW RESULT' : 'ENTER GAME' }}
                       <b aria-hidden="true">↗</b>
@@ -245,7 +307,31 @@
       }
     </section>
 
+    <!-- Keluar ada di meja, jauh dari tombol Start: aksi merusak tidak bersebelahan dengan aksi utama. -->
     <footer class="room-footer">
+      @if (room && (room.phase === 'lobby' || room.phase === 'finished')) {
+        <button
+          class="danger-button room-leave"
+          type="button"
+          (click)="leaveRoom()"
+          [disabled]="busy || skinSaving"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11 13.5 8l-3-3M13.5 8H6"
+            />
+          </svg>
+          Leave room
+        </button>
+      }
       <button
         class="desk-chip room-guide-trigger"
         type="button"
@@ -272,7 +358,12 @@
 </main>
 
 @if (helpOpen) {
-  <div class="room-guide-layer" (click)="closeHelp()">
+  <div
+    class="room-guide-layer"
+    animate.enter="room-guide-enter"
+    animate.leave="room-guide-leave"
+    (click)="closeHelp()"
+  >
     <section
       #helpDialog
       class="room-guide-dialog"

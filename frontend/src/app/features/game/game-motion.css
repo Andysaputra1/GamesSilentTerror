@@ -59,155 +59,180 @@
     transform: translateY(-12px) scale(0.98);
   }
 }
-@keyframes transisi-fase {
-  0% {
-    opacity: 0;
-  }
-  25%,
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+/* Keyframes yang dipakai stylesheet game lain (cap, naik, dll.) ada di styles.css
+   (GERAK BERSAMA): Angular memberi awalan per file, jadi di sini tidak terlihat dari file lain. */
+
+/* ---------- Tirai fase: ikon dan teks menyusul papan yang turun ---------- */
+.transition-card {
+  transform-origin: 50% 0;
 }
-@keyframes kartu-transisi {
-  0% {
-    transform: translateY(14px) scale(0.94) rotate(-2deg);
-  }
-  30%,
-  100% {
-    transform: none;
-  }
+.transition-icon {
+  animation: ikon-muncul 520ms var(--ease-pop) 300ms both;
 }
-@keyframes cap {
-  0% {
-    opacity: 0;
-    transform: scale(2.2);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+.transition-card h2,
+.transition-card p {
+  animation: teks-naik 420ms var(--ease-out) 380ms both;
 }
-@keyframes muncul {
-  0% {
-    transform: scale(0) rotate(-40deg);
-  }
-  70% {
-    transform: scale(1.25) rotate(8deg);
-  }
-  100% {
-    transform: scale(1) rotate(0);
-  }
+.transition-card p {
+  animation-delay: 480ms;
 }
-@keyframes guncang-a {
-  0%,
-  100% {
-    transform: none;
-  }
-  30% {
-    transform: scale(1.05) rotate(-2deg);
-  }
-  60% {
-    transform: scale(0.98) rotate(1.5deg);
-  }
-}
-@keyframes guncang-b {
-  0%,
-  100% {
-    transform: none;
-  }
-  30% {
-    transform: scale(1.05) rotate(2deg);
-  }
-  60% {
-    transform: scale(0.98) rotate(-1.5deg);
-  }
-}
-@keyframes panas {
-  from {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes denyut-timer {
-  50% {
-    transform: scale(1.18);
-  }
-}
-@keyframes masuk {
+@keyframes ikon-muncul {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: scale(0.4) rotate(-25deg);
   }
 }
-@keyframes panggung {
+@keyframes teks-naik {
   from {
     opacity: 0;
-  }
-}
-@keyframes zoom {
-  0% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@keyframes lompat {
-  0% {
-    opacity: 0;
-    transform: translateY(20px) scale(0.6);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes naik {
-  from {
-    opacity: 0;
-    transform: translateY(40px);
-  }
-}
-@keyframes hitung-akhir {
-  0% {
-    opacity: 0;
-    transform: scale(1.35);
-  }
-  20% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0.6;
-    transform: scale(0.94);
-  }
-}
-@keyframes tirai {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes sorot {
-  50% {
-    box-shadow: 0 0 0 12px rgb(232 192 115 / 0.35);
+    transform: translateY(10px);
   }
 }
 
-@keyframes konfeti {
+/* ---------- Papan fase HUD: berayun di pakunya saat fase baru tampil (sesudah tirai hilang) ---------- */
+.phase-sign {
+  transform-origin: 50% -30%;
+  animation: papan-ayun 1100ms both;
+}
+@keyframes papan-ayun {
   0% {
+    opacity: 0;
+    transform: translateY(-40%) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  30% {
     opacity: 1;
-    transform: translateY(0) rotate(0deg);
+    transform: rotate(4deg);
+    animation-timing-function: ease-in-out;
+  }
+  52% {
+    transform: rotate(-2.2deg);
+    animation-timing-function: ease-in-out;
+  }
+  74% {
+    transform: rotate(0.9deg);
+    animation-timing-function: ease-in-out;
   }
   100% {
+    transform: none;
+  }
+}
+.round-flow li {
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    transform 300ms var(--ease-pop);
+}
+.round-flow li.current {
+  transform: scale(1.08);
+}
+
+/* ---------- Eksekusi / keluar: dipasang sesudah tirai hilang (Game.justEliminated) ---------- */
+/* Potret memudar ke abu-abu, cap "Dieksekusi" dihantam, lalu kartu bergetar karena hantamannya. */
+.player-card.gugur-baru .portrait {
+  animation: jadi-abu 900ms ease-out both;
+}
+.player-card.gugur-baru .stamp-dead {
+  animation: cap 450ms var(--ease-stamp) 450ms both;
+}
+.player-card.gugur-baru .player {
+  animation: guncang-a 500ms ease 800ms;
+}
+@keyframes jadi-abu {
+  from {
+    filter: none;
+  }
+}
+
+/* ---------- Chat: pesan meluncur dari sisi pengirimnya (animate.enter, sekali per pesan) ---------- */
+.message.pesan-masuk {
+  animation: pesan-kiri 260ms var(--ease-out) both;
+}
+.message.self.pesan-masuk {
+  animation-name: pesan-kanan;
+}
+@keyframes pesan-kiri {
+  from {
     opacity: 0;
-    transform: translateY(100vh) rotate(620deg);
+    transform: translateX(-14px) scale(0.97);
+  }
+}
+@keyframes pesan-kanan {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.97);
+  }
+}
+
+/* ---------- Modal: latar meredup, kertas diletakkan di meja; menutup lebih cepat ---------- */
+/* Durasi latar = durasi kertas, karena animate.enter/leave hanya menunggu animasi elemen latar. */
+.modal-enter {
+  animation: latar-masuk 280ms var(--ease-out) both;
+}
+.modal-enter > .paper {
+  animation: kertas-masuk 280ms var(--ease-out) both;
+}
+.modal-leave {
+  animation: latar-keluar 160ms var(--ease-out) both;
+}
+.modal-leave > .paper {
+  animation: kertas-keluar 160ms var(--ease-out) both;
+}
+@keyframes latar-masuk {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes latar-keluar {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes kertas-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96) rotate(-0.6deg);
+  }
+}
+@keyframes kertas-keluar {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* ---------- Tekan: tombol dan kartu mengempis saat ditekan, memantul saat dilepas ---------- */
+.wood-button,
+.send-button,
+.round-button,
+.mobile-tabs button {
+  transition:
+    transform 220ms var(--ease-pop),
+    filter 180ms ease,
+    background-color 160ms ease;
+}
+.wood-button:active:not(:disabled),
+.send-button:active:not(:disabled),
+.round-button:active,
+.mobile-tabs button:active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+/* Kartu pilihan tetap terangkat walau sedang di-hover (dulu aturan hover menimpanya). */
+.player.chosen:not(:disabled) {
+  transform: translateY(-0.35em) scale(1.03);
+}
+.player:not(:disabled):active {
+  transform: translateY(-0.1em) scale(0.96);
+  transition-duration: 90ms;
+}
+/* Layar sentuh: hover "lengket" sesudah diketuk, jadi efek angkat hanya untuk mouse. */
+@media (hover: none) {
+  .wood-button:hover:not(:disabled),
+  .player:not(:disabled):not(.chosen):hover {
+    transform: none;
   }
 }
 
@@ -232,6 +257,12 @@
 @media (max-width: 1099px) {
   .match-grid {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+  }
+  /* Ganti tab sering dilakukan: panel langsung muncul singkat tanpa jeda masuk ala desktop. */
+  .side-panel,
+  .table-panel,
+  .chat-panel {
+    animation: panel-tab 200ms var(--ease-out) both;
   }
   .side-panel {
     display: none;
@@ -496,6 +527,13 @@
   }
 }
 
+/* HP sempit: papan cukup ikon + nama fase; "Ronde n" terlihat di tirai pergantian fase. */
+@media (max-width: 440px) {
+  .phase-round {
+    display: none;
+  }
+}
+
 /* Layar laptop pendek / tablet landscape: pertahankan action dan HUD tanpa
    mengecilkan touch target. Konten variabel tetap memakai scroll panel lokal. */
 @media (max-height: 760px) and (min-width: 760px) {
@@ -598,8 +636,25 @@
   .chat-jump,
   .final-count b,
   .reveal-nudge,
-  .nudge-card {
+  .nudge-card,
+  .transition-icon,
+  .transition-card h2,
+  .transition-card p,
+  .phase-sign,
+  .player-card.gugur-baru .portrait,
+  .player-card.gugur-baru .stamp-dead,
+  .player-card.gugur-baru .player,
+  .message.pesan-masuk,
+  .modal-enter > .paper,
+  .modal-leave > .paper {
     animation: none !important;
+  }
+  .wood-button,
+  .send-button,
+  .round-button,
+  .mobile-tabs button,
+  .round-flow li {
+    transition: none;
   }
   .phase-transition {
     opacity: 1;

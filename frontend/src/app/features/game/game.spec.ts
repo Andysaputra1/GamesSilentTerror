@@ -756,6 +756,22 @@ describe('Game', () => {
     expect(component.transition?.title).toContain('Malam');
   });
 
+  // LANGIT: matahari terbenam saat malam lalu terbit lagi saat pagi, selalu searah jarum jam.
+  it('turns the sky clockwise from the previous phase', () => {
+    const state = snapshot();
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    component.code = 'ABC123';
+    component.refresh();
+    request.mockReturnValue(of({ ...state, game: { ...state.game, phase: 'night' } }));
+    component.refresh();
+    expect(component.transition?.sky).toEqual({ from: 0, to: 180, dusk: [0, 0], night: [0, 1] });
+    expect(render().querySelector('.phase-transition .sky-window')).not.toBeNull();
+    request.mockReturnValue(of({ ...state, game: { ...state.game, phase: 'day' } }));
+    component.refresh();
+    expect(component.transition?.sky).toEqual({ from: 180, to: 360, dusk: [0, 0], night: [1, 0] });
+    expect(component.transition?.duration).toBe(2600);
+  });
+
   // HASIL: ucapan selamat dan daftar pemenang dari role yang dibuka setelah selesai.
   it('congratulates the winning team', () => {
     component.game = snapshot().game;
@@ -1489,9 +1505,15 @@ describe('Game', () => {
     request.mockReturnValue(of(next));
     component.refresh();
     expect(component.transition).toEqual(
-      expect.objectContaining({ phase: 'night', subtitle: verdict }),
+      expect.objectContaining({
+        phase: 'night',
+        subtitle: verdict,
+        label: 'Hasil Tribunal',
+        duration: 3400,
+      }),
     );
     expect(render().querySelector('.phase-transition')?.textContent).toContain(verdict);
+    expect(render().querySelector('.transition-label')?.textContent).toContain('Hasil Tribunal');
   });
 
   // HASIL MALAM: tirai pagi membawa pengumuman server (korban Hostage atau tidak ada yang disandera).
@@ -1516,7 +1538,10 @@ describe('Game', () => {
       next.game.events = [event, `Ronde ${next.game.round}: diskusi siang dimulai.`];
       request.mockReturnValue(of(next));
       component.refresh();
-      expect(component.transition).toEqual(expect.objectContaining({ phase: 'day', subtitle }));
+      expect(component.transition).toEqual(
+        expect.objectContaining({ phase: 'day', subtitle, label: 'Hasil malam', duration: 3400 }),
+      );
+      expect(render().querySelector('.transition-label')?.textContent).toContain('Hasil malam');
       // Malam berikutnya, lalu pagi lagi dengan hasil lain.
       state.game.round = next.game.round;
       request.mockReturnValue(of(state));

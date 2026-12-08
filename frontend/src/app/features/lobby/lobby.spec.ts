@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, Subject } from 'rxjs';
 import { Room, RoomService } from '../../core/room.service';
 
@@ -20,7 +21,7 @@ describe('Lobby', () => {
     sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Lobby],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Lobby);
@@ -28,6 +29,7 @@ describe('Lobby', () => {
     await fixture.whenStable();
   });
   afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -71,21 +73,27 @@ describe('Lobby', () => {
     expect(component.durations).toEqual({ day: 14, night: 10, tribunal: 10 });
   });
 
-  // Tombol bot di bawah daftar: jumlah dan batas, nonaktif bila kursi penuh, sudah 5, atau sudah 0.
-  it('shows the bot count and disables bot buttons at the limits', () => {
+  // Grid kursi: satu kartu per kursi. Kursi kosong pertama jadi tombol tambah bot untuk host, hanya bot
+  // terakhir yang punya tombol keluarkan, dan keduanya hilang di batas (kursi penuh, 5 bot, 0 bot).
+  it('shows a seat grid with add/remove bot buttons only within the limits', () => {
     const humans = ['host', 'b', 'c', 'd'].map((name) => ({
       ...member(name),
       label: `Nama ${name}`,
     }));
     component.username = 'host';
+    const root = (): HTMLElement => fixture.nativeElement;
     const tampilkan = (room: Partial<Room>) => {
       component.room = { ...component.room!, ...room };
       fixture.componentRef.changeDetectorRef.markForCheck();
       fixture.detectChanges();
-      const [kurangi, tambah] = Array.from(
-        fixture.nativeElement.querySelectorAll('.room-bot-buttons button'),
-      ) as HTMLButtonElement[];
-      return { kurangi: kurangi.disabled, tambah: tambah.disabled };
+      return {
+        kursi: root().querySelectorAll('.room-roster .seat').length,
+        kosong: root().querySelectorAll('.seat--empty').length,
+        tambah: root().querySelectorAll('.seat__add').length,
+        kurangi: Array.from(root().querySelectorAll('.seat__remove')).map((tombol) =>
+          tombol.getAttribute('aria-label'),
+        ),
+      };
     };
     component.room = {
       code: 'ABC123',
@@ -97,24 +105,43 @@ describe('Lobby', () => {
       phase: 'lobby',
       capacity: 4,
     };
-    // Kursi penuh manusia dan belum ada bot: dua tombol mati.
-    expect(tampilkan({})).toEqual({ kurangi: true, tambah: true });
-    expect(fixture.nativeElement.textContent).toContain('Bot 0/5');
+    // Kursi penuh manusia dan belum ada bot: tidak ada tombol bot.
+    expect(tampilkan({})).toEqual({ kursi: 4, kosong: 0, tambah: 0, kurangi: [] });
+    expect(root().textContent).toContain('Bot 0/5');
+    expect(root().querySelector('.seat--you .seat__tag')?.textContent).toBe('You');
+    expect(root().querySelector('.seat--you .seat__portrait img')?.getAttribute('src')).toContain(
+      'skin_dexter.png',
+    );
     expect(component.ownerLabel).toBe('Nama host');
-    // Masih ada kursi: tambah hidup, kurangi mati karena belum ada bot.
+    // Masih ada kursi: satu tombol tambah di kursi kosong pertama, belum ada yang bisa dikeluarkan.
     expect(tampilkan({ members: humans.slice(0, 1), capacity: 10 })).toEqual({
-      kurangi: true,
-      tambah: false,
+      kursi: 10,
+      kosong: 9,
+      tambah: 1,
+      kurangi: [],
     });
-    // Sudah 5 bot walau kursi masih kosong: hanya kurangi yang hidup.
+    expect(component.kolomKursi).toBe(4);
+    // Sudah 5 bot walau kursi masih kosong: tambah hilang, hanya bot terakhir yang bisa dikeluarkan.
     const limaBot = ['NOX', 'ECHO', 'VEIL', 'RAVEN', 'ASH'];
-    expect(tampilkan({ bots: limaBot, bot_count: 5 })).toEqual({ kurangi: false, tambah: true });
-    expect(fixture.nativeElement.textContent).toContain('Bot 5/5');
-    expect(fixture.nativeElement.textContent).toContain('NOX, ECHO, VEIL, RAVEN, ASH');
-    // Anggota selain host melihat jumlahnya, tetapi tombolnya mati.
+    expect(tampilkan({ bots: limaBot, bot_count: 5 })).toEqual({
+      kursi: 10,
+      kosong: 4,
+      tambah: 0,
+      kurangi: ['Keluarkan bot ASH'],
+    });
+    expect(root().textContent).toContain('Bot 5/5');
+    const tombolKeluarkan = root().querySelector('.seat__remove') as HTMLButtonElement;
+    expect(tombolKeluarkan.closest('.seat')?.textContent).toContain('ASH');
+    // Anggota selain host melihat bot di kursinya, tetapi tanpa tombol.
     component.username = 'b';
-    expect(tampilkan({ bots: ['NOX'], bot_count: 1 })).toEqual({ kurangi: true, tambah: true });
-    expect(fixture.nativeElement.textContent).toContain('Bot 1/5');
+    expect(tampilkan({ bots: ['NOX'], bot_count: 1 })).toEqual({
+      kursi: 10,
+      kosong: 8,
+      tambah: 0,
+      kurangi: [],
+    });
+    expect(root().textContent).toContain('Bot 1/5');
+    expect(root().textContent).toContain('Bot diatur oleh host.');
   });
 
   it('renders the capacity of the restored room', () => {
@@ -296,6 +323,153 @@ describe('Lobby', () => {
     expect(request).toHaveBeenCalledWith('GET', '/ABC123', undefined);
     hidden.mockRestore();
     lobby.destroy();
+    vi.useRealTimers();
+  });
+
+  // LEMARI SKIN: pilihan langsung tampil di kursimu, beberapa pilihan beruntun disimpan sekali, dan
+  // snapshot polling yang dimulai sebelum memilih tidak mengembalikan avatar lama.
+  it('wears the picked skin at once and saves only the last pick after the pause', () => {
+    vi.useFakeTimers();
+    localStorage.setItem('shadow_heist_access_token', 'token-a');
+    localStorage.setItem(
+      'shadow_heist_user',
+      JSON.stringify({ username: 'alice', skinId: 'dexter' }),
+    );
+    component.username = 'alice';
+    const room: Room = {
+      code: 'ABC123',
+      owner: 'alice',
+      members: [member('bob'), member('alice')],
+      bots: ['NOX', 'ECHO'],
+      phase: 'lobby',
+    };
+    component.room = room;
+    const polling = new Subject<Room>();
+    const rooms = vi.spyOn(TestBed.inject(RoomService), 'request').mockReturnValue(polling);
+    (
+      component as unknown as {
+        kirimPermintaanRoom: (m: string, p: string, b?: unknown, latar?: boolean) => void;
+      }
+    ).kirimPermintaanRoom('GET', '/ABC123', undefined, true);
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const hanger = (skin: string) => root.querySelector(`#wardrobe-${skin}`) as HTMLButtonElement;
+    const mySeatSkin = () =>
+      root.querySelectorAll('.seat__portrait img')[1]?.getAttribute('src') ?? '';
+
+    expect(root.querySelectorAll('.wardrobe-hanger').length).toBe(6);
+    expect(root.querySelector('[role="radio"][aria-checked="true"]')?.id).toBe('wardrobe-dexter');
+
+    hanger('sadie').click();
+    fixture.detectChanges();
+    expect(mySeatSkin()).toContain('skin_sadie.png');
+    expect(root.querySelectorAll('.seat__portrait img')[0].getAttribute('src')).toContain(
+      'skin_dexter.png',
+    );
+    expect(root.querySelector('.wardrobe-figure__skin')?.getAttribute('src')).toContain('sadie');
+    expect(root.querySelector('.wardrobe-hint')?.textContent).toContain('Menyimpan');
+    expect((root.querySelector('.room-primary') as HTMLButtonElement).disabled).toBe(true);
+
+    hanger('kiera').click();
+    root
+      .querySelector('.wardrobe-rack')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(root.querySelector('[role="radio"][aria-checked="true"]')?.id).toBe('wardrobe-eloise');
+    expect(document.activeElement?.id).toBe('wardrobe-eloise');
+
+    const http = TestBed.inject(HttpTestingController);
+    http.expectNone((request) => request.url.endsWith('/api/auth/skin'));
+    vi.advanceTimersByTime(450);
+    component.startGame();
+    expect(rooms).toHaveBeenCalledTimes(1);
+    const save = http.expectOne((request) => request.url.endsWith('/api/auth/skin'));
+    expect(save.request.method).toBe('PUT');
+    expect(save.request.body).toEqual({ skin_id: 'eloise' });
+    expect(save.request.headers.get('Authorization')).toBe('Bearer token-a');
+    save.flush({ skin_id: 'eloise' });
+    polling.next(room);
+    polling.complete();
+    fixture.detectChanges();
+
+    expect(component.room?.members.map((anggota) => anggota.skin_id)).toEqual([
+      'dexter',
+      'eloise',
+    ]);
+    expect(mySeatSkin()).toContain('skin_eloise.png');
+    expect((root.querySelector('.room-primary') as HTMLButtonElement).disabled).toBe(false);
+    expect(JSON.parse(localStorage.getItem('shadow_heist_user')!).skinId).toBe('eloise');
+    expect(
+      JSON.parse(sessionStorage.getItem('shadow_heist_room_snapshot')!).members[1].skin_id,
+    ).toBe('eloise');
+
+    // Pertandingan berjalan: lemari terkunci dan pilihan tidak dikirim.
+    component.room = { ...component.room!, phase: 'day' };
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(hanger('jenny').disabled).toBe(true);
+    expect(root.querySelector('.wardrobe-hint')?.textContent).toContain('Terkunci');
+    component.pilihSkin('jenny');
+    vi.advanceTimersByTime(450);
+    http.expectNone((request) => request.url.endsWith('/api/auth/skin'));
+    vi.useRealTimers();
+  });
+
+  it('puts the saved skin back and shows a retry note when saving fails', () => {
+    vi.useFakeTimers();
+    localStorage.setItem('shadow_heist_access_token', 'token-a');
+    localStorage.setItem(
+      'shadow_heist_user',
+      JSON.stringify({ username: 'alice', skinId: 'dexter' }),
+    );
+    component.username = 'alice';
+    component.room = {
+      code: 'ABC123',
+      owner: 'alice',
+      members: [member('alice')],
+      bots: [],
+      phase: 'lobby',
+    };
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#wardrobe-jenny') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(450);
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.url.endsWith('/api/auth/skin'))
+      .flush({ detail: 'Server unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    expect(component.room!.members[0].skin_id).toBe('dexter');
+    expect(component.skinSaving).toBe(false);
+    expect(JSON.parse(localStorage.getItem('shadow_heist_user')!).skinId).toBe('dexter');
+    expect(fixture.nativeElement.querySelector('.wardrobe-hint--error').textContent).toContain(
+      'Coba lagi',
+    );
+    vi.useRealTimers();
+  });
+
+  // Pindah halaman sebelum jeda simpan habis tetap mengirim pilihan terakhir.
+  it('still saves the last pick when the room page closes during the pause', () => {
+    vi.useFakeTimers();
+    localStorage.setItem('shadow_heist_access_token', 'token-a');
+    component.username = 'alice';
+    component.room = {
+      code: 'ABC123',
+      owner: 'alice',
+      members: [member('alice')],
+      bots: [],
+      phase: 'lobby',
+    };
+    component.pilihSkin('arthur');
+    fixture.destroy();
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.url.endsWith('/api/auth/skin'))
+      .flush({ skin_id: 'arthur' });
+    vi.advanceTimersByTime(450);
+    TestBed.inject(HttpTestingController).expectNone((request) =>
+      request.url.endsWith('/api/auth/skin'),
+    );
     vi.useRealTimers();
   });
 });

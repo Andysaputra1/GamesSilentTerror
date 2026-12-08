@@ -54,6 +54,43 @@
 .match-shell::after {
   background: radial-gradient(ellipse 80% 75% at 50% 50%, transparent 55%, rgb(120 16 10 / 0.55));
 }
+.match-shell.day::before {
+  z-index: 0;
+  opacity: 1;
+  background:
+    radial-gradient(ellipse 18% 68% at 50% -12%, rgb(255 226 163 / 0.28), transparent 75%),
+    radial-gradient(ellipse 38% 95% at 50% 0%, rgb(255 236 194 / 0.13), transparent 76%);
+  mix-blend-mode: screen;
+  transition: opacity 1.6s ease;
+}
+.match-shell.day > * {
+  position: relative;
+  z-index: 1;
+}
+.match-shell.tribunal::before {
+  z-index: 0;
+  opacity: 1;
+  background: radial-gradient(ellipse 78% 68% at 50% 48%, rgb(105 18 12 / 0.13), rgb(45 6 5 / 0.34));
+}
+.match-shell.tribunal > * {
+  position: relative;
+  z-index: 1;
+}
+/* Overlay transisi adalah lapisan layar penuh, bukan item flex dalam layout meja. */
+.match-shell > .phase-transition {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+}
+.match-shell.threatened {
+  animation: threatened-tremble 180ms linear infinite;
+}
+@keyframes threatened-tremble {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -1px 0.5px; }
+  50% { translate: 0.7px -0.4px; }
+  75% { translate: -0.5px -0.3px; }
+}
 .match-shell.night::before,
 .match-shell.tribunal::after {
   opacity: 1;
@@ -61,6 +98,9 @@
 .match-shell.night .side-panel,
 .match-shell.night .chat-panel {
   filter: brightness(0.72) saturate(0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-shell.threatened { animation: none; }
 }
 .side-panel,
 .chat-panel,
@@ -522,4 +562,12 @@ textarea:focus-visible {
 }
 .role-help {
   color: #5b3a22;
+}
+
+/* Keyframes khusus file ini (Angular memberi awalan @keyframes per file; yang dipakai lintas
+   file ada di styles.css bagian GERAK BERSAMA). */
+@keyframes denyut-timer {
+  50% {
+    transform: scale(1.18);
+  }
 }
