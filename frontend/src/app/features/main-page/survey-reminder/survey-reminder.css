@@ -1,126 +1,103 @@
-/* Catatan kertas bergaris yang disematkan paku payung di atas binder; pop-up memakai kertas yang sama
-   dengan layar kuesioner di akhir game. */
+/* Notifikasi survei menempel di bawah menu profil. */
 :host {
-  position: relative;
+  position: absolute;
+  z-index: 8;
+  top: clamp(92px, 10vh, 140px);
+  right: max(16px, calc((100% - 1700px) / 2 + 12px));
   display: block;
-  flex: none;
+  width: min(360px, 31vw);
 }
 
-/* z-index di catatannya, bukan di :host: stacking context di :host mengurung pop-up survei
-   di bawah header Main, sehingga papan nama dan profil menimpa pop-up. */
+/* Tiap pengingat menjadi toast mandiri di bawah menu profil. */
+.reminder-stack {
+  display: grid;
+  gap: 8px;
+}
+
 .reminder {
   position: relative;
-  z-index: 5;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px 18px;
-  width: min(780px, 100%);
-  margin: 2px auto clamp(8px, 1.4vh, 14px);
-  padding: 12px 44px 12px 18px;
-  border: 1px solid #d9c49b;
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 27px, rgb(122 86 50 / 0.08) 27px 28px), #f6e7c8;
-  box-shadow:
-    0 10px 24px rgb(14 6 2 / 0.45),
-    inset 0 0 26px rgb(150 105 55 / 0.2);
-  color: #422719;
-  transform: rotate(-0.4deg);
-  animation: reminder-drop 320ms ease-out;
-}
-
-/* paku payung */
-.reminder::before {
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  content: '';
-  background: radial-gradient(circle at 35% 30%, #f4a08f 0 18%, #b3261e 52%, #5a0f0a 100%);
-  box-shadow: 0 3px 3px rgb(0 0 0 / 0.4);
-  transform: translateX(-50%);
-}
-
-.reminder__intro {
-  display: flex;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 11px 42px 11px 12px;
+  border: 1px solid rgb(232 205 158 / 0.8);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff4db, #f0ddb7);
+  box-shadow:
+    0 12px 30px rgb(14 6 2 / 0.42),
+    inset 0 1px rgb(255 255 255 / 0.7);
+  color: #422719;
+  animation: reminder-drop 240ms ease-out;
 }
 
 .reminder__icon {
-  font-size: 28px;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #754122;
+  color: #fff0d2;
+  font-size: 17px;
   line-height: 1;
 }
 
-.reminder h2 {
-  margin: 0;
-  font: 800 19px/1.1 var(--font-display);
-  color: #5b311b;
-  white-space: nowrap;
+@media (max-width: 1100px) {
+  :host {
+    right: 12px;
+    width: min(360px, 40vw);
+  }
 }
 
-.reminder__intro p {
-  margin: 2px 0 0;
-  font: 15px/1.2 var(--font-hand);
-  color: #7a5230;
+@media (max-width: 640px) {
+  :host {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    margin: 2px 0 10px;
+    transform: none;
+  }
 }
 
-.reminder__list {
-  max-height: 92px;
-  margin: 0;
-  padding: 0 6px 0 0;
-  overflow-y: auto;
-  list-style: none;
-  scrollbar-color: #b08a5c transparent;
-  scrollbar-width: thin;
-}
-
-.reminder__list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 0;
-  border-bottom: 1px dashed rgb(139 90 43 / 0.4);
-}
-
-.reminder__list li:last-child {
-  border-bottom: 0;
-}
-
-.reminder__list p {
+.reminder__details {
   min-width: 0;
   margin: 0;
-  font: 17px/1.2 var(--font-hand);
+  font: 14px/1.2 var(--font-body);
 }
 
-.reminder__list b {
-  font: 800 15px var(--font-display);
+.reminder__details b {
+  display: block;
+  font: 800 14px/1.15 var(--font-display);
   letter-spacing: 0.06em;
   color: #8c3f2b;
 }
 
-.reminder__list small {
+.reminder__details small {
   display: block;
-  font-size: 13px;
+  margin-top: 2px;
+  font: 12px/1.2 var(--font-body);
   color: #7a5230;
 }
 
 .reminder__fill {
   flex: none;
-  padding: 7px 16px 8px;
+  width: clamp(96px, 9vw, 120px);
+  aspect-ratio: 1354 / 673;
+  padding: 0;
   border: 0;
+  border-radius: 0;
   background: url('/assets/buttons/btn-leather.png') center / 100% 100% no-repeat;
   color: #fff0d2;
-  font: 800 13px/1 var(--font-display);
+  font: 800 12px/1 var(--font-display);
   letter-spacing: 0.02em;
   text-shadow: 0 2px 1px #281108;
   cursor: pointer;
   filter: drop-shadow(0 2px 3px rgb(39 14 4 / 0.35));
-  transition: transform 160ms ease;
+  transition: filter 160ms ease, transform 160ms ease;
 }
 
 .reminder__fill:hover {
@@ -129,12 +106,12 @@
 
 .reminder__close {
   position: absolute;
-  top: 6px;
-  right: 8px;
+  top: 50%;
+  right: 7px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0 0 2px;
   border: 1px solid rgb(74 38 17 / 0.45);
   border-radius: 50%;
@@ -142,6 +119,7 @@
   color: #4b2c18;
   font: 700 20px/1 var(--font-body);
   cursor: pointer;
+  transform: translateY(-50%);
 }
 
 .reminder__close:hover {
@@ -279,27 +257,19 @@
   }
 
   .reminder__close {
-    top: 2px;
-    right: 2px;
+    top: 50%;
+    right: 1px;
     width: 40px;
     height: 40px;
+    transform: translateY(-50%);
   }
 }
 
 @media (max-width: 640px) {
   .reminder {
-    grid-template-columns: 1fr;
-    margin-bottom: 12px;
     padding: 12px 14px;
   }
 
-  .reminder__intro {
-    padding-right: 34px;
-  }
-
-  .reminder__list {
-    max-height: 132px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

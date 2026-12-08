@@ -252,8 +252,10 @@ def participant(
 def pending_surveys(database: Session, username: str, limit: int = 20) -> list[dict]:
     daftar_baris = database.execute(
         text("""
-        SELECT p.match_id, p.room_code, p.role, p.team, p.outcome, p.finished_at
+        SELECT p.match_id, p.room_code, COALESCE(a.display_name, p.username) AS display_name,
+               p.role, p.team, p.outcome, p.finished_at
         FROM match_participants p
+        LEFT JOIN user_accounts a ON a.username = p.username
         WHERE p.username = :username AND NOT EXISTS (
             SELECT 1 FROM survey_responses r WHERE r.match_id = p.match_id AND r.username = p.username
         )
