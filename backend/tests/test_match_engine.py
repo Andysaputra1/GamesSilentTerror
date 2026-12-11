@@ -47,6 +47,7 @@ class EngineTests(unittest.TestCase):
         self.game.round = 25
         self.game.phase = "tribunal"
         self.game.vote("spy", "hitman")
+        self.game.vote("stalker", "hitman")
         self.game.tick(self.game.deadline)
         self.assertEqual(self.game.winner, "civilians")
 
@@ -558,7 +559,7 @@ class SyndicateTests(unittest.TestCase):
         self.assertEqual(remaining(), 3)
         for executed, expected in (("civilian2", 3), ("hitman2", 2)):
             self.game.phase = "tribunal"
-            self.game.votes = {"spy": executed}
+            self.game.votes = {"spy": executed, "stalker": executed}  # minimal 2 suara
             self.game.resolve_votes()
             self.assertEqual(
                 self.game.events[-1],
@@ -591,6 +592,7 @@ class SyndicateTests(unittest.TestCase):
         self.assertIsNone(game.snapshot("spy")["hitman_remaining"])
         game.phase = "tribunal"
         game.vote("spy", "civilian")
+        game.vote("stalker", "civilian")
         game.resolve_votes()
         self.assertEqual(
             game.events[-1],
@@ -602,7 +604,7 @@ class SyndicateTests(unittest.TestCase):
         self.game.players["hitman2"].alive = False
         self.game.players["hitman3"].alive = False
         self.game.phase = "tribunal"
-        self.game.votes = {"spy": "hitman"}
+        self.game.votes = {"spy": "hitman", "stalker": "hitman"}
         self.game.resolve_votes()
         # Permainan langsung selesai dan semua role dibuka, jadi tidak ada kalimat "dirahasiakan".
         self.assertEqual(self.game.events[-2], "Tribunal mengeksekusi hitman. Hitman tersisa: 0.")
@@ -611,6 +613,7 @@ class SyndicateTests(unittest.TestCase):
     def test_game_continues_until_every_hitman_is_executed(self):
         self.game.phase = "tribunal"
         self.game.vote("spy", "hitman")
+        self.game.vote("stalker", "hitman")
         self.game.tick(self.game.deadline)
         self.assertIsNone(self.game.winner)
         self.game.players["hitman2"].alive = False
@@ -928,6 +931,7 @@ class DisplayNameTests(unittest.TestCase):
         match.phase = "tribunal"
         match.vote("NOX", match.username("Budi"))
         self.assertEqual(match.votes["NOX"], "budi")
+        match.vote("andy88", "budi")  # eksekusi butuh minimal 2 suara
         match.resolve_votes()
         self.assertTrue(any(e.startswith("Tribunal mengeksekusi Budi.") for e in match.events))
 

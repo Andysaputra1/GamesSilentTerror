@@ -66,6 +66,7 @@ class LeaveEngineTests(unittest.TestCase):
     def test_executed_player_is_not_marked_left_and_leave_changes_nothing(self):
         self.game.phase = "tribunal"
         self.game.vote("spy", "civilian")
+        self.game.vote("stalker", "civilian")
         self.game.tick(self.game.deadline)
         events = list(self.game.events)
         self.assertFalse(self.game.leave("civilian"))
@@ -193,6 +194,7 @@ class LeaveSyndicateTests(unittest.TestCase):
         self.game.leave("hitman2")
         self.game.phase = "tribunal"
         self.game.vote("spy", "hitman")
+        self.game.vote("stalker", "hitman")
         self.game.tick(self.game.deadline)
         self.assertEqual(self.game.winner, "civilians")
         self.assertEqual(self.game.events[-1], "Kubu warga menang. Semua Hitman tersingkir.")

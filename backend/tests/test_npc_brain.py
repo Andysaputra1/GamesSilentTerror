@@ -498,8 +498,8 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
             self.service.lantai[self.match.id],
             {"ECHO": ("offend", "ASH"), "NOX": ("defend", "ASH")},
         )
-        # Pemain melihat awan berpikir pada bot yang sedang menyusun kalimat.
-        berpikir = [p["name"] for p in self.match.snapshot("human")["players"] if p.get("thinking")]
+        # Pemain melihat bubble mengetik pada bot yang sedang menyusun kalimat.
+        berpikir = [p["name"] for p in self.match.snapshot("human")["players"] if p.get("typing")]
         self.assertEqual(berpikir, ["NOX"])
         # Chat bot lain yang masuk sesudah snapshot membatalkan rencana lama.
         self.service.lantai.clear()
@@ -550,9 +550,12 @@ class NPCServiceBrainTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(*list(self.service.tasks))
         langkah = {nama: o.langkah for nama, o in self.runtime.pertandingan[self.match.id].items()}
         self.assertEqual(langkah, {nama: 1 for nama in langkah})
-        # Langkah selesai → tahap O di kartu setiap bot (I dan L sudah dilewati).
-        tahap = {p["name"]: p.get("tahap") for p in self.match.snapshot("human")["players"]}
-        self.assertEqual({nama: tahap[nama] for nama in langkah}, {nama: "O" for nama in langkah})
+        # Langkah selesai → tahap O untuk setiap bot (I dan L sudah dilewati), terlihat di panel admin saja.
+        kartu = {k["nama"]: k["kartu"] for k in self.service.kondisi_bot(self.room.code)}
+        self.assertEqual({nama: kartu[nama] for nama in langkah}, {nama: "O" for nama in langkah})
+        # Snapshot pemain tidak membawa tahap: field yang hanya dimiliki bot akan membocorkan siapa bot.
+        for pemain in self.match.snapshot("human")["players"]:
+            self.assertNotIn("tahap", pemain)
 
     # Korban Hostage tidak bisa chat, vote, atau beraksi sampai pertandingan selesai: penjadwal melewatinya, snapshot
     # bot tidak diberikan, dan panel tidak menampilkan hitung mundur langkahnya.

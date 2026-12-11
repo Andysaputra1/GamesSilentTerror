@@ -77,6 +77,7 @@ class VictoryRulesTests(unittest.TestCase):
             self.game.players[name].hostage = True
         self.game.phase = "tribunal"
         self.game.vote("hitman", "spy")
+        self.game.vote("civilian3", "spy")
         self.game.tick(self.game.deadline)
         self.assertEqual(self.game.winner_reason, "vote_control")
 
@@ -85,6 +86,7 @@ class VictoryRulesTests(unittest.TestCase):
         self.game.players["civilian"].hostage = True
         self.game.phase = "tribunal"
         self.game.vote("stalker", "hitman")
+        self.game.vote("civilian2", "hitman")
         self.game.tick(self.game.deadline)
         self.assertEqual(self.game.winner, "civilians")
         for name in ["spy", "stalker", "civilian"]:
@@ -96,20 +98,25 @@ class VictoryRulesTests(unittest.TestCase):
         self.assertEqual(self.game.snapshot("hitman")["result"]["outcome"], "lost")
 
     def test_executing_last_free_civilian_can_give_hitman_victory(self):
+        # Dua Hitman: eksekusi butuh minimal 2 suara, dan semua warga lain sudah disandera.
+        self.game.players["civilian3"].role = "hitman"
         self.game.players["civilian2"].hostage = True
-        self.game.players["civilian3"].hostage = True
         self.game.players["spy"].hostage = True
         self.game.players["stalker"].hostage = True
         self.game.phase = "tribunal"
         self.game.vote("hitman", "civilian")
+        self.game.vote("civilian3", "civilian")
         self.game.tick(self.game.deadline)
         self.assertEqual(self.game.winner_reason, "all_survivors_hostage")
 
     def test_no_surviving_civilians_has_distinct_reason(self):
-        for name in ["spy", "stalker", "civilian2", "civilian3"]:
+        # Dua Hitman: eksekusi warga terakhir butuh minimal 2 suara.
+        self.game.players["civilian3"].role = "hitman"
+        for name in ["spy", "stalker", "civilian2"]:
             self.game.players[name].alive = False
         self.game.phase = "tribunal"
         self.game.vote("hitman", "civilian")
+        self.game.vote("civilian3", "civilian")
         self.game.tick(self.game.deadline)
         self.assertEqual(self.game.winner_reason, "no_civilians_alive")
         self.assertEqual(self.game.snapshot("hitman")["result"]["civilians_alive"], 0)
@@ -118,6 +125,7 @@ class VictoryRulesTests(unittest.TestCase):
         self.game.round = 25
         self.game.phase = "tribunal"
         self.game.vote("spy", "hitman")
+        self.game.vote("stalker", "hitman")
         self.game.tick(self.game.deadline)
         events = list(self.game.events)
         self.game.check_winner()

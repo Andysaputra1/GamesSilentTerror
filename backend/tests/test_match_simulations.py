@@ -27,11 +27,16 @@ class MatchSimulationTests(unittest.TestCase):
                             view = game.snapshot(name)
                             me = view["me"]
                             # Roster publik: nama dan hidup, plus tanda Hostage yang diumumkan (hanya bila benar).
+                            # Pemain manusia yang sudah mati melihat role semua pemain; yang hidup tidak pernah.
+                            kolom = {"name", "label", "alive", "skin_id"} | (
+                                set() if player.alive else {"role"}
+                            )
                             self.assertTrue(
                                 all(
-                                    set(p) - {"hostage", "hostage_round"}
-                                    == {"name", "label", "alive", "skin_id"}
+                                    set(p) - {"hostage", "hostage_round"} == kolom
                                     and p.get("hostage", False) == game.players[p["name"]].hostage
+                                    and p.get("role", game.players[p["name"]].role)
+                                    == game.players[p["name"]].role
                                     for p in view["players"]
                                 )
                             )

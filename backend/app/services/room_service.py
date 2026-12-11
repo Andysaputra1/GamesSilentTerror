@@ -424,8 +424,8 @@ class RoomService:
             room.match.tick()
             return {"room": self.snapshot(room), "game": room.match.snapshot(username)}
 
-    # SIAP: manusia menandai sudah membaca panduan. Tanda ini hanya ditampilkan sebagai jumlah yang setuju;
-    # jadwal mulai ronde 1 tetap mengikuti waktu baca, kesiapan AI, dan hitung mundur (Match._hitung_waktu_mulai).
+    # SIAP: manusia menandai sudah membaca panduan. Begitu semua manusia siap, hitung mundur ronde 1 maju ke
+    # 5 detik (setelah AI siap); lihat Match._hitung_waktu_mulai.
     @traced
     def ready(self, code, username, *, match_id):
         with self.lock:
@@ -473,7 +473,7 @@ class RoomService:
             pertandingan.skip_discussion(username)
             return self.state(code, username)
 
-    # SKIP TRIBUNAL: tersedia bila seluruh hak vote terkunci atau saat lima detik terakhir.
+    # SKIP TRIBUNAL: persetujuan manusia hidup; saat semua setuju, sisa waktu Tribunal dipotong ke 5 detik.
     @traced
     def skip_tribunal(self, code, username, *, match_id, round_number, phase):
         with self.lock:
@@ -629,7 +629,16 @@ class RoomService:
                 return True
             return False
 
-    # Bot mulai menyusun kalimat: pemain melihat awan berpikir di kartunya selama kalimat disusun.
+    # SEDANG MENGETIK (socket "typing"): tanpa database dan tanpa siaran; pemain lain melihatnya lewat snapshot.
+    # Diam-diam diabaikan bila room atau pertandingan tidak ada, atau pemain tidak boleh chat. Hasil: True bila ditandai.
+    def tandai_mengetik(self, code, username):
+        with self.lock:
+            room = self.rooms.get(str(code).strip().upper())
+            if not room or not room.match or username not in room.match.players:
+                return False
+            return room.match.tandai_mengetik(username)
+
+    # Bot mulai menyusun kalimat: pemain melihat bubble mengetik di kartunya selama kalimat disusun.
     def mulai_berpikir_bot(self, match, nama):
         with self.lock:
             match.bot_berpikir.add(nama)
@@ -653,7 +662,7 @@ class RoomService:
                 logger.warning("Chat bot %s tidak tersimpan; tidak disiarkan.", nama)
                 return None, None
             pesan = match.add_message(nama, teks)
-            # Kalimat sudah tampil; awan berpikir hilang bersama pesan.
+            # Kalimat sudah tampil; bubble mengetik hilang bersama pesan.
             match.bot_berpikir.discard(nama)
             return pesan, id_pesan
 
