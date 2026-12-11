@@ -8,17 +8,18 @@ import {
   ElementRef,
   HostListener,
   Inject,
+  inject,
   Injector,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
   ViewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize, fromEvent } from 'rxjs';
+import { filter, finalize, first, fromEvent } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import {
   GameMessage,
@@ -28,10 +29,12 @@ import {
   RoleComposition,
   SurveyStatus,
 } from '../../core/game.service';
+import { BootLoader } from '../../core/boot-loader';
 import { ProfileMenu } from '../../core/profile-menu';
-import { PhaseDurations } from '../../core/room.service';
+import { PhaseDurations, RoomService } from '../../core/room.service';
+import { saveRoomSession } from '../../shared/room-helpers';
 import { FullscreenPrompt } from '../../core/fullscreen-prompt';
-import { forgetRoom, STORAGE } from '../../core/storage';
+import { forgetRoom, sembunyikanPengingatSurvei, STORAGE } from '../../core/storage';
 import { JawabanSurvei, SurveyForm } from '../../core/survey-form/survey-form';
 import { RoleRevealCard } from '../../core/role-reveal-card/role-reveal-card';
 
@@ -51,6 +54,14 @@ const TAG_COLORS = [
 ];
 const ROLES = ['hitman', 'spy', 'stalker', 'civilian'];
 const ROLE_REVEAL_READ_MS = 3000;
+// Layar akhir: jeda sebelum Google Form dibuka otomatis.
+const JEDA_SURVEI_OTOMATIS = 10;
+// Eksekusi Tribunal butuh minimal sekian suara untuk tersangka teratas (MIN_EXECUTION_VOTES di backend).
+const MIN_SUARA_EKSEKUSI = 2;
+// Target vote khusus "Skip" (sama dengan SKIP_VOTE di match_engine.py): memilih tidak mengeksekusi siapa pun.
+const VOTE_SKIP = '__skip__';
+// Sinyal "sedang mengetik" ke server paling sering sekali per jeda ini; server menghapusnya sesudah 4 detik.
+const JEDA_SINYAL_MENGETIK = 2000;
 // Pesan saat socket chat gagal tersambung; dihapus lagi begitu socket tersambung.
 const PESAN_CHAT_TERPUTUS = 'Chat belum tersambung. Periksa koneksi atau kembali ke lobby.';
 // Jendela langit di tirai fase: sudut putar matahari/bulan. 0° siang (matahari di puncak), 60° sore
@@ -88,6 +99,7 @@ interface BusurLangit {
     './game-end.css',
     './game-result.css',
     './game-motion.css',
+    './game-side-actions.css',
   ],
 })
 export class Game implements OnInit, OnDestroy {
@@ -126,7 +138,10 @@ export class Game implements OnInit, OnDestroy {
   unread = 0;
   showRules = false;
   endView: 'reveal' | 'survey' | 'board' = 'reveal';
-  endRedirectSeconds = 5;
+  endRedirectSeconds = JEDA_SURVEI_OTOMATIS;
+  // Hitung mundur ke Google Form sedang berjalan (cincin di tombol survei).
+  endCountdownActive = false;
+  readonly endRedirectTotal = JEDA_SURVEI_OTOMATIS;
   durations: PhaseDurations | null = null;
   @ViewChild('messageList') private messageList?: ElementRef<HTMLElement>;
   // CHAT: pemain di dasar daftar ikut turun ke pesan baru; yang sedang membaca riwayat tidak ditarik.
@@ -139,18 +154,21 @@ export class Game implements OnInit, OnDestroy {
   private feltObserver?: ResizeObserver;
   private idPertandinganBerakhir = '';
   private endTimer?: ReturnType<typeof setTimeout>;
+  private readonly bootLoader = inject(BootLoader);
+  private readonly rooms = inject(RoomService);
+  // Permintaan "Main lagi" sedang berjalan: tombolnya dikunci agar tidak terkirim dua kali.
+  memintaMainLagi = false;
+  // Layar lebar (tiga kolom, >= 1100px): baki aksi di kolom kiri di bawah kartu role, bukan bilah di bawah papan.
+  aksiDiKiri = false;
   private endCountdownTimer?: ReturnType<typeof setInterval>;
   readonly phaseSteps = [
     { key: 'day', label: 'Diskusi', icon: '☀' },
     { key: 'tribunal', label: 'Tribunal', icon: '⚖' },
     { key: 'night', label: 'Malam', icon: '☾' },
   ];
-  // Huruf tahap langkah bot di kiri bawah kartu, untuk memantau bot benar-benar menerima dan mengolah input.
-  readonly tahapBot: Record<string, string> = {
-    I: 'Input diterima',
-    L: 'Logika berjalan',
-    O: 'Output/aksi selesai',
-  };
+  readonly voteSkip = VOTE_SKIP;
+  private fasePapanTerakhir = '';
+  private sinyalMengetikTerakhir = 0;
   readonly roleNames: Record<string, string> = {
     hitman: 'Hitman',
     spy: 'Spy',
@@ -238,7 +256,7 @@ export class Game implements OnInit, OnDestroy {
     },
     tribunal: {
       title: 'Tribunal dimulai',
-      subtitle: 'Pilih tersangka. Suara terbanyak tunggal dieksekusi.',
+      subtitle: `Pilih tersangka. Butuh minimal ${MIN_SUARA_EKSEKUSI} suara untuk eksekusi.`,
     },
     finished: { title: 'Permainan selesai', subtitle: 'Identitas semua pemain dibuka.' },
   };
@@ -456,26 +474,11 @@ export class Game implements OnInit, OnDestroy {
     );
   }
 
-  // Judul ucapan selamat: untuk pemenang pribadi atau untuk kubu yang menang.
-  get congratsTitle(): string {
-    if (!this.game?.winner) return '';
-    if (this.outcomeLabel === 'KAMU MENANG') return 'Selamat, kamu menang!';
-    if (this.game.winner === 'civilians') return 'Selamat untuk kubu warga!';
-    // Syndicate bisa menang walau salah satu Hitman sudah dieksekusi, jadi tidak disebut "lolos".
-    return this.winners.length > 1
-      ? 'Selamat untuk Syndicate!'
-      : 'Selamat untuk Hitman yang lolos!';
-  }
-
-  // Label singkat pemenang: role, penanda bot, dan penanda akun sendiri.
-  winnerLabel(player: MatchView['players'][number]): string {
-    return [
-      player.role?.toUpperCase(),
-      player.bot ? 'BOT' : '',
-      player.name === this.game?.me.name ? 'KAMU' : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  // Kubu yang kalah, tetap ditampilkan di layar akhir dengan role terbuka.
+  get losers(): MatchView['players'] {
+    if (!this.game?.winner) return [];
+    const winners = new Set(this.winners.map((player) => player.name));
+    return this.game.players.filter((player) => !winners.has(player.name));
   }
 
   readonly phaseShort: Record<string, string> = {
@@ -505,9 +508,11 @@ export class Game implements OnInit, OnDestroy {
     return 'Baca alibi. Amati siapa yang menjawab, bukan sekadar siapa yang diam.';
   }
 
-  // Judul tim pemenang di berkas hasil pertandingan.
-  get victoryTitle(): string {
-    return this.game?.winner === 'hitman' ? 'Hitman menang!' : 'Warga menang!';
+  // Judul layar akhir dari sisi pemain: kubunya (Hitman atau Warga) lalu menang atau kalah.
+  get verdictTitle(): string {
+    if (!this.game?.winner) return '';
+    const kubu = this.game.me.role === 'hitman' ? 'Hitman' : 'Warga';
+    return `${kubu} ${this.outcomeLabel === 'KAMU MENANG' ? 'menang' : 'kalah'}`;
   }
 
   // Urutan kursi pemain dari server; dipakai untuk karakter dan warna label, bukan untuk role.
@@ -547,14 +552,46 @@ export class Game implements OnInit, OnDestroy {
     return Math.min(1, votes / Math.max(2, Math.floor(alive / 2) + 1));
   }
 
-  // Suara terbanyak tunggal: pemain ini dieksekusi jika Tribunal berakhir sekarang.
+  // Terancam: tersangka teratas tunggal dengan minimal MIN_SUARA_EKSEKUSI suara, yaitu yang dieksekusi server
+  // (Match.resolve_votes) jika Tribunal berakhir sekarang. Satu suara saja atau seri tidak mengancam siapa pun.
   get leadingTarget(): string {
     const suaraMasuk = (this.game?.tribunal_votes ?? []).filter((item) => item.voters.length > 0);
-    if (suaraMasuk.reduce((jumlah, item) => jumlah + item.voters.length, 0) < 2) return '';
     if (!suaraMasuk.length) return '';
     const suaraTerbanyak = Math.max(...suaraMasuk.map((item) => item.voters.length));
+    // Satu suara dianggap skip; Skip yang menyamai atau melebihi tersangka teratas juga menahan eksekusi.
+    if (suaraTerbanyak < MIN_SUARA_EKSEKUSI || this.skipVoters.length >= suaraTerbanyak) return '';
     const targetTeratas = suaraMasuk.filter((item) => item.voters.length === suaraTerbanyak);
     return targetTeratas.length === 1 ? targetTeratas[0].target : '';
+  }
+
+  // Pemilih Skip di Tribunal (terbuka seperti vote biasa).
+  get skipVoters(): string[] {
+    return this.game?.tribunal_skip_votes ?? [];
+  }
+
+  // Nama pilihan vote untuk tombol: "Skip" untuk vote Skip, selain itu nama tampilan target.
+  namaPilihanVote(target: string | null | undefined): string {
+    return target === VOTE_SKIP ? 'Skip' : this.ambilNamaTampilan(target ?? '');
+  }
+
+  // JALUR FASE: ronde 1 tanpa Tribunal (siang langsung ke malam).
+  langkahFase(round: number) {
+    return this.phaseSteps.filter((step) => step.key !== 'tribunal' || round > 1);
+  }
+
+  indeksLangkah(langkah: { key: string }[], phase: string): number {
+    return Math.max(
+      0,
+      langkah.findIndex((step) => step.key === phase),
+    );
+  }
+
+  // Fase yang disorot jalur fase. Selama tirai pergantian fase tampil, sorotan bertahan di fase lama supaya
+  // geserannya ke fase baru terlihat begitu tirai hilang.
+  get fasePapan(): string {
+    const phase = this.game?.phase ?? '';
+    if (!this.transition || !this.fasePapanTerakhir) this.fasePapanTerakhir = phase;
+    return this.fasePapanTerakhir;
   }
 
   // Susunan meja: jumlah kolom yang membuat kartu (rasio 4:5) paling besar di papan yang tersedia.
@@ -745,28 +782,46 @@ export class Game implements OnInit, OnDestroy {
     }
   }
 
-  // LAYAR AKHIR: pengumuman pemenang → kuesioner, dengan opsi melihat meja dan role akhir.
+  // LAYAR AKHIR: pengumuman pemenang → Google Form (tombol atau timer 10 detik), dengan opsi melihat meja.
   goToSurvey(): void {
     const state = this.game;
     if (!state?.winner || !isPlatformBrowser(this.platform)) return;
-    if (this.endTimer) clearTimeout(this.endTimer);
-    if (this.endCountdownTimer) clearInterval(this.endCountdownTimer);
+    this.hentikanHitungMundur();
+    // Survei sudah dibuka dari sini: pengingat pertandingan ini tidak perlu muncul lagi di Main.
+    sembunyikanPengingatSurvei(state.id);
     const player = state.players.find((item) => item.name === state.me.name);
     const outcome =
       state.result?.outcome ??
       ((state.me.role === 'hitman') === (state.winner === 'hitman') ? 'won' : 'lost');
-    window.location.assign(
-      googleSurveyUrl({
-        display_name: player?.label ?? state.me.name,
-        role: state.me.role,
-        outcome,
-        room_code: this.code,
-      }),
-    );
+    const url = googleSurveyUrl({
+      display_name: player?.label ?? state.me.name,
+      role: state.me.role,
+      outcome,
+      room_code: this.code,
+    });
+    // Tab baru yang langsung aktif; layar hasil tetap terbuka di tab game. Tanpa 'noopener' karena
+    // window.open dengan noopener selalu mengembalikan null, jadi popup yang diblokir tidak terdeteksi;
+    // opener diputus manual. Pembukaan dari timer (bukan klik) biasanya diblokir browser: pindah di tab ini.
+    const tab = window.open(url, '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.focus();
+    } else {
+      window.location.assign(url);
+    }
   }
 
+  // Pemain memilih melihat meja: jangan pindahkan dia ke Google Form di tengah membaca.
   showBoard(): void {
+    this.hentikanHitungMundur();
     this.endView = 'board';
+  }
+
+  private hentikanHitungMundur(): void {
+    if (this.endTimer) clearTimeout(this.endTimer);
+    if (this.endCountdownTimer) clearInterval(this.endCountdownTimer);
+    this.endTimer = this.endCountdownTimer = undefined;
+    this.endCountdownActive = false;
   }
 
   showResult(): void {
@@ -852,6 +907,18 @@ export class Game implements OnInit, OnDestroy {
       return;
     }
 
+    // Baki aksi mengikuti lebar layar; matchMedia tidak ada di lingkungan tes (jsdom), jadi tetap di bawah papan.
+    if (typeof matchMedia === 'function') {
+      const layarLebar = matchMedia('(min-width: 1100px)');
+      this.aksiDiKiri = layarLebar.matches;
+      fromEvent<MediaQueryListEvent>(layarLebar, 'change')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((event) => {
+          this.aksiDiKiri = event.matches;
+          this.changeDetector.markForCheck();
+        });
+    }
+
     // PROSES: ambil snapshot sekarang, ulangi tiap detik, dan jalankan timer dari jam browser.
     // Tab yang tampil lagi langsung mengambil snapshot tanpa menunggu detik berikutnya.
     this.refresh();
@@ -880,9 +947,9 @@ export class Game implements OnInit, OnDestroy {
         this.chatMenungguEcho = '';
       if (this.game && !this.game.messages.some((item) => item.id === message.id))
         this.game.messages = [...this.game.messages, message].slice(-100);
-      // Kalimat bot sudah tiba: awan berpikirnya hilang tanpa menunggu polling berikutnya.
+      // Pesan sudah tiba: bubble mengetik pengirimnya hilang tanpa menunggu polling berikutnya.
       const sender = this.game?.players.find((player) => player.name === message.sender);
-      if (sender?.thinking) sender.thinking = false;
+      if (sender) sender.typing = false;
       this.perbaruiPenandaPesan();
       this.changeDetector.markForCheck();
     });
@@ -967,7 +1034,7 @@ export class Game implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  // AKHIR: tampilkan hasil 5 detik sebelum pengalihan otomatis ke GForm prefilled.
+  // AKHIR: tampilkan hasil 10 detik sebelum pengalihan otomatis ke GForm prefilled (sekali per pertandingan).
   private mulaiLayarAkhir(): void {
     if (!this.game?.winner || this.idPertandinganBerakhir === this.game.id) return;
     this.idPertandinganBerakhir = this.game.id;
@@ -981,12 +1048,25 @@ export class Game implements OnInit, OnDestroy {
     } catch {
       // Browser privacy settings can disable session storage; still honor the requested immediate redirect.
     }
-    this.endRedirectSeconds = 5;
+    // Halaman dibuka langsung pada pertandingan yang sudah selesai: hitungan baru mulai sesudah layar
+    // loading hilang, supaya pemain tetap mendapat sepuluh detik penuh melihat hasilnya.
+    if (this.bootLoader.done()) this.mulaiHitungMundur();
+    else
+      toObservable(this.bootLoader.done, { injector: this.injector })
+        .pipe(filter(Boolean), first(), takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.mulaiHitungMundur());
+  }
+
+  private mulaiHitungMundur(): void {
+    if (this.endView !== 'reveal') return;
+    this.endRedirectSeconds = JEDA_SURVEI_OTOMATIS;
+    this.endCountdownActive = true;
     this.endCountdownTimer = setInterval(() => {
       this.endRedirectSeconds = Math.max(0, this.endRedirectSeconds - 1);
       this.changeDetector.markForCheck();
     }, 1000);
-    this.endTimer = setTimeout(() => this.goToSurvey(), 5000);
+    this.endTimer = setTimeout(() => this.goToSurvey(), JEDA_SURVEI_OTOMATIS * 1000);
+    this.changeDetector.markForCheck();
   }
 
   // TRANSISI FASE: overlay singkat (malam meredup, pagi terang) setiap kali fase berganti. Dari layar
@@ -1233,6 +1313,14 @@ export class Game implements OnInit, OnDestroy {
     });
   }
 
+  // VOTE SKIP: memilih tidak mengeksekusi siapa pun. Skip terbanyak (atau tersangka teratas hanya 1 suara) = tanpa
+  // eksekusi; bisa dibatalkan seperti vote biasa.
+  kirimVoteSkip(): void {
+    if (!this.game?.me.can_vote || this.busy) return;
+    this.target = VOTE_SKIP;
+    this.kirimPilihanTarget(true);
+  }
+
   // BATAL VOTE: tarik suara Tribunal sendiri; tombol Kunci vote muncul lagi untuk memilih ulang.
   cancelVote(): void {
     if (!this.game?.me.can_cancel_vote || this.busy) return;
@@ -1352,6 +1440,36 @@ export class Game implements OnInit, OnDestroy {
       });
   }
 
+  // MAIN LAGI: server mengembalikan room yang sama ke lobby (kode, host, anggota, dan bot tetap), lalu pemain menunggu
+  // host memulai di lobby. Anggota yang masih di layar hasil tidak ikut pertandingan berikutnya sampai menekan ini.
+  // Alur: 1 POST /rematch -> 2 simpan snapshot lobby di tab ini -> 3 buka /lobby; gagal: tampilkan pesan server
+  mainLagi(): void {
+    if (!this.code || this.memintaMainLagi) return;
+    this.memintaMainLagi = true;
+    this.rooms
+      .request('POST', '/' + encodeURIComponent(this.code) + '/rematch')
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.memintaMainLagi = false;
+          this.changeDetector.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (room) => {
+          saveRoomSession(room);
+          void this.router.navigateByUrl('/lobby');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.error =
+            typeof error.error?.detail === 'string'
+              ? error.error.detail
+              : 'Meja belum bisa dibuka lagi. Coba lagi.';
+          if (error.status === 401) void this.router.navigateByUrl('/login');
+        },
+      });
+  }
+
   // Lepas room di tab ini: hentikan polling/socket, hapus pointer room, lalu pindah halaman.
   private exitRoom(url: string): void {
     this.stopRoleReading();
@@ -1394,6 +1512,17 @@ export class Game implements OnInit, OnDestroy {
     this.chatMenungguEcho = this.draft.trim();
     this.socket?.emit('send_chat', { username: this.game.me.name, message: this.chatMenungguEcho });
     this.draft = '';
+    this.sinyalMengetikTerakhir = 0;
+  }
+
+  // SEDANG MENGETIK: selama kotak chat berisi teks, kabari server paling sering tiap JEDA_SINYAL_MENGETIK; pemain lain
+  // melihat bubble tiga titik di kartu ini lewat snapshot (bot yang menyusun chat tampil sama).
+  tandaiMengetik(): void {
+    const sekarang = Date.now();
+    if (!this.draft.trim() || !this.game?.me.can_chat || !this.connected) return;
+    if (sekarang - this.sinyalMengetikTerakhir < JEDA_SINYAL_MENGETIK) return;
+    this.sinyalMengetikTerakhir = sekarang;
+    this.socket?.emit('typing');
   }
 
   // CHAT TIM: lewat HTTP dengan token fase, bukan socket ruangan, jadi pesan tidak pernah disiarkan.

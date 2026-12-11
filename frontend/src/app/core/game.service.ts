@@ -54,17 +54,28 @@ export interface MatchView {
     civilians_voters?: number;
   } | null;
   tribunal_votes: { target: string; voters: string[] }[];
+  /** Pemilih Skip (tidak mengeksekusi siapa pun) selama Tribunal. */
+  tribunal_skip_votes?: string[];
   discussion_skip: { agreed: number; required: number; consented: boolean; can_consent: boolean };
-  tribunal_skip?: { locked: number; required: number; all_locked: boolean; can_skip: boolean; seconds_left: number };
+  // Skip Tribunal: progres vote terkunci, lalu persetujuan manusia hidup untuk memotong sisa waktu ke skip_to detik.
+  tribunal_skip?: {
+    locked: number;
+    required: number;
+    all_locked: boolean;
+    agreed?: number;
+    humans?: number;
+    consented?: boolean;
+    can_skip: boolean;
+    seconds_left: number;
+    skip_to?: number;
+  };
   events: string[];
   players: {
     name: string;
     /** Nama tampilan akun; `name` (username) tetap dipakai untuk aksi dan vote. */
     label?: string;
-    /** Bot sedang menyusun chat (lantai bicara); ditampilkan sebagai awan berpikir. */
-    thinking?: boolean;
-    /** Tahap langkah terakhir bot: I input diterima, L logika berjalan, O output/aksi selesai. */
-    tahap?: 'I' | 'L' | 'O';
+    /** Pemain sedang mengetik atau bot sedang menyusun chat; ditampilkan sebagai bubble tiga titik. */
+    typing?: boolean;
     bot?: boolean;
     alive: boolean;
     /** Keluar di tengah pertandingan: tidak hidup seperti dieksekusi, tetapi ditampilkan "Keluar". */

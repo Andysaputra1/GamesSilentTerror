@@ -5,13 +5,10 @@ import {
   ChangeDetectorRef,
   Component,
   DestroyRef,
-  ElementRef,
-  HostListener,
   Inject,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
-  ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -23,20 +20,26 @@ import { AssetPreloader, SKIN_IDS, skinImageUrl } from '../../core/asset-preload
 import { SessionService } from '../../core/session.service';
 import { forgetRoom, STORAGE } from '../../core/storage';
 import { saveRoomSession } from '../../shared/room-helpers';
+import { CaseFile, CaseFileTab } from '../main-page/case-file/case-file';
+import { HubSheet } from '../main-page/hub-sheet/hub-sheet';
+import { JenisLembar, VERSI_CATATAN } from '../main-page/hub-sheet/catatan';
 
 // Jeda sesudah pilihan skin terakhir sebelum disimpan ke akun (ms).
 const JEDA_SIMPAN_SKIN = 450;
+// Jumlah kolom grid skin di lemari (lobby-wardrobe.css); panah atas/bawah melompat satu baris.
+const KOLOM_LEMARI = 3;
 
 // DECORATOR: hubungkan Lobby dengan template, CSS, navigasi, dan binding form.
 @Component({
   selector: 'app-lobby',
-  imports: [RouterLink, FormsModule, ProfileMenu],
+  imports: [RouterLink, FormsModule, ProfileMenu, CaseFile, HubSheet],
   templateUrl: './lobby.html',
   styleUrls: [
     './lobby.css',
     './lobby-seats.css',
     './lobby-wardrobe.css',
     './lobby-responsive.css',
+    './lobby-tabs.css',
   ],
 })
 // CLASS KOMPONEN: mengatur ruangan aktif, roster, pilihan bot, dan masuk chat.
@@ -51,10 +54,16 @@ export class Lobby implements OnInit, OnDestroy {
   modeCepat = false;
   capacity = 6;
   helpOpen = false;
+  helpTab: CaseFileTab = 'start';
+  // Lembar Updates / Riset yang terbuka; titik merah "Updates" sampai catatan versi ini dibuka.
+  lembar: JenisLembar | null = null;
+  adaCatatanBaru = false;
   skinSaving = false;
   skinAnnouncement = '';
   skinError = '';
   readonly skins = SKIN_IDS;
+  // Arah geser figur di panggung lemari: 1 = skin berikutnya masuk dari kanan, -1 = dari kiri.
+  arahSkin: 1 | -1 = 1;
   // Lemari skin: skin terakhir yang sudah tersimpan di server, skin yang menunggu disimpan, dan
   // nomor request simpan (respons lama tidak boleh menutup penyimpanan yang lebih baru).
   private skinTersimpan = '';
@@ -64,8 +73,6 @@ export class Lobby implements OnInit, OnDestroy {
 
   // Fokus kembali ke tombol yang membuka Case File setelah overlay ditutup.
   private helpReturnFocus?: HTMLElement;
-  @ViewChild('helpClose') private helpClose?: ElementRef<HTMLButtonElement>;
-  @ViewChild('helpDialog') private helpDialog?: ElementRef<HTMLElement>;
 
   // Pratinjau memakai durasi dari server; fallback hanya untuk backend lama sebelum deployment.
   get durations() {
@@ -115,6 +122,9 @@ export class Lobby implements OnInit, OnDestroy {
       this.username =
         JSON.parse(localStorage.getItem(STORAGE.user) ?? '{}').username || this.username;
     } catch {}
+    try {
+      this.adaCatatanBaru = localStorage.getItem(STORAGE.notesSeen) !== VERSI_CATATAN;
+    } catch {}
     const kodeRoom = sessionStorage.getItem(STORAGE.room);
     // Tampilkan dulu snapshot dari Main (respons create/join barusan) agar layar room tidak
     // menunggu satu round trip; request berikutnya tetap menggantinya dengan data server.
@@ -153,7 +163,10 @@ export class Lobby implements OnInit, OnDestroy {
     const room = this.room;
     if (!room) return [];
     const terisi = room.members.length + room.bots.length;
-    return Array.from({ length: Math.max(0, (room.capacity ?? this.capacity) - terisi) }, (_, i) => i);
+    return Array.from(
+      { length: Math.max(0, (room.capacity ?? this.capacity) - terisi) },
+      (_, i) => i,
+    );
   }
 
   // Kolom grid kursi: kapasitas 4 jadi 2x2, 5-6 jadi 3 kolom, 7 ke atas 4 kolom, jadi kursi tetap
@@ -179,8 +192,9 @@ export class Lobby implements OnInit, OnDestroy {
   // dalam perjalanan tidak mengembalikan avatar sebelumnya.
   // Alur: 1 boleh ganti? -> 2 pakai di roster -> 3 tunda simpan -> 4 PUT /auth/skin
   //                                                            \> 4.1 gagal: kembali ke skin tersimpan
-  pilihSkin(skinId: string): void {
+  pilihSkin(skinId: string, arah?: 1 | -1): void {
     if (this.wardrobeLocked || this.busy || skinId === this.mySkin) return;
+    this.arahSkin = arah ?? (SKIN_IDS.indexOf(skinId as never) > this.indeksSkin ? 1 : -1);
     if (!this.skinSaving) this.skinTersimpan = this.mySkin;
     this.pakaiSkin(skinId);
     this.skinSaving = true;
@@ -192,20 +206,32 @@ export class Lobby implements OnInit, OnDestroy {
     this.timerSimpanSkin = setTimeout(() => this.simpanSkin(), JEDA_SIMPAN_SKIN);
   }
 
-  // Panah kiri/kanan (atau atas/bawah), Home, dan End berpindah skin seperti grup radio biasa.
+  // Posisi skin aktif di grid lemari (0–5); dipakai penghitung "3 / 6" dan arah geser figur.
+  get indeksSkin(): number {
+    return Math.max(0, SKIN_IDS.indexOf(this.mySkin as never));
+  }
+
+  // Pindah sejauh `langkah` di grid, berputar di ujung (sesudah skin terakhir kembali ke yang pertama).
+  geserSkin(langkah: number): void {
+    const indeks =
+      (((this.indeksSkin + langkah) % SKIN_IDS.length) + SKIN_IDS.length) % SKIN_IDS.length;
+    this.pilihSkin(SKIN_IDS[indeks]!, langkah > 0 ? 1 : -1);
+  }
+
+  // Grid 3 kolom seperti grup radio: kiri/kanan satu langkah, atas/bawah satu baris, Home dan End ke ujung.
   onWardrobeKeydown(event: KeyboardEvent): void {
-    const langkah: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-    const sekarang = SKIN_IDS.findIndex((id) => id === this.mySkin);
-    let indeks: number;
-    if (event.key in langkah)
-      indeks = (sekarang + langkah[event.key]! + SKIN_IDS.length) % SKIN_IDS.length;
-    else if (event.key === 'Home') indeks = 0;
-    else if (event.key === 'End') indeks = SKIN_IDS.length - 1;
+    const langkah: Record<string, number> = {
+      ArrowRight: 1,
+      ArrowLeft: -1,
+      ArrowDown: KOLOM_LEMARI,
+      ArrowUp: -KOLOM_LEMARI,
+    };
+    if (event.key in langkah) this.geserSkin(langkah[event.key]!);
+    else if (event.key === 'Home') this.pilihSkin(SKIN_IDS[0]);
+    else if (event.key === 'End') this.pilihSkin(SKIN_IDS[SKIN_IDS.length - 1]);
     else return;
     event.preventDefault();
-    const skin = SKIN_IDS[indeks]!;
-    this.pilihSkin(skin);
-    document.getElementById('wardrobe-' + skin)?.focus();
+    document.getElementById('wardrobe-' + this.mySkin)?.focus();
   }
 
   private simpanSkin(): void {
@@ -269,51 +295,37 @@ export class Lobby implements OnInit, OnDestroy {
     }
   }
 
-  // Case File adalah overlay agar aturan lengkap tidak mengambil tinggi waiting room.
-  openHelp(event?: Event): void {
+  // Case File adalah overlay agar aturan lengkap tidak mengambil tinggi waiting room. Escape, jebakan fokus,
+  // dan fokus awal ke tombol Tutup diurus CaseFile; di sini hanya membuka dan memulihkan fokus.
+  openHelp(event?: Event, tab: CaseFileTab = 'start'): void {
     this.helpReturnFocus =
       event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
+    this.helpTab = tab;
     this.helpOpen = true;
-    queueMicrotask(() => this.helpClose?.nativeElement.focus());
+  }
+
+  // Lembar Updates / Riset dari pembatas berkas. Updates yang dibuka dianggap terbaca untuk versi catatan ini.
+  bukaLembar(jenis: JenisLembar, event: Event): void {
+    this.helpReturnFocus =
+      event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
+    this.lembar = jenis;
+    if (jenis !== 'baru') return;
+    this.adaCatatanBaru = false;
+    try {
+      localStorage.setItem(STORAGE.notesSeen, VERSI_CATATAN);
+    } catch {}
+  }
+
+  tutupLembar(): void {
+    if (!this.lembar) return;
+    this.lembar = null;
+    queueMicrotask(() => this.helpReturnFocus?.focus());
   }
 
   closeHelp(): void {
     if (!this.helpOpen) return;
     this.helpOpen = false;
     queueMicrotask(() => this.helpReturnFocus?.focus());
-  }
-
-  @HostListener('document:keydown.escape')
-  closeHelpOnEscape(): void {
-    this.closeHelp();
-  }
-
-  // Case File bersifat modal: Tab dan Shift+Tab tetap berputar di dalam dialog.
-  @HostListener('document:keydown', ['$event'])
-  jagaFokusDalamPanduan(event: KeyboardEvent): void {
-    if (event.key !== 'Tab' || !this.helpOpen || !this.helpDialog) return;
-    const focusable = Array.from(
-      this.helpDialog.nativeElement.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    );
-    if (!focusable.length) {
-      event.preventDefault();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const elemenAktif = document.activeElement;
-    if (event.shiftKey && elemenAktif === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (
-      !event.shiftKey &&
-      (elemenAktif === last || !this.helpDialog.nativeElement.contains(elemenAktif))
-    ) {
-      event.preventDefault();
-      first.focus();
-    }
   }
 
   // Jumlah bot yang ikut dan batasnya (BOT_MAKS di backend); snapshot lama tanpa angka ini memakai daftar bot.
@@ -330,7 +342,14 @@ export class Lobby implements OnInit, OnDestroy {
   //                                   \> 2.2.1 kurangi: masih ada bot
   bisaUbahBot(aksi: 'tambah' | 'kurangi'): boolean {
     const room = this.room;
-    if (!room || this.busy || this.skinSaving || room.owner !== this.username || room.phase !== 'lobby') return false;
+    if (
+      !room ||
+      this.busy ||
+      this.skinSaving ||
+      room.owner !== this.username ||
+      room.phase !== 'lobby'
+    )
+      return false;
     if (aksi === 'kurangi') return this.jumlahBot > 0;
     const kursiTerisi = room.members.length + this.jumlahBot;
     return this.jumlahBot < this.batasBot && kursiTerisi < (room.capacity ?? this.capacity);
@@ -451,6 +470,13 @@ export class Lobby implements OnInit, OnDestroy {
       this.error = 'Salin kode ruangan secara manual.';
     }
     this.changeDetector.markForCheck();
+  }
+
+  // MAIN LAGI: pertandingan room ini sudah selesai; server mengembalikan room yang sama ke lobby. Snapshot balasan
+  // berfase lobby, jadi tombol Start host dan daftar kursi langsung tampil lagi.
+  mainLagi(): void {
+    if (!this.room || this.busy || this.room.phase !== 'finished') return;
+    this.kirimPermintaanRoom('POST', '/' + encodeURIComponent(this.room.code) + '/rematch');
   }
 
   // METHOD EVENT TOMBOL: simpan ruangan dan tanda navigasi pada tab ini, lalu buka /game.

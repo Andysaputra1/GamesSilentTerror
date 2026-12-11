@@ -240,15 +240,22 @@ class SurveyService:
     # KONTEKS: survei hanya untuk manusia peserta pertandingan yang sudah selesai.
     # Arsip peserta dibaca dari MySQL di luar lock room, supaya query yang lambat tidak menahan jam permainan
     # (event loop) yang juga memakai lock itu.
-    # Alur: 1 sudah keluar room: registri memori -> 2 arsip peserta di MySQL -> 3 pertandingan di room
+    # Alur: 1 sudah keluar room atau room dibuka lagi: registri memori -> 2 arsip peserta di MySQL -> 3 pertandingan di room
     def _context(self, kode_room, username, id_pertandingan=None):
         kode_rapi = kode_room.strip().upper()
         with room_service.lock:
             room_hidup = room_service.rooms.get(kode_rapi)
-            sudah_keluar = room_hidup is None or username not in room_hidup.members
+            pertandingan_room = room_hidup.match if room_hidup else None
+            # Sudah keluar room, atau room sudah dibuka lagi lewat "Main lagi" (pertandingan yang dimaksud bukan lagi
+            # pertandingan room): pertandingan itu dicari di registri dan arsip.
+            sudah_keluar = (
+                room_hidup is None
+                or username not in room_hidup.members
+                or pertandingan_room is None
+                or (id_pertandingan is not None and pertandingan_room.id != id_pertandingan)
+            )
             if sudah_keluar:
-                # Sudah keluar room (mungkin room sudah dibersihkan). Cari dulu di registri memori:
-                # pertandingan selesai terbaru di room itu yang diikuti akun ini.
+                # Cari dulu di registri memori: pertandingan selesai terbaru di room itu yang diikuti akun ini.
                 with self._kunci:
                     self._buang_pertandingan_kedaluwarsa()
                     cocok = [

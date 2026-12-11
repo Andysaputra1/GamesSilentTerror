@@ -19,18 +19,52 @@ describe('CaseFile', () => {
     return fixture;
   }
 
-  it('switches tabs with the arrow keys and shows the role cards with each role\'s own skin', () => {
+  it('lists the phases in round order and walks through the pages with the Next button', () => {
     const fixture = render();
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.querySelectorAll('.phase-card').length).toBe(3);
+    const selected = () => root.querySelector('[role="tab"][aria-selected="true"]')?.id;
+    expect(selected()).toBe('case-file-tab-start');
+    expect(root.querySelector<HTMLButtonElement>('.case-file-nav__step')!.disabled).toBe(true);
 
-    const phasesTab = root.querySelector<HTMLButtonElement>('#case-file-tab-phases')!;
-    phasesTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const next = () => root.querySelector<HTMLButtonElement>('.case-file-nav__step--next')!;
+    expect(next().textContent?.trim()).toBe('Alur ronde →');
+    next().click();
+    fixture.detectChanges();
+    expect(selected()).toBe('case-file-tab-phases');
+    expect(
+      Array.from(root.querySelectorAll('.phase-card b')).map((b) => b.textContent?.trim()),
+    ).toEqual(['Siang', 'Tribunal', 'Malam']);
+
+    for (let i = 0; i < 3; i++) {
+      next().click();
+      fixture.detectChanges();
+    }
+    expect(selected()).toBe('case-file-tab-win');
+    expect(next().textContent?.trim()).toBe('Siap bermain ✓');
+  });
+
+  it("switches tabs with the arrow keys and shows the role cards with each role's own skin", () => {
+    const fixture = render();
+    const root: HTMLElement = fixture.nativeElement;
+
+    const startTab = root.querySelector<HTMLButtonElement>('#case-file-tab-start')!;
+    startTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    fixture.detectChanges();
+    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('case-file-tab-win');
+
+    const winTab = root.querySelector<HTMLButtonElement>('#case-file-tab-win')!;
+    winTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    fixture.detectChanges();
+    const statusTab = root.querySelector<HTMLButtonElement>('#case-file-tab-status')!;
+    statusTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     fixture.detectChanges();
 
-    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe(
-      'Role',
+    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe(
+      'case-file-tab-roles',
     );
+    // Tanpa jumlah peserta (dibuka dari Main) tidak ada baris "Meja ini".
+    expect(root.querySelectorAll('.composition__table tbody tr').length).toBe(7);
+    expect(root.querySelector('.composition__table tr.is-current')).toBeNull();
     const skins = Array.from(root.querySelectorAll<HTMLImageElement>('.role-note .skin-img'));
     expect(skins.length).toBe(4);
     expect(skins.map((img) => img.getAttribute('src'))).toEqual([

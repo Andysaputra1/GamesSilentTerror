@@ -36,10 +36,20 @@ class Participant:
 
 
 # Layar persiapan: minimal cukup untuk membaca panduan, maksimal agar model yang gagal dimuat tidak menahan room.
-PREPARATION_MIN_SECONDS = 40
+PREPARATION_MIN_SECONDS = 20
 PREPARATION_MAX_SECONDS = 90
 # AI yang terlambat siap tetap memberi countdown untuk membuka role, dibatasi maksimum tunggu.
 PREPARATION_COUNTDOWN_SECONDS = 10
+# Semua pemain siap: percepat persiapan ronde pertama menjadi tiga detik.
+PREPARATION_READY_SECONDS = 3
+# Skip Tribunal (semua manusia hidup) memajukan timer ke sisa detik ini.
+SKIP_TO_SECONDS = 5
+# Eksekusi Tribunal butuh minimal sekian suara untuk satu tersangka teratas.
+MIN_EXECUTION_VOTES = 2
+# Target vote khusus "Skip": suara untuk tidak mengeksekusi siapa pun, ikut bersaing dengan tersangka.
+SKIP_VOTE = "__skip__"
+# Tanda "sedang mengetik" pemain manusia hilang sendiri sesudah sekian detik tanpa sinyal baru dari browser.
+TYPING_SECONDS = 4
 
 # Seri di Tribunal menambah waktu sekali per Tribunal (detik); durasi normal tetap di phase_durations.
 TRIBUNAL_EXTRA_SECONDS = 30
@@ -117,6 +127,7 @@ def snapshot_berlabel(snapshot, labels):
     for suara in salinan["tribunal_votes"]:
         suara["target"] = ke_label(suara["target"])
         suara["voters"] = [ke_label(nama) for nama in suara["voters"]]
+    salinan["tribunal_skip_votes"] = [ke_label(nama) for nama in salinan.get("tribunal_skip_votes", [])]
     saya = salinan["me"]
     saya["name"] = ke_label(saya["name"])
     saya["vote"] = ke_label(saya["vote"])
@@ -201,6 +212,8 @@ class Match:
         self.npc_decisions = set()
         # Bot yang sedang menyusun chat (lantai bicara NPCService); tampil sebagai awan "berpikir".
         self.bot_berpikir: set[str] = set()
+        # Manusia yang sedang mengetik chat publik: nama -> waktu tanda kedaluwarsa (lihat tandai_mengetik).
+        self.mengetik: dict[str, float] = {}
         # Tahap langkah terakhir tiap bot (NPCService): I input diterima, L logika berjalan, O output selesai.
         self.bot_tahap: dict[str, str] = {}
         self.phase = "day"
@@ -222,6 +235,8 @@ class Match:
         self.syndicate_log = []
         self.skip_consents = set()
         self.ready_consents = set()
+        # Persetujuan mempercepat Tribunal ke SKIP_TO_SECONDS terakhir; direset tiap Tribunal dan waktu tambahan seri.
+        self.tribunal_skip_consents = set()
         self.revealed = set()
         self.preparation = None
         self.events = ["Permainan dimulai. Diskusikan alibi tanpa membocorkan identitasmu."]
@@ -235,6 +250,8 @@ class Match:
                 "progress": 1.0 if not bots else 0.0,
                 "min_until": now + PREPARATION_MIN_SECONDS,
                 "ready_at": now if not bots else None,
+                # Saat semua manusia menekan Siap; mulai paling lambat PREPARATION_READY_SECONDS sesudahnya.
+                "all_ready_at": None,
             }
             self.events = ["Menyiapkan pertandingan. Baca panduan singkat sambil menunggu AI siap."]
         self.messages = []
@@ -262,15 +279,33 @@ class Match:
         self.preparation.update(ready=True, detail=detail, progress=1.0, ready_at=now)
         self.try_begin(now)
 
-    # PERSIAPAN: persetujuan "Siap" hanya dari manusia; tidak berarti AI boleh dilewati.
+    # PERSIAPAN: persetujuan "Siap" hanya dari manusia. Begitu semua manusia siap, hitung mundur maju ke
+    # PREPARATION_READY_SECONDS (lihat _hitung_waktu_mulai); AI yang belum siap tetap ditunggu.
     def ready_consent(self, name, now=None):
         pemain = self.players.get(name)
         if self.phase != "preparing" or not pemain or pemain.bot:
             raise ValueError("Tombol siap hanya tersedia untuk pemain manusia saat persiapan.")
+        now = time.time() if now is None else now
         self.ready_consents.add(name)
-        self.try_begin(time.time() if now is None else now)
+        self._catat_semua_siap(now)
+        self.try_begin(now)
 
-    # PERSIAPAN: catat kartu yang dibuka; pembukaan tidak mempercepat countdown.
+    # Catat saat terakhir manusia hidup menekan Siap (atau saat yang belum siap keluar); sekali per persiapan.
+    def _catat_semua_siap(self, now):
+        manusia = {
+            peserta.name for peserta in self.players.values() if not peserta.bot and peserta.alive
+        }
+        persiapan = self.preparation
+        if not manusia or not manusia <= self.ready_consents or persiapan["all_ready_at"] is not None:
+            return
+        persiapan["all_ready_at"] = now
+        self.events.append(
+            f"Semua pemain siap. Pertandingan dimulai dalam {PREPARATION_READY_SECONDS} detik."
+            if persiapan["ready"]
+            else f"Semua pemain siap. Pertandingan dimulai {PREPARATION_READY_SECONDS} detik setelah AI siap."
+        )
+
+    # PERSIAPAN: catat kartu yang dibuka; pembukaan tidak mempercepat countdown (hanya tombol Siap).
     def reveal_role(self, name, now=None):
         pemain = self.players.get(name)
         if self.phase != "preparing" or not pemain or pemain.bot:
@@ -278,19 +313,25 @@ class Match:
         self.revealed.add(name)
         self.try_begin(time.time() if now is None else now)
 
-    # Jadwal bersama: minimal waktu baca, countdown setelah AI siap, dan batas maksimum tunggu.
+    # Jadwal bersama: minimal waktu baca, countdown setelah AI siap, dan batas maksimum tunggu. Bila semua manusia
+    # sudah Siap, mulai paling lambat PREPARATION_READY_SECONDS sesudah saat itu (atau sesudah AI siap).
     def _hitung_waktu_mulai(self):
         persiapan = self.preparation
         if not persiapan["ready"]:
             return None
-        return min(
+        waktu_mulai = min(
             self.deadline,
             max(persiapan["min_until"], persiapan["ready_at"] + PREPARATION_COUNTDOWN_SECONDS),
         )
+        if persiapan["all_ready_at"] is not None:
+            waktu_mulai = min(
+                waktu_mulai,
+                max(persiapan["all_ready_at"], persiapan["ready_at"]) + PREPARATION_READY_SECONDS,
+            )
+        return waktu_mulai
 
-    # Mulai sesuai jadwal (_hitung_waktu_mulai: waktu baca, AI siap + countdown, batas tunggu); UI membuka kartu
-    # otomatis lima detik sebelum mulai. Tombol Siap dan buka kartu hanya memicu pengecekan ulang jadwal, tidak
-    # mempercepatnya (persetujuan Siap hanya ditampilkan sebagai jumlah).
+    # Mulai sesuai jadwal (_hitung_waktu_mulai: waktu baca, AI siap + countdown, semua Siap, batas tunggu); UI membuka
+    # kartu otomatis lima detik sebelum mulai. Buka kartu hanya memicu pengecekan ulang jadwal, tidak mempercepatnya.
     def try_begin(self, now=None):
         waktu_mulai = self._hitung_waktu_mulai() if self.phase == "preparing" else None
         if waktu_mulai is None:
@@ -426,11 +467,13 @@ class Match:
         self.actions[name] = {"ability": ability, "target": target_name}
 
     # VOTE: satu pilihan per pemain; hanya Hostage/kematian yang mencabut suara, bukan Gag Order.
+    # SKIP_VOTE berarti memilih untuk tidak mengeksekusi siapa pun.
     def vote(self, name, target_name):
         pemain = self.actor(name)
         if self.phase != "tribunal" or pemain.hostage or name in self.votes:
             raise ValueError("Voting tidak tersedia atau pilihan sudah dikunci.")
-        self.target(pemain, target_name)
+        if target_name != SKIP_VOTE:
+            self.target(pemain, target_name)
         self.votes[name] = target_name
 
     # BATAL VOTE: selama Tribunal suara boleh ditarik lalu dipilih ulang; yang dihitung suara saat waktu habis.
@@ -525,53 +568,88 @@ class Match:
         )
         return self.durations.get(self.phase, 0) + waktu_tambahan
 
-    # RESOLUSI TRIBUNAL: butuh minimal dua suara dan pemimpin tunggal; 0/1 suara atau seri = skip.
+    # RESOLUSI TRIBUNAL: tersangka teratas tunggal dengan minimal MIN_EXECUTION_VOTES suara dieksekusi. Tanpa suara,
+    # seri, Skip terbanyak, atau suara teratas kurang dari itu (1 suara = dianggap skip) = tanpa eksekusi.
+    # Teks diawali "Tribunal" dibaca UI sebagai hasil.
     def resolve_votes(self):
+        jumlah_suara = Counter(self.votes.values())
         pemimpin_suara = self.vote_leaders()
-        if len(self.votes) >= 2 and len(pemimpin_suara) == 1:
+        if pemimpin_suara == [SKIP_VOTE]:
+            self.events.append("Tribunal berakhir tanpa eksekusi: suara Skip terbanyak.")
+        elif len(pemimpin_suara) == 1 and jumlah_suara[pemimpin_suara[0]] >= MIN_EXECUTION_VOTES:
             self.players[pemimpin_suara[0]].alive = False
             self.events.append(
                 f"Tribunal mengeksekusi {self.labels[pemimpin_suara[0]]}.{self._catatan_tersingkir()}"
             )
+        elif not jumlah_suara:
+            self.events.append("Tribunal berakhir tanpa eksekusi: tidak ada suara.")
+        elif len(pemimpin_suara) > 1:
+            self.events.append("Tribunal berakhir tanpa eksekusi: suara seri.")
         else:
-            self.events.append("Tribunal skip: minimal dua suara dan satu target teratas diperlukan.")
+            self.events.append(
+                "Tribunal berakhir tanpa eksekusi: tersangka teratas hanya punya 1 suara (dianggap Skip; "
+                f"eksekusi butuh minimal {MIN_EXECUTION_VOTES})."
+            )
         self.check_winner()
 
+    # Pemilik hak vote Tribunal saat ini (hidup dan tidak disandera), untuk progres "vote terkunci".
     def eligible_voters(self):
         return {
-            peserta.name for peserta in self.players.values()
+            peserta.name
+            for peserta in self.players.values()
             if peserta.alive and not peserta.hostage
         }
 
+    def _manusia_hidup(self):
+        return {
+            peserta.name for peserta in self.players.values() if not peserta.bot and peserta.alive
+        }
+
+    # Status skip Tribunal per penonton: progres vote terkunci (publik) dan persetujuan mempercepat waktu.
+    # Tombol tersedia bagi manusia hidup yang belum setuju selama sisa waktu masih di atas SKIP_TO_SECONDS.
     def tribunal_skip_status(self, viewer, now=None):
         now = time.time() if now is None else now
-        eligible = self.eligible_voters() if self.phase == "tribunal" else set()
-        all_locked = bool(eligible) and eligible <= self.votes.keys()
-        seconds_left = max(0, self.deadline - now) if self.phase == "tribunal" else 0
-        peserta = self.players.get(viewer)
-        can_skip = bool(
-            self.phase == "tribunal"
-            and peserta and not peserta.bot and peserta.alive
-            and (all_locked or seconds_left <= 5)
-        )
+        di_tribunal = self.phase == "tribunal"
+        eligible = self.eligible_voters() if di_tribunal else set()
+        manusia = self._manusia_hidup() if di_tribunal else set()
+        seconds_left = max(0, self.deadline - now) if di_tribunal else 0
         return {
             "locked": sum(name in self.votes for name in eligible),
             "required": len(eligible),
-            "all_locked": all_locked,
-            "can_skip": can_skip,
+            "all_locked": bool(eligible) and eligible <= self.votes.keys(),
+            "agreed": len(self.tribunal_skip_consents & manusia),
+            "humans": len(manusia),
+            "consented": di_tribunal and viewer in self.tribunal_skip_consents,
+            "can_skip": viewer in manusia
+            and viewer not in self.tribunal_skip_consents
+            and seconds_left > SKIP_TO_SECONDS,
             "seconds_left": seconds_left,
+            "skip_to": SKIP_TO_SECONDS,
         }
 
-    # SKIP TUNGGU TRIBUNAL: manusia hidup boleh mengakhiri saat semua hak vote terkunci,
-    # atau pada lima detik terakhir agar timer tidak terasa menahan permainan.
+    # SKIP TRIBUNAL: persetujuan manusia hidup (bot tidak dihitung; Gag dan Hostage tetap boleh setuju karena ini
+    # bukan vote). Saat semua setuju, sisa waktu dipotong menjadi SKIP_TO_SECONDS: vote masih bisa dibatalkan atau
+    # diubah, lalu Tribunal selesai seperti biasa (termasuk waktu tambahan bila seri).
     def skip_tribunal(self, name, *, now=None):
-        status = self.tribunal_skip_status(name, now)
-        if not status["can_skip"]:
-            raise ValueError("Skip Tribunal tersedia saat semua vote terkunci atau pada 5 detik terakhir.")
         now = time.time() if now is None else now
-        self.events.append(f"{self.labels[name]} mempercepat akhir Tribunal.")
-        self.deadline = now
-        self.tick(now)
+        if not self.tribunal_skip_status(name, now)["can_skip"]:
+            raise ValueError(
+                "Skip Tribunal hanya untuk pemain manusia hidup saat sisa waktu di atas "
+                f"{SKIP_TO_SECONDS} detik."
+            )
+        self.tribunal_skip_consents.add(name)
+        self._percepat_tribunal_jika_lengkap(now)
+
+    def _percepat_tribunal_jika_lengkap(self, now=None):
+        manusia = self._manusia_hidup()
+        if self.phase != "tribunal" or not manusia or not manusia <= self.tribunal_skip_consents:
+            return
+        now = time.time() if now is None else now
+        if self.deadline - now > SKIP_TO_SECONDS:
+            self.deadline = now + SKIP_TO_SECONDS
+            self.events.append(
+                f"Semua pemain manusia setuju mempercepat: Tribunal selesai dalam {SKIP_TO_SECONDS} detik."
+            )
 
     # Akhiran pengumuman eksekusi/keluar: Hitman tersisa (room ≥ 2 Hitman) dan kerahasiaan role.
     def _catatan_tersingkir(self):
@@ -610,17 +688,21 @@ class Match:
         }
         self.skip_consents.discard(name)
         self.ready_consents.discard(name)
+        self.tribunal_skip_consents.discard(name)
         self.events.append(
             f"{self.labels[name]} meninggalkan permainan.{self._catatan_tersingkir()}"
         )
         self.check_winner()
-        # Sesudah pemain keluar: saat siang, skip diskusi dicek ulang tanpa menunggu persetujuannya; saat persiapan,
-        # jadwal mulai dicek ulang (persiapan memang tidak menunggu pemain).
+        # Sesudah pemain keluar: saat siang/Tribunal, skip dicek ulang tanpa menunggu persetujuannya; saat persiapan,
+        # "semua Siap" dan jadwal mulai dicek ulang (persiapan memang tidak menunggu pemain).
         now = time.time() if now is None else now
         if self.phase == "preparing":
+            self._catat_semua_siap(now)
             self.try_begin(now)
         elif self.phase == "day":
             self._skip_jika_lengkap(now)
+        elif self.phase == "tribunal":
+            self._percepat_tribunal_jika_lengkap(now)
         return True
 
     def finish(self, winner, reason, explanation):
@@ -772,8 +854,9 @@ class Match:
         self.deadline += detik
         if self.phase == "preparing":
             self.preparation["min_until"] += detik
-            if self.preparation["ready_at"] is not None:
-                self.preparation["ready_at"] += detik
+            for kunci in ("ready_at", "all_ready_at"):
+                if self.preparation[kunci] is not None:
+                    self.preparation[kunci] += detik
 
     # TIMER SERVER: maju satu fase saat deadline; tetap berjalan walaupun semua tab ditutup.
     def tick(self, now=None):
@@ -796,6 +879,7 @@ class Match:
         # tidak berganti. Masih seri sesudahnya = tanpa eksekusi. Tanpa suara sama sekali bukan seri.
         if self.phase == "tribunal" and not self.tribunal_extra and len(self.vote_leaders()) >= 2:
             self.tribunal_extra = True
+            self.tribunal_skip_consents.clear()
             self.deadline = now + self.tribunal_extra_seconds
             self.events.append(
                 f"Suara seri. Tribunal ditambah {self.tribunal_extra_seconds} detik; "
@@ -808,6 +892,7 @@ class Match:
             self.phase = "tribunal"
             self.votes = {}
             self.tribunal_extra = False
+            self.tribunal_skip_consents.clear()
             self.events.append("Diskusi selesai. Tribunal dimulai: pilih tersangka.")
         elif self.phase in {"day", "tribunal"}:
             if self.phase == "tribunal":
@@ -830,6 +915,23 @@ class Match:
             self.deadline = now + self.durations[self.phase]
         self.events = self.events[-40:]
 
+    # SEDANG MENGETIK: browser pemain mengirim sinyal tiap beberapa detik selama kotak chat berisi teks. Hanya pemain
+    # yang boleh chat publik; tanda hilang sendiri sesudah TYPING_SECONDS atau saat pesannya masuk.
+    def tandai_mengetik(self, name, now=None):
+        if not self.can_chat(name):
+            return False
+        self.mengetik[name] = (time.time() if now is None else now) + TYPING_SECONDS
+        return True
+
+    # Bubble mengetik di kartu: manusia dengan sinyal yang masih berlaku dan bot yang sedang menyusun chat
+    # (bot_berpikir), supaya bot dan manusia tampak sama. Hanya saat chat publik terbuka.
+    def sedang_mengetik(self, name, now=None):
+        pemain = self.players[name]
+        if not pemain.alive or self.phase not in {"day", "tribunal"} or self.winner:
+            return False
+        now = time.time() if now is None else now
+        return name in self.bot_berpikir or self.mengetik.get(name, 0) > now
+
     # PESAN PUBLIK: hanya dipanggil setelah pemeriksaan can_chat; ID mencegah duplikasi saat reconnect.
     # now hanya diisi simulasi yang memakai jam buatan.
     def add_message(self, sender, message, now=None):
@@ -847,6 +949,7 @@ class Match:
         }
         self.messages.append(pesan)
         self.messages = self.messages[-100:]
+        self.mengetik.pop(sender, None)
         return pesan
 
     # Data layar persiapan: progres AI, hitung mundur mulai, jumlah manusia yang sudah siap, kartu sudah dibuka atau belum.
@@ -917,6 +1020,12 @@ class Match:
                 if self.phase == "tribunal"
                 else []
             ),
+            # Pemilih Skip (tidak mengeksekusi siapa pun), terbuka seperti vote biasa.
+            "tribunal_skip_votes": (
+                [pemilih for pemilih, target in self.votes.items() if target == SKIP_VOTE]
+                if self.phase == "tribunal"
+                else []
+            ),
             "discussion_skip": {
                 "agreed": len(self.skip_consents) if self.phase == "day" else 0,
                 "required": sum(
@@ -955,13 +1064,19 @@ class Match:
                         if peserta.hostage
                         else {}
                     ),
-                    **({"thinking": True} if peserta.name in self.bot_berpikir else {}),
+                    # Bot yang menyusun chat dan manusia yang mengetik tampil sama: bubble "sedang mengetik".
+                    **({"typing": True} if self.sedang_mengetik(peserta.name) else {}),
+                    # Tahap langkah bot (bot_tahap I/L/O) sengaja tidak dikirim: hanya bot yang punya, jadi pemain
+                    # bisa menebak siapa bot. Pemantauannya lewat panel admin (kondisi_bot, kolom "kartu").
+                    # Role terbuka untuk semua saat permainan selesai, dan untuk pemain manusia yang sudah mati
+                    # (mereka tidak bisa chat lagi). Status bot tetap rahasia sampai permainan selesai.
                     **(
-                        {"tahap": self.bot_tahap[peserta.name]}
-                        if peserta.name in self.bot_tahap
+                        {"role": peserta.role, "bot": peserta.bot}
+                        if self.winner
+                        else {"role": peserta.role}
+                        if not pemain.alive and not pemain.bot
                         else {}
                     ),
-                    **({"role": peserta.role, "bot": peserta.bot} if self.winner else {}),
                 }
                 for peserta in self.players.values()
             ],

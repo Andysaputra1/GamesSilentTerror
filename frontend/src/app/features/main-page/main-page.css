@@ -91,28 +91,6 @@
   padding: 9% 7% 6%;
 }
 
-.suspect-deck__toolbar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: clamp(10px, 1.35vh, 16px);
-}
-
-.suspect-deck__heading {
-  --stamp-size: clamp(9px, 0.9cqw, 12px);
-  flex: none;
-  margin: 0;
-  white-space: nowrap;
-}
-
-.suspect-deck__heading::before,
-.suspect-deck__heading::after {
-  width: 0.8em;
-}
-
 .role-deck-carousel {
   position: relative;
   width: 100%;
@@ -572,22 +550,6 @@
   0%, 100% { transform: translateX(0); }
   20%, 60% { transform: translateX(-4px); }
   40%, 80% { transform: translateX(4px); }
-}
-
-/* ==========================================================================
-   FOOTER - tagline kiri, tombol panduan kanan (gaya .desk-chip dari styles.css).
-   Layout HP ada di main-page-responsive.css.
-   ========================================================================== */
-
-.home-footer {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  min-height: 40px;
-  padding-top: clamp(6px, 1vh, 10px);
 }
 
 /* ==========================================================================

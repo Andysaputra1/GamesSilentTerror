@@ -130,10 +130,6 @@
     padding: 0;
   }
 
-  .suspect-deck__heading {
-    --stamp-size: 11px;
-  }
-
   .role-deck-carousel {
     flex: none;
     height: auto;
@@ -274,11 +270,6 @@
   .binder-error {
     padding: 10px 14px;
     font-size: 14px;
-  }
-
-  .home-footer {
-    gap: 10px;
-    padding-top: 14px;
   }
 
 }

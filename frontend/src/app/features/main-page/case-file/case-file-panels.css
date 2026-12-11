@@ -1,0 +1,641 @@
+/* CASE FILE (isi halaman): Mulai (dua tim + langkah bernomor), Alur ronde (tiga kartu bersambung panah),
+   Role (catatan bertempel selotip + tabel komposisi), Status (cap karet), dan Menang (cap vonis).
+   Variabel --cf-* dan --home-serif datang dari .case-file-overlay di case-file.css. */
+
+/* ---------- Mulai ---------- */
+.team-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.team-card {
+  --team: #3e6b4e;
+
+  min-width: 0;
+  padding: 14px 16px;
+  border: 2px solid var(--team);
+  border-radius: 10px;
+  background: var(--cf-card);
+  box-shadow: 0 5px 10px rgb(40 20 8 / 0.15);
+}
+
+.team-card--syndicate {
+  --team: #a8382b;
+}
+
+.team-card__label {
+  color: var(--team);
+  font: 800 11px/1.2 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.team-card b {
+  display: block;
+  margin-top: 4px;
+  color: var(--cf-ink);
+  font: 800 19px/1.15 var(--home-serif);
+}
+
+.team-card p {
+  margin: 6px 0 0;
+  color: #5d3c25;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.team-strip__vs {
+  color: #8b5a2b;
+  font: 30px/1 var(--font-hand);
+}
+
+/* Langkah bernomor: lingkaran tinta di kiri, tersambung garis putus-putus. */
+.start-steps {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: langkah;
+}
+
+.start-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  column-gap: 14px;
+  padding-bottom: 16px;
+  counter-increment: langkah;
+}
+
+.start-steps li::before {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--cf-ink);
+  border-radius: 50%;
+  color: #fff4df;
+  background: #8f4a24;
+  content: counter(langkah);
+  font: 800 15px/1 var(--home-serif);
+}
+
+.start-steps li:not(:last-child)::after {
+  position: absolute;
+  top: 38px;
+  bottom: 2px;
+  left: 18px;
+  border-left: 2px dashed rgb(139 90 43 / 0.45);
+  content: '';
+}
+
+.start-steps b {
+  padding-top: 6px;
+  color: var(--cf-ink);
+  font: 800 18px/1.15 var(--home-serif);
+}
+
+.start-steps p {
+  max-width: 62ch;
+  margin: 4px 0 0;
+  color: #5d3c25;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.start-steps em {
+  color: var(--cf-ink);
+  font-style: normal;
+  font-weight: 800;
+}
+
+/* ---------- Alur ronde: tiga kartu bukti disemat paku, dihubungkan panah ---------- */
+.phase-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(22px, 3vw, 34px);
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phase-card {
+  --tint: #f2d47a;
+  --tint-ink: var(--cf-ink);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: center;
+  column-gap: 12px;
+  min-width: 0;
+  padding: 24px 16px 16px;
+  border: 2px solid var(--cf-ink);
+  border-radius: 12px;
+  background: var(--cf-card);
+  box-shadow:
+    inset 0 0 0 4px var(--cf-card),
+    inset 0 0 0 5px rgb(61 36 22 / 0.45),
+    0 6px 12px rgb(40 20 8 / 0.2);
+  rotate: -1deg;
+}
+
+.phase-card:nth-child(2) {
+  rotate: 0.8deg;
+}
+
+.phase-card:nth-child(3) {
+  rotate: -0.4deg;
+}
+
+/* Paku merah di atas kartu. */
+.phase-card::before {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9c8c, #b3261e 60%, #5c1a12);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.4);
+  content: '';
+  translate: -50% 0;
+}
+
+/* Panah ke fase berikutnya, di celah antarkartu. */
+.phase-card:not(:last-child)::after {
+  position: absolute;
+  top: 42px;
+  right: calc(clamp(22px, 3vw, 34px) / -2);
+  z-index: 1;
+  color: #8f4a24;
+  content: '➜';
+  font-size: 20px;
+  line-height: 1;
+  translate: 50% 0;
+}
+
+.phase-card--tribunal {
+  --tint: #a8382b;
+  --tint-ink: #fff1dc;
+}
+
+.phase-card--night {
+  --tint: #2f3a57;
+  --tint-ink: #f3e3b8;
+}
+
+.phase-card__icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--cf-ink);
+  border-radius: 50%;
+  color: var(--tint-ink);
+  background: var(--tint);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.phase-card__number {
+  color: #a26932;
+  font: 800 13px/1 var(--home-serif);
+  letter-spacing: 0.1em;
+}
+
+.phase-card b {
+  color: var(--cf-ink);
+  font: 800 22px/1.05 var(--home-serif);
+}
+
+.phase-card__badge {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  padding: 3px 8px;
+  border: 1.5px solid #a8382b;
+  border-radius: 999px;
+  color: #a8382b;
+  background: rgb(255 255 255 / 0.5);
+  font: 800 10px/1.1 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  rotate: 3deg;
+}
+
+.phase-card__lead {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed rgb(139 90 43 / 0.45);
+  color: var(--cf-ink);
+  font: 800 15px/1.3 var(--font-body);
+}
+
+.phase-card ul {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  color: #5d3c25;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.phase-card li::marker {
+  color: #a26932;
+}
+
+.phase-card strong {
+  color: var(--cf-ink);
+}
+
+.phase-loop {
+  margin: 18px 0 0;
+  color: #7a4b2c;
+  font: clamp(17px, 1.6vw, 20px) / 1.3 var(--font-hand);
+  text-align: right;
+}
+
+/* ---------- Role: catatan bertempel selotip dengan kartu role asli ---------- */
+.role-notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.role-note {
+  --accent: #9a4931;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 18px 16px 16px;
+  border: 1px solid rgb(79 42 20 / 0.35);
+  border-radius: 6px;
+  background: var(--cf-card);
+  box-shadow: 0 5px 10px rgb(40 20 8 / 0.16);
+}
+
+.role-note::before {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 72px;
+  height: 18px;
+  background: rgb(236 220 172 / 0.82);
+  box-shadow: 0 1px 2px rgb(60 30 10 / 0.18);
+  content: '';
+  translate: -50% 0;
+  rotate: -3deg;
+}
+
+.role-note:nth-child(even)::before {
+  rotate: 2.5deg;
+}
+
+.role-note--spy {
+  --accent: #3f6277;
+}
+
+.role-note--stalker {
+  --accent: #6f5288;
+}
+
+.role-note--civilian {
+  --accent: #5f6c46;
+}
+
+.role-note__card {
+  rotate: -4deg;
+  filter: drop-shadow(0 4px 5px rgb(40 20 8 / 0.3));
+}
+
+.role-note:nth-child(even) .role-note__card {
+  rotate: 3deg;
+}
+
+.role-note__card app-role-reveal-card {
+  display: block;
+}
+
+.role-note__text {
+  min-width: 0;
+}
+
+.role-note__text > span {
+  color: var(--accent);
+  font: 800 11px/1.2 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.role-note h3 {
+  margin: 4px 0 0;
+  color: var(--cf-ink);
+  font: 800 clamp(22px, 2.2vw, 28px) / 1 var(--home-serif);
+}
+
+/* Label kecil di kiri (Tujuan, Malam, ...), penjelasan di kanan. */
+.role-note dl {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: 10px 0 0;
+}
+
+.role-note dt {
+  padding-top: 3px;
+  color: var(--accent);
+  font: 800 10px/1.2 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.role-note dd {
+  margin: 0;
+  color: #5d3c25;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.role-note dd b {
+  color: var(--cf-ink);
+}
+
+/* Tabel komposisi: baris meja ini disorot. */
+.composition {
+  margin-top: 24px;
+}
+
+.composition__title {
+  margin: 0;
+  color: var(--cf-label);
+  font: 800 13px/1.2 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.composition__caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.composition__table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  color: #5d3c25;
+  background: var(--cf-card);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.composition__table th,
+.composition__table td {
+  padding: 7px 8px;
+  border: 1px solid rgb(79 42 20 / 0.22);
+}
+
+.composition__table thead th {
+  color: var(--cf-ink);
+  background: rgb(232 197 109 / 0.35);
+  font: 800 12px/1.2 var(--font-body);
+  letter-spacing: 0.06em;
+}
+
+.composition__table tbody th {
+  color: var(--cf-ink);
+  font-weight: 800;
+}
+
+.composition__table tr.is-current {
+  background: #f8e7a2;
+}
+
+.composition__table tr.is-current td {
+  color: var(--cf-ink);
+  font-weight: 800;
+}
+
+.composition__here {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff4df;
+  background: #8f4a24;
+  font: 800 9px/1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+/* ---------- Status: kartu dengan cap karet ---------- */
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.status-card {
+  --stamp: #a8382b;
+
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid rgb(79 42 20 / 0.35);
+  border-radius: 8px;
+  background: var(--cf-card);
+  box-shadow: 0 5px 10px rgb(40 20 8 / 0.15);
+}
+
+.status-card--gag {
+  --stamp: #7a5a1c;
+}
+
+.status-card--executed {
+  --stamp: #3d2416;
+}
+
+.status-card--left {
+  --stamp: #5f6c46;
+}
+
+.status-stamp,
+.verdict-stamp {
+  display: inline-block;
+  padding: 5px 12px;
+  border: 3px double var(--stamp);
+  border-radius: 6px;
+  color: var(--stamp);
+  background: rgb(255 255 255 / 0.35);
+  font: 800 13px/1.1 var(--home-serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  rotate: -4deg;
+}
+
+.status-card:nth-child(even) .status-stamp {
+  rotate: 3deg;
+}
+
+.status-card p {
+  margin: 12px 0 0;
+  color: #5d3c25;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.status-card small {
+  display: block;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgb(139 90 43 / 0.45);
+  color: var(--cf-ink);
+  font: 800 12.5px/1.35 var(--font-body);
+}
+
+/* Catatan tempel kuning bertulisan tangan (dipakai di beberapa halaman). */
+.silence-note {
+  position: relative;
+  max-width: 560px;
+  margin: 26px auto 4px;
+  padding: 18px 22px 16px;
+  color: #4a2d17;
+  background: linear-gradient(#f8e7a2, #f1d986);
+  box-shadow: 0 6px 12px rgb(40 20 8 / 0.2);
+  rotate: 0.8deg;
+}
+
+.silence-note::before {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 90px;
+  height: 20px;
+  background: rgb(255 250 235 / 0.65);
+  content: '';
+  translate: -50% 0;
+  rotate: -2deg;
+}
+
+.silence-note b {
+  display: block;
+  color: #8f2a1c;
+  font: 800 13px/1.2 var(--font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.silence-note p {
+  margin: 6px 0 0;
+  font: clamp(17px, 1.6vw, 19px) / 1.3 var(--font-hand);
+}
+
+/* ---------- Menang: dua kartu dengan cap yang dihantam saat halaman dibuka ---------- */
+.verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 24px);
+  margin-top: 24px;
+}
+
+.verdict-card {
+  --stamp: #3e6b4e;
+
+  min-width: 0;
+  padding: clamp(18px, 2.6vw, 26px);
+  border: 2px solid var(--cf-ink);
+  border-radius: 12px;
+  background: var(--cf-card);
+  box-shadow:
+    inset 0 0 0 4px var(--cf-card),
+    inset 0 0 0 5px rgb(61 36 22 / 0.45),
+    0 6px 12px rgb(40 20 8 / 0.2);
+}
+
+.verdict-card--syndicate {
+  --stamp: #a8382b;
+}
+
+.verdict-stamp {
+  rotate: -5deg;
+  animation: cap 420ms var(--ease-stamp) 120ms both;
+}
+
+.verdict-card--syndicate .verdict-stamp {
+  rotate: 4deg;
+  animation-delay: 260ms;
+}
+
+.verdict-card h3 {
+  max-width: 18ch;
+  margin: 16px 0 0;
+  color: var(--cf-ink);
+  font: 800 clamp(22px, 2.6vw, 30px) / 1.05 var(--home-serif);
+  letter-spacing: -0.02em;
+}
+
+.verdict-card p {
+  margin: 12px 0 0;
+  color: #5d3c25;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .team-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-strip__vs {
+    justify-self: center;
+  }
+
+  .phase-list,
+  .role-notes,
+  .status-grid,
+  .verdict-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Kartu bertumpuk: panah menunjuk ke bawah, di kiri paku kartu berikutnya. */
+  .phase-card:not(:last-child)::after {
+    top: auto;
+    right: 72%;
+    bottom: calc(clamp(22px, 3vw, 34px) / -2);
+    translate: 50% 50%;
+    rotate: 90deg;
+  }
+
+  .role-note {
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+
+  .composition__table th,
+  .composition__table td {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verdict-stamp {
+    animation: none;
+  }
+}

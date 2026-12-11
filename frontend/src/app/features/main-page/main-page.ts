@@ -12,14 +12,16 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, firstValueFrom } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AssetPreloader, MAIN_PAGE_IMAGES } from '../../core/asset-preloader';
 import { ProfileMenu } from '../../core/profile-menu';
 import { RoleRevealCard } from '../../core/role-reveal-card/role-reveal-card';
-import { CaseFile } from './case-file/case-file';
-import { RoomService } from '../../core/room.service';
+import { HubSheet } from './hub-sheet/hub-sheet';
+import { JenisLembar } from './hub-sheet/catatan';
+import { PengaturanService } from '../../core/pengaturan';
+import { Room, RoomService } from '../../core/room.service';
 import { SessionService } from '../../core/session.service';
 import { ambilPemberitahuan, STORAGE } from '../../core/storage';
 import { validateRoomCode, saveRoomSession, DEFAULT_CAPACITY } from '../../shared/room-helpers';
@@ -27,23 +29,29 @@ import { SurveyReminder } from './survey-reminder/survey-reminder';
 
 type RoleId = 'hitman' | 'spy' | 'stalker' | 'civilian';
 
+// Main dengan bot: satu pemain + 5 bot (BOT_MAKS di backend).
+const KURSI_SOLO = 6;
+
 interface RoleCardPreview {
   id: RoleId;
   label: string;
   description: string;
 }
 
-// HALAMAN UTAMA: deck kartu role (satu skin tetap per role, SKIN_PER_ROLE) serta buat/gabung room.
+// HALAMAN UTAMA (hub): deck kartu role (satu skin tetap per role, SKIN_PER_ROLE), buat/gabung room, main dengan bot,
+// dan Pengaturan di header. Pembatas Panduan/Role/Updates/Riset ada di binder lobby.
 // Skin pemain sendiri dipilih di lemari skin halaman room, bukan di sini.
 @Component({
   selector: 'app-main-page',
-  imports: [RouterLink, ProfileMenu, RoleRevealCard, FormsModule, SurveyReminder, CaseFile],
+  imports: [RouterLink, ProfileMenu, RoleRevealCard, FormsModule, SurveyReminder, HubSheet],
   templateUrl: './main-page.html',
-  styleUrls: ['./main-page.css', './main-page-responsive.css'],
+  styleUrls: ['./main-page.css', './main-page-responsive.css', './main-page-hub.css'],
 })
 export class MainPage implements OnInit, OnDestroy {
   username = 'guest';
-  caseFileOpen = false;
+  // Lembar Pengaturan yang terbuka; null = tidak ada. Panduan, Role, Updates, dan Riset ada di lobby.
+  lembar: JenisLembar | null = null;
+  menyiapkanSolo = false;
 
   // Status form buat dan gabung room.
   capacity = DEFAULT_CAPACITY;
@@ -87,6 +95,7 @@ export class MainPage implements OnInit, OnDestroy {
     private readonly session: SessionService,
     private readonly destroyRef: DestroyRef,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly pengaturan: PengaturanService,
     preloader: AssetPreloader,
   ) {
     // Setelah render pertama di browser: unduh + decode skin, kartu, dan aset Main.
@@ -137,8 +146,10 @@ export class MainPage implements OnInit, OnDestroy {
     this.roleDeck = [this.roleDeck[this.roleDeck.length - 1]!, ...this.roleDeck.slice(0, -1)];
   }
 
+  // Kocokan otomatis berhenti bila animasi dikurangi (Pengaturan atau setelan sistem); tombol ‹ › tetap jalan.
   private startRoleDeckShuffle(): void {
     this.stopRoleDeckShuffle();
+    if (this.pengaturan.animasiDikurangi) return;
     this.roleDeckShuffleTimer = setInterval(() => {
       this.rotateRoleDeck('next');
       this.deckAnnouncement = '';
@@ -152,16 +163,19 @@ export class MainPage implements OnInit, OnDestroy {
     this.roleDeckShuffleTimer = undefined;
   }
 
-  openCaseFile(event: Event): void {
+  // Buka lembar hub (di halaman ini: Pengaturan dari tombol roda gigi).
+  bukaLembar(jenis: JenisLembar, event: Event): void {
     const trigger = event.currentTarget;
     if (trigger instanceof HTMLElement) this.lastFocusedElement = trigger;
-    this.caseFileOpen = true;
+    this.lembar = jenis;
   }
 
-  closeCaseFile(): void {
-    if (!this.caseFileOpen) return;
-    this.caseFileOpen = false;
-
+  tutupLembar(): void {
+    if (!this.lembar) return;
+    const dariPengaturan = this.lembar === 'pengaturan';
+    this.lembar = null;
+    // Pengaturan animasi mungkin berubah: jalankan atau hentikan kocokan deck sesuai nilai baru.
+    if (dariPengaturan) this.startRoleDeckShuffle();
     if (isPlatformBrowser(this.platformId) && this.lastFocusedElement) {
       queueMicrotask(() => this.lastFocusedElement?.focus());
     }
@@ -203,6 +217,43 @@ export class MainPage implements OnInit, OnDestroy {
           this.error = error.error?.detail || 'Gagal membuat ruangan.';
         },
       });
+  }
+
+  // MAIN DENGAN BOT: buat meja 6 kursi lalu isi 5 bot satu per satu (satu request per bot, seperti "isi cepat"
+  // di lobby), kemudian ke lobby untuk memilih skin dan menekan Start. Bila pengisian bot gagal di tengah,
+  // room tetap ada: pemain tetap dibawa ke lobby, tempat bot bisa ditambah lagi.
+  // Alur: 1 POST /rooms {capacity: 6} -> 2 POST /{code}/bot sampai batas bot atau kursi penuh -> 3 ke /lobby
+  async mainDenganBot(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.menyiapkanSolo = true;
+    this.error = '';
+    let room: Room | undefined;
+    try {
+      room = await firstValueFrom(this.rooms.request('POST', '', { capacity: KURSI_SOLO }));
+      saveRoomSession(room);
+      while (
+        (room.bot_count ?? room.bots.length) < (room.bot_max ?? 5) &&
+        room.members.length + (room.bot_count ?? room.bots.length) < (room.capacity ?? KURSI_SOLO)
+      ) {
+        room = await firstValueFrom(
+          this.rooms.request('POST', `/${room.code}/bot`, { aksi: 'tambah' }),
+        );
+      }
+      saveRoomSession(room);
+      void this.router.navigateByUrl('/lobby');
+    } catch (error) {
+      if (room) {
+        void this.router.navigateByUrl('/lobby');
+      } else {
+        this.error =
+          (error as HttpErrorResponse).error?.detail || 'Gagal menyiapkan meja dengan bot.';
+      }
+    } finally {
+      this.busy = false;
+      this.menyiapkanSolo = false;
+      this.changeDetector.markForCheck();
+    }
   }
 
   // Gabung lewat kode room, lalu pindah ke lobby. Kode yang salah ditolak sebelum request.

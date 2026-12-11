@@ -217,7 +217,13 @@ def join(body: JoinRoom, request: Request, user=Depends(require_authenticated_us
 @router.get("/{code}")
 # CONTROLLER: ambil snapshot ruangan setelah service memeriksa keanggotaan pengguna.
 def details(code: str, user=Depends(require_authenticated_user)):
-    return _jalankan_perintah_lobby(lambda: room_service.get(code, user.username))
+    return _jalankan_perintah_lobby(lambda: room_service.lihat_lobby(code, user.username))
+
+
+@router.post("/{code}/rematch")
+# CONTROLLER: Main lagi. Room yang pertandingannya selesai kembali ke lobby dengan kode dan anggota yang sama.
+def rematch(code: str, user=Depends(require_authenticated_user)):
+    return _jalankan_perintah_lobby(lambda: room_service.rematch(code, user.username))
 
 
 @router.post("/{code}/bot")

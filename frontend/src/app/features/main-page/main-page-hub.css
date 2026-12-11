@@ -1,0 +1,105 @@
+/* ==========================================================================
+   HUB - tombol Pengaturan di header, main dengan bot di halaman kanan, dan pembatas berkas di tepi binder.
+   Desktop: pembatas menempel di sampul kanan binder (ukuran cqw mengikuti binder).
+   HP/tablet tegak (sama dengan main-page-responsive.css): pembatas menjadi deretan chip di bawah kertas.
+   ========================================================================== */
+
+.hub-gear {
+  width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0;
+}
+
+.hub-gear svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- Main dengan bot ---------- */
+.solo-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5cqw;
+  width: min(100%, 22cqw);
+  margin-top: 0.3cqw;
+  padding-top: 1.1cqw;
+  border-top: 1px dashed rgb(132 82 44 / 0.5);
+}
+
+.solo-play__hint {
+  margin: 0;
+  color: #6b4a33;
+  font: 400 clamp(12px, 1.2cqw, 18px) / 1.2 var(--font-hand);
+}
+
+/* Tiket kertas bergaris putus: pilihan kedua, tidak bersaing dengan tombol kulit CREATE/JOIN. */
+.solo-button {
+  min-width: 17cqw;
+  min-height: 40px;
+  padding: 0.6cqw 1.2cqw;
+  border: 1.5px dashed #8d512f;
+  border-radius: 6px;
+  color: #5d3821;
+  background: rgb(255 248 228 / 0.9);
+  box-shadow: 0 2px 4px rgb(63 26 7 / 0.14);
+  font: 800 clamp(10px, 1.1cqw, 16px) / 1.1 var(--home-serif);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.solo-button:hover:not(:disabled) {
+  background: #fffaf0;
+  transform: translateY(-1px);
+}
+
+.solo-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.solo-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.solo-button:focus-visible {
+  outline: 2px solid #754122;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px), (max-height: 480px), (max-width: 900px) and (orientation: portrait) {
+  /* Ruang untuk tombol Pengaturan di sebelah menu profil. */
+  .home-header app-profile-menu {
+    max-width: calc(100% - 204px);
+  }
+
+  .solo-play {
+    gap: 6px;
+    width: 100%;
+    margin-top: 2px;
+    padding-top: 14px;
+  }
+
+  .solo-play__hint {
+    font-size: 16px;
+  }
+
+  .solo-button {
+    width: 100%;
+    max-width: 304px;
+    min-height: 48px;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solo-button {
+    transition: none;
+  }
+}

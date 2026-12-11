@@ -1,0 +1,137 @@
+<dialog
+  #lembar
+  class="hub-sheet"
+  [attr.aria-labelledby]="'hub-sheet-' + jenis"
+  (close)="closed.emit()"
+  (click)="klikLatar($event)"
+>
+  <div class="hub-sheet__card">
+    <button type="button" class="hub-sheet__close" aria-label="Tutup" (click)="tutup()">×</button>
+
+    @switch (jenis) {
+      @case ('pengaturan') {
+        <p class="hub-sheet__kicker">Pengaturan</p>
+        <h2 id="hub-sheet-pengaturan">Atur meja sesukamu</h2>
+
+        <div class="setelan">
+          <label class="setelan__baris" for="setelan-animasi">
+            <span class="setelan__teks">
+              <b>Kurangi animasi</b>
+              <small>Kartu, kocokan deck, dan transisi langsung diam.</small>
+            </span>
+            <input
+              id="setelan-animasi"
+              class="setelan__saklar"
+              type="checkbox"
+              role="switch"
+              [checked]="pengaturan.nilai().kurangiAnimasi"
+              (change)="ubahAnimasi($event)"
+            />
+          </label>
+
+          <div class="setelan__baris setelan__baris--kolom">
+            <span class="setelan__teks" id="setelan-chat-judul">
+              <b>Ukuran teks chat</b>
+              <small>Berlaku di meja permainan.</small>
+            </span>
+            <div class="setelan__pilihan" role="radiogroup" aria-labelledby="setelan-chat-judul">
+              @for (pilihan of pilihanChat; track pilihan.id) {
+                <label>
+                  <input
+                    type="radio"
+                    name="ukuran-chat"
+                    [value]="pilihan.id"
+                    [checked]="pengaturan.nilai().ukuranChat === pilihan.id"
+                    (change)="pengaturan.ubah({ ukuranChat: pilihan.id })"
+                  />
+                  <span>{{ pilihan.label }}</span>
+                </label>
+              }
+            </div>
+            <p class="setelan__contoh" aria-hidden="true">
+              <small>NOX</small>Aku curiga sama yang diam dari tadi.
+            </p>
+          </div>
+
+          @if (layarPenuhDidukung) {
+            <div class="setelan__baris">
+              <span class="setelan__teks">
+                <b>Layar penuh</b>
+                <small>Tanpa bilah browser. Tekan Esc untuk keluar.</small>
+              </span>
+              <button
+                type="button"
+                class="setelan__tombol"
+                [attr.aria-pressed]="layarPenuh()"
+                (click)="alihkanLayarPenuh()"
+              >
+                {{ layarPenuh() ? 'Keluar' : 'Masuk' }}
+              </button>
+            </div>
+          }
+        </div>
+
+        <p class="hub-sheet__catatan">
+          Tersimpan di perangkat ini. Nama tampilan dan logout ada di menu profil.
+        </p>
+      }
+
+      @case ('baru') {
+        <p class="hub-sheet__kicker">Updates</p>
+        <h2 id="hub-sheet-baru">Catatan meja terbaru</h2>
+        <div class="catatan">
+          <h3>11 Des 2026</h3>
+          <ul>
+            <li>
+              Tombol <b>Main lagi</b> di layar hasil: main lagi di ruang yang sama, dengan pemain
+              dan bot yang sama.
+            </li>
+            <li>
+              Halaman utama punya tombol <b>Pengaturan</b> dan pilihan <b>main dengan 5 bot</b>.
+              Panduan, Role, Updates, dan Riset ada di pembatas binder lobby.
+            </li>
+            <li>Di layar lebar, tombol vote dan aksi pindah ke kolom kiri di bawah kartu role.</li>
+          </ul>
+          <h3>10 Des 2026</h3>
+          <ul>
+            <li>
+              Tribunal punya pilihan <b>Skip</b>. Tidak ada eksekusi bila Skip terbanyak, suara
+              seri, atau tersangka teratas hanya mendapat 1 suara.
+            </li>
+            <li>Pemain yang sudah mati bisa melihat role semua pemain.</li>
+            <li>Gelembung mengetik muncul saat seseorang sedang menulis chat.</li>
+            <li>
+              Persiapan paling cepat 20 detik. Begitu semua pemain menekan Siap, ronde mulai dalam 3
+              detik.
+            </li>
+          </ul>
+          <h3>9 Des 2026</h3>
+          <ul>
+            <li>Begitu semua pemain hidup sepakat, Tribunal melompat ke 5 detik terakhir.</li>
+          </ul>
+        </div>
+      }
+
+      @case ('riset') {
+        <p class="hub-sheet__kicker">Tentang penelitian</p>
+        <h2 id="hub-sheet-riset">Kamu sedang membantu penelitian</h2>
+        <div class="catatan">
+          <p>
+            Silent Terror dibuat untuk penelitian skripsi tentang bot AI dalam permainan social
+            deduction. Meja bisa berisi bot yang dijalankan AI.
+          </p>
+          <h3>Yang dicatat</h3>
+          <ul>
+            <li>Pesan chat selama pertandingan.</li>
+            <li>Jalannya dan hasil pertandingan: role, tim, menang atau kalah.</li>
+            <li>Jawaban kuesioner setelah pertandingan.</li>
+          </ul>
+          <h3>Siapa yang melihat</h3>
+          <p>Hanya tim peneliti, lewat panel admin.</p>
+          <h3>Ada pertanyaan?</h3>
+          <p>Hubungi tim peneliti: Andy, Janice, atau Kimberly.</p>
+        </div>
+      }
+    }
+  </div>
+</dialog>

@@ -37,20 +37,21 @@ with responsive sections at the bottom of each file.
 
 The **game** page uses the login page's visual language (wooden desk, 9-slice `register-paper.png`, `btn-wood.png`
 boards, wood/leather buttons, Fraunces and Patrick Hand fonts). It always fits one screen (100dvh) without page
-scrolling; only panel contents scroll. Its styles are split across nine files because of the component stylesheet
+scrolling; only panel contents scroll. Its styles are split across ten files because of the component stylesheet
 budget in `angular.json` (12 kB warning, 16 kB error per file). The `Game` component's `styleUrls` order is:
 
 | File | Contents |
 | --- | --- |
 | `game.css` | `--pad`/`--game-gap` tokens, paper, boards, buttons, HUD, left panel, role cards, `.sr-only` |
 | `game-table.css` | Suspect board, player cards, vote effects, action tray, chat, phone tabs |
-| `game-cards.css` | Player-card markers: Intip (Peek) results, Jaga (Guard) aura, GAG labels, *Disandera* (Hostage) and *Gagal* (Failed) stamps, bot-stage letters |
+| `game-cards.css` | Player-card markers: Intip (Peek) results, Jaga (Guard) aura, GAG labels, *Disandera* (Hostage) and *Gagal* (Failed) stamps |
 | `game-screens.css` | `.splash`, `.reveal-nudge` card-reveal prompt, `.chat-jump` new-message button, `.final-count` five-second countdown, composition chips, teammate markers |
 | `game-transition.css` | Phase curtain: a paper plaque under a sky window whose sun/moon disc turns clockwise (angles per phase in `SUDUT_LANGIT` in `game.ts`; the overlay length comes from `--dur`, set by the same duration as the timer) |
 | `game-preparation.css` | Three preparation-screen cards (`.prep-*`) |
-| `game-end.css` | `.survey` questionnaire, rules modal, `.loading-card` and its error message |
-| `game-result.css` | `.end-stage` match result file, winner cards, and the continue navigation |
-| `game-motion.css` | Animations, responsive rules, `prefers-reduced-motion` (loaded last to override base rules) |
+| `game-end.css` | Finished-match HUD bar (round chip + full-width winner highlight), `.survey` questionnaire, rules modal, `.loading-card` and its error message |
+| `game-result.css` | `.end-stage` end screen on the desk: verdict stamp, every role card (winning side lit, losing side dimmed), and the survey button with its 10-second countdown ring |
+| `game-motion.css` | Animations, responsive rules, `prefers-reduced-motion` |
+| `game-side-actions.css` | Wide screens (>= 1100px, three columns): the action tray as a stacked paper card in the left column under the role card; empty trays are hidden |
 
 **Keyframes rule:** Angular prefixes `@keyframes` per component CSS file, but `animation:` references inside
 `@media` blocks are not prefixed. Keyframes used by more than one file, or inside `@media`, must live in the
@@ -72,7 +73,9 @@ teammate list from the server: `.ally-tag` ("◆ Rekan", Teammate) on Syndicate 
 cards (for Spies in rooms with ≥ 2 Spies), and `.ally-pick` on cards selected by teammates at night ("◆ Incaran", Target,
 for Hostage; "◆ Dijaga", Guarded, for Guard). Both are styled in `game-screens.css`.
 
-At the 1099px breakpoint: table + chat with Meja/Kartu (Table/Cards) tabs (the HUD account box shows only the avatar).
+From 1100px up, the action tray (vote, ability, skip, and after the match Lihat hasil + Main lagi) sits in the left
+column under the role card, so the suspect board uses the full height of the middle column (`aksiDiKiri` in
+`game.ts`, from `matchMedia`); night does not dim it. At the 1099px breakpoint: table + chat with Meja/Kartu (Table/Cards) tabs (the HUD account box shows only the avatar).
 At 899px: the preparation screen scrolls and its table bar stacks. At 759px: one panel per tab (Meja/Chat/Kartu,
 Table/Chat/Cards), with an icon-only Keluar (Leave) button. Phone landscape mode (height <= 500px) uses the same tabs
 with the action tray beside the table. Changes to these game files do not affect the login or main page.
@@ -88,10 +91,22 @@ tablets (<= 900px, portrait), the binder becomes two stacked sheets of paper (ma
 `main-page-responsive.css`, `lobby-responsive.css`), and the page can scroll vertically. Phone landscape mode
 (height <= 480px) uses the same sheets, arranged side by side.
 
-**Case file (Main's guide)** is its own component, `features/main-page/case-file/`, loaded through `@defer`
-(prefetched when idle) so its styles stay out of the initial bundle (500 kB budget). Its cover is a 9-slice
-`btn-leather.png`, its sheets are 9-slice `register-paper.png`, index tabs are colored per section (`data-tab`), and
-role cards use `app-role-reveal-card`. The Room guide (`.room-guide-dialog`) uses the same paper sheet.
+**Main hub** (`main-page-hub.css`, its own file to stay under the component-style budget): a ⚙ `.desk-chip` beside
+the profile menu opens Pengaturan; "PLAY WITH 5 BOTS" is a dashed paper ticket under JOIN (secondary to the leather
+buttons). **Room bookmarks** (`lobby-tabs.css`): four index cards (Panduan, Role, Updates, Riset) tucked under the
+right page of the Room binder, muted colors with a page shadow on their left edge; they become a row of chips under
+the sheets on phones. Pengaturan, Updates, and Riset share one native `<dialog>` sheet (`hub-sheet/`, the same cream
+card as the fullscreen invite). Device settings
+(`core/pengaturan.ts`) are attributes on `<html>`: `data-animasi="kurangi"` cuts every animation and transition in
+`styles.css`, and `data-chat` sets `--chat-skala` for chat text in `game-table.css`.
+
+**Case file (the full game guide)** is its own component, `features/main-page/case-file/`. The Room opens it from the
+Panduan and Role bookmarks (`tabAwal` picks the first page) and passes `peserta` (room capacity) so the role
+composition table marks "Meja ini"; Main no longer loads it, which keeps its styles out of the initial bundle. Five pages (Mulai, Alur
+ronde, Role, Status, Menang) are numbered index tabs colored per section (`data-tab`), read in order with the
+Sebelumnya/Berikutnya footer. Its sheets are 9-slice `register-paper.png` and role cards use `app-role-reveal-card`.
+Shell styles live in `case-file.css`, page content in `case-file-panels.css`, so each stays under the
+`anyComponentStyle` budget.
 
 **Initial loading screen:** `#boot-loader` markup is in `src/index.html` (outside `app-root`, so it appears on first
 paint), with styles in `styles.css`. `core/boot-loader.ts` removes it after the first page, fonts, and Main's critical

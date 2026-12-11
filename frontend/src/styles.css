@@ -736,3 +736,25 @@ a {
     scrollbar-width: thin;
   }
 }
+
+/* PENGATURAN (core/pengaturan.ts) dipasang sebagai atribut <html>. "Kurangi animasi" = prefers-reduced-motion untuk
+   perangkat yang tidak menyetelnya; durasi 0.01ms (bukan none) supaya animationend/transitionend tetap datang.
+   Ukuran teks chat lewat --chat-skala (game-table.css). */
+html[data-animasi='kurangi'] *,
+html[data-animasi='kurangi'] *::before,
+html[data-animasi='kurangi'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-chat='kecil'] {
+  --chat-skala: 0.9;
+}
+
+html[data-chat='besar'] {
+  --chat-skala: 1.2;
+}

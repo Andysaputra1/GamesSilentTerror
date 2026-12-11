@@ -5,13 +5,14 @@ import {
   EventEmitter,
   HostListener,
   Inject,
+  Input,
   Output,
   PLATFORM_ID,
   ViewChild,
 } from '@angular/core';
 import { RoleRevealCard } from '../../../core/role-reveal-card/role-reveal-card';
 
-type CaseFileTab = 'phases' | 'roles' | 'win';
+export type CaseFileTab = 'start' | 'phases' | 'roles' | 'status' | 'win';
 
 // Sama dengan durasi .case-file-leave di case-file.css.
 const LEAVE_MS = 160;
@@ -21,30 +22,57 @@ interface CaseFileTabOption {
   label: string;
 }
 
-// CASE FILE di Main: panduan meja dalam map kulit (tab fase, role, kondisi menang). Dimuat lewat
-// @defer agar gaya dan templatnya tidak menambah bundle awal; Main hanya membuka dan memulihkan fokus.
+// Komposisi role per jumlah peserta: sama dengan KOMPOSISI_PERAN di backend/app/game/match_engine.py
+// (Civilian mengisi kursi sisanya).
+export const KOMPOSISI_PERAN: readonly {
+  peserta: number;
+  hitman: number;
+  spy: number;
+  stalker: number;
+  civilian: number;
+}[] = [4, 5, 6, 7, 8, 9, 10].map((peserta) => {
+  const hitman = peserta >= 7 ? 2 : 1;
+  const spy = peserta >= 7 ? 2 : 1;
+  return { peserta, hitman, spy, stalker: 1, civilian: peserta - hitman - spy - 1 };
+});
+
+// CASE FILE: panduan lengkap dalam map kulit (Mulai, Alur ronde, Role, Status, Menang), dibaca per tab
+// atau berurutan lewat tombol Berikutnya. Dipakai di Main (lewat @defer) dan di room; induknya hanya
+// membuka dan memulihkan fokus.
 @Component({
   selector: 'app-case-file',
   imports: [RoleRevealCard],
   templateUrl: './case-file.html',
-  styleUrl: './case-file.css',
+  styleUrls: ['./case-file.css', './case-file-panels.css'],
 })
 export class CaseFile {
   /** Dipancarkan saat pengguna menutup: tombol Tutup, klik latar, atau Escape. */
   @Output() readonly closed = new EventEmitter<void>();
 
-  activeCaseTab: CaseFileTab = 'phases';
+  /** Jumlah peserta meja ini (dari room); baris komposisinya ditandai "Meja ini". */
+  @Input() peserta?: number;
+
+  /** Halaman pertama yang dibuka, mis. 'roles' dari pembatas Role di Main. */
+  @Input() set tabAwal(tab: CaseFileTab | undefined) {
+    if (tab) this.activeCaseTab = tab;
+  }
+
+  activeCaseTab: CaseFileTab = 'start';
+  readonly komposisi = KOMPOSISI_PERAN;
   // Sedang memainkan animasi tutup; `closed` baru dipancarkan sesudahnya. animate.leave tidak bisa
   // dipakai di sini karena yang dilepas Main adalah komponen ini, bukan elemen di dalamnya.
   leaving = false;
 
   readonly caseFileTabs: readonly CaseFileTabOption[] = [
-    { id: 'phases', label: 'Tiga fase' },
+    { id: 'start', label: 'Mulai' },
+    { id: 'phases', label: 'Alur ronde' },
     { id: 'roles', label: 'Role' },
-    { id: 'win', label: 'Kondisi menang' },
+    { id: 'status', label: 'Status' },
+    { id: 'win', label: 'Menang' },
   ];
 
   @ViewChild('caseFileDialog') private caseFileDialog?: ElementRef<HTMLElement>;
+  @ViewChild('caseFileBody') private caseFileBody?: ElementRef<HTMLElement>;
 
   // Fokus awal ke tombol Tutup agar keyboard dan pembaca layar langsung berada di dalam dialog.
   @ViewChild('caseFileClose')
@@ -61,8 +89,21 @@ export class CaseFile {
     setTimeout(() => this.closed.emit(), LEAVE_MS);
   }
 
+  // Halaman baru selalu dibaca dari atas, baik lewat tab maupun tombol Sebelumnya/Berikutnya.
   selectCaseTab(tab: CaseFileTab): void {
+    if (tab === this.activeCaseTab) return;
     this.activeCaseTab = tab;
+    this.caseFileBody?.nativeElement.scrollTo?.({ top: 0 });
+  }
+
+  get indeksTab(): number {
+    return this.caseFileTabs.findIndex((tab) => tab.id === this.activeCaseTab);
+  }
+
+  // Tombol Sebelumnya/Berikutnya di kaki berkas: membaca panduan berurutan seperti buku.
+  geserTab(langkah: number): void {
+    const tujuan = this.caseFileTabs[this.indeksTab + langkah];
+    if (tujuan) this.selectCaseTab(tujuan.id);
   }
 
   @HostListener('document:keydown.escape', ['$event'])
