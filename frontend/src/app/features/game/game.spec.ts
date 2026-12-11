@@ -5,7 +5,9 @@ import { Game } from './game';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
+import { BootLoader } from '../../core/boot-loader';
 import { GameService, GameSnapshot } from '../../core/game.service';
+import { RoomService } from '../../core/room.service';
 import { SurveyForm } from '../../core/survey-form/survey-form';
 
 // TEST SUITE: kelompok pengujian otomatis, bukan logika yang dijalankan halaman production.
@@ -344,20 +346,63 @@ describe('Game', () => {
     expect(request.mock.calls[0][1]).toMatchObject({ target: 'NOX' });
   });
 
-  // Awan berpikir hanya di bot yang sedang menyusun chat, dan tidak tampil setelah pertandingan selesai.
-  it('shows a thinking cloud on the bot that is composing a chat', () => {
+  // Bubble mengetik di pemain yang sedang mengetik (manusia atau bot yang menyusun chat), dan tidak tampil setelah
+  // pertandingan selesai.
+  it('shows a typing bubble on whoever is typing', () => {
     const state = snapshot();
-    state.game.players[1].thinking = true;
+    state.game.players[1].typing = true;
     component.game = state.game;
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
-    const clouds = fixture.nativeElement.querySelectorAll('.thought');
-    expect(clouds.length).toBe(1);
-    expect((clouds[0] as HTMLElement).getAttribute('aria-label')).toBe('NOX sedang berpikir');
+    const bubbles = fixture.nativeElement.querySelectorAll('.typing-bubble');
+    expect(bubbles.length).toBe(1);
+    expect((bubbles[0] as HTMLElement).getAttribute('aria-label')).toBe('NOX sedang mengetik');
     component.game = { ...state.game, winner: 'civilians' };
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.thought')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.typing-bubble')).toBeNull();
+  });
+
+  // Siapa bot rahasia sampai pertandingan selesai: field lama yang hanya dikirim untuk bot (`thinking`, `tahap`
+  // dari backend versi lama) tidak boleh membuat kartu bot tampak berbeda dari kartu manusia.
+  it('ignores bot-only fields from older backends while the match runs', () => {
+    const state = snapshot();
+    const kartuBot = () => fixture.nativeElement.querySelectorAll('.player-card')[1] as HTMLElement;
+    component.game = state.game;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const sebelum = kartuBot().innerHTML;
+    component.game = {
+      ...state.game,
+      players: state.game.players.map((p) =>
+        p.name === 'NOX' ? Object.assign({}, p, { thinking: true, tahap: 'L' }) : p,
+      ),
+    };
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(kartuBot().querySelector('.typing-bubble')).toBeNull();
+    expect(kartuBot().innerHTML).toBe(sebelum);
+  });
+
+  // Sinyal mengetik ke server paling sering sekali per 2 detik, hanya bila kotak chat berisi teks.
+  it('tells the server the player is typing at most once every two seconds', () => {
+    vi.useFakeTimers();
+    component.game = snapshot().game;
+    component.connected = true;
+    const socket = { emit: vi.fn(), disconnect: vi.fn() };
+    (component as unknown as { socket: unknown }).socket = socket;
+    component.tandaiMengetik();
+    expect(socket.emit).not.toHaveBeenCalled();
+    component.draft = 'A';
+    component.tandaiMengetik();
+    component.draft = 'Ak';
+    component.tandaiMengetik();
+    expect(socket.emit).toHaveBeenCalledTimes(1);
+    expect(socket.emit).toHaveBeenCalledWith('typing');
+    vi.advanceTimersByTime(2000);
+    component.tandaiMengetik();
+    expect(socket.emit).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 
   // Tombol aksi menyebut nama tampilan target; username hanya dikirim ke server.
@@ -564,6 +609,114 @@ describe('Game', () => {
     expect(leading?.textContent).toContain('Terancam');
   });
 
+  // VOTE: satu suara saja tidak mengancam siapa pun, karena eksekusi butuh minimal 2 suara.
+  it('marks no one as threatened while the top suspect has a single vote', () => {
+    const game = snapshot().game;
+    game.phase = 'tribunal';
+    game.tribunal_votes = [{ target: 'NOX', voters: ['alice'] }];
+    component.game = game;
+    expect(component.leadingTarget).toBe('');
+    game.tribunal_votes[0].voters.push('bob');
+    expect(component.leadingTarget).toBe('NOX');
+  });
+
+  // VOTE SKIP: tombol Skip mengirim target khusus; Skip yang menyamai tersangka teratas menahan tanda Terancam.
+  it('sends a Skip vote and lets Skip votes hold off the threatened mark', () => {
+    const state = snapshot();
+    state.game.phase = 'tribunal';
+    state.game.round = 2;
+    state.game.me.can_vote = true;
+    state.game.tribunal_votes = [{ target: 'NOX', voters: ['bob', 'ECHO'] }];
+    state.game.tribunal_skip_votes = ['VEIL'];
+    component.game = state.game;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(component.leadingTarget).toBe('NOX');
+    const tombolSkip = fixture.nativeElement.querySelector('.vote-skip') as HTMLButtonElement;
+    expect(tombolSkip.textContent).toContain('Vote Skip (1)');
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    tombolSkip.click();
+    expect(request.mock.calls[0][1]).toMatchObject({ target: '__skip__', ability: null });
+    state.game.tribunal_skip_votes = ['VEIL', 'ASH'];
+    expect(component.leadingTarget).toBe('');
+    expect(component.namaPilihanVote('__skip__')).toBe('Skip');
+  });
+
+  // JALUR FASE: ronde 1 tanpa Tribunal; sorotan bertahan di fase lama selama tirai pergantian fase tampil.
+  it('slides the phase track to the new phase once the transition curtain lifts', () => {
+    const state = snapshot();
+    state.game.phase = 'day';
+    state.game.round = 1;
+    component.game = state.game;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const track = () => fixture.nativeElement.querySelector('.phase-track') as HTMLElement;
+    expect(track().querySelectorAll('li').length).toBe(2);
+    expect(track().style.getPropertyValue('--step')).toBe('0');
+    component.transition = { phase: 'night', title: 'Malam', subtitle: '' };
+    component.game = { ...state.game, phase: 'night' };
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(track().dataset['phase']).toBe('day');
+    component.transition = null;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(track().dataset['phase']).toBe('night');
+    expect(track().style.getPropertyValue('--step')).toBe('1');
+    expect(track().querySelector('li.current')?.textContent).toContain('Malam');
+  });
+
+  // SKIP TRIBUNAL: semua manusia hidup harus setuju; sesudahnya sisa waktu dipotong ke 5 detik oleh server.
+  it('asks every living human to agree before skipping Tribunal to its last five seconds', () => {
+    const state = snapshot();
+    state.game.phase = 'tribunal';
+    state.game.round = 2;
+    state.game.tribunal_skip = {
+      locked: 1,
+      required: 2,
+      all_locked: false,
+      agreed: 0,
+      humans: 2,
+      consented: false,
+      can_skip: true,
+      seconds_left: 40,
+      skip_to: 5,
+    };
+    const request = vi.spyOn(TestBed.inject(GameService), 'request').mockReturnValue(of(state));
+    component.code = 'ABC123';
+    component.refresh();
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const tombol = () => fixture.nativeElement.querySelector('.tribunal-skip') as HTMLButtonElement;
+    expect(tombol().textContent).toContain('Percepat ke 5 detik terakhir (0/2)');
+    expect(tombol().disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('.tribunal-vote-progress').textContent).toContain(
+      'Vote terkunci · 1/2',
+    );
+
+    const setuju = snapshot();
+    setuju.game.phase = 'tribunal';
+    setuju.game.round = 2;
+    setuju.game.tribunal_skip = {
+      ...state.game.tribunal_skip,
+      agreed: 1,
+      consented: true,
+      can_skip: false,
+    };
+    request.mockReturnValue(of(setuju));
+    tombol().click();
+    expect(request).toHaveBeenLastCalledWith(
+      'ABC123',
+      { match_id: 'match-1', round_number: 2, phase: 'tribunal' },
+      'skip-tribunal',
+      10000,
+    );
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(tombol().textContent).toContain('Sudah setuju percepat (1/2)');
+    expect(tombol().disabled).toBe(true);
+  });
+
   // KARAKTER: skin pilihan dari server, cadangan urutan kursi, tidak pernah dari role (tidak membocorkan rahasia).
   it('uses server skins, falls back to seat order, never by role', () => {
     const game = snapshot().game;
@@ -624,7 +777,7 @@ describe('Game', () => {
   });
 
   // AKHIR: pengumuman pemenang → kuesioner → meja akhir, tanpa baki aksi.
-  it('walks from the winner announcement to the survey and the final board', () => {
+  it('walks from the winner announcement to the final board', () => {
     const state = snapshot();
     state.game.phase = 'finished';
     state.game.winner = 'hitman';
@@ -642,13 +795,11 @@ describe('Game', () => {
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     const stage = fixture.nativeElement.querySelector('.end-stage');
-    expect(stage.textContent).toContain('Hitman menang!');
-    expect(stage.textContent).toContain('KAMU MENANG');
-    expect(stage.querySelectorAll('.lineup li').length).toBe(1);
-    component.goToSurvey();
-    fixture.componentRef.changeDetectorRef.markForCheck();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.survey')).not.toBeNull();
+    // Judul dari sisi pemain (alice = Hitman); kartu kubu kalah tetap dibuka.
+    expect(stage.querySelector('.verdict').textContent.trim()).toBe('Hitman menang');
+    expect(stage.querySelectorAll('.lineup--win li').length).toBe(1);
+    expect(stage.querySelector('.lineup--lose').textContent).toContain('NOX');
+    // Google Form dibuka lewat pengalihan halaman (diuji di tes hitung mundur); di sini cukup ke meja.
     component.showBoard();
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
@@ -656,6 +807,73 @@ describe('Game', () => {
     expect(fixture.nativeElement.querySelector('.board-bar')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.action-panel')).toBeNull();
     expect(fixture.nativeElement.querySelector('.players').textContent).toContain('BOT');
+  });
+
+  // AKHIR: Google Form terbuka otomatis sesudah 10 detik; memilih "Lihat meja" membatalkannya.
+  it('opens the survey after ten seconds unless the player opens the board', () => {
+    vi.useFakeTimers();
+    try {
+      sessionStorage.clear();
+      const api = TestBed.inject(GameService);
+      vi.spyOn(api, 'survey').mockReturnValue(
+        of({ match_id: 'match-1', submitted: false, questions: [] }),
+      );
+      const survey = vi.spyOn(component, 'goToSurvey').mockImplementation(() => {});
+      const selesai = (id: string) => {
+        const state = snapshot();
+        state.game.id = id;
+        state.game.phase = 'finished';
+        state.game.winner = 'hitman';
+        state.game.players = [
+          { name: 'alice', bot: false, alive: true, role: 'hitman' },
+          { name: 'NOX', bot: true, alive: false, role: 'civilian' },
+        ];
+        vi.spyOn(api, 'request').mockReturnValue(of(state));
+        component.refresh();
+      };
+      component.code = 'ABC123';
+      // Hitungan menunggu layar loading awal selesai.
+      const boot = TestBed.inject(BootLoader);
+      boot.done.set(false);
+      selesai('match-1');
+      expect(component.endCountdownActive).toBe(false);
+      boot.done.set(true);
+      TestBed.tick();
+      expect(component.endCountdownActive).toBe(true);
+      vi.advanceTimersByTime(9000);
+      expect(component.endRedirectSeconds).toBe(1);
+      expect(survey).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(survey).toHaveBeenCalledTimes(1);
+
+      selesai('match-2');
+      expect(component.endCountdownActive).toBe(true);
+      component.showBoard();
+      expect(component.endCountdownActive).toBe(false);
+      vi.advanceTimersByTime(10_000);
+      expect(survey).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Google Form di tab baru yang langsung aktif; pengingat match ini tidak muncul lagi di Main.
+  it('opens the survey in a focused new tab and hides its reminder', () => {
+    localStorage.setItem('shadow_heist_user', JSON.stringify({ username: 'alice' }));
+    const tab = { opener: {} as unknown, focus: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    const game = snapshot().game;
+    game.phase = 'finished';
+    game.winner = 'hitman';
+    component.game = game;
+    component.code = 'ABC123';
+    component.goToSurvey();
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('ABC123'), '_blank');
+    expect(tab.focus).toHaveBeenCalled();
+    expect(tab.opener).toBeNull();
+    expect(localStorage.getItem('shadow_heist_survey_hidden:alice')).toContain('match-1');
+    open.mockRestore();
+    localStorage.clear();
   });
 
   it('does not clear draft when chat is disconnected or locked', () => {
@@ -685,7 +903,7 @@ describe('Game', () => {
     component.game = game;
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.result').textContent).toContain('KAMU MENANG');
+    expect(fixture.nativeElement.querySelector('.verdict').textContent).toContain('Warga menang');
     expect(fixture.nativeElement.querySelector('.result').textContent).toContain(
       'Hitman telah dieksekusi',
     );
@@ -773,7 +991,7 @@ describe('Game', () => {
   });
 
   // HASIL: ucapan selamat dan daftar pemenang dari role yang dibuka setelah selesai.
-  it('congratulates the winning team', () => {
+  it('titles the end screen from the player side and keeps the losing side', () => {
     component.game = snapshot().game;
     component.game.winner = 'civilians';
     component.game.me.role = 'spy';
@@ -781,10 +999,11 @@ describe('Game', () => {
       { name: 'alice', alive: true, role: 'spy', bot: false },
       { name: 'NOX', alive: false, role: 'hitman', bot: true },
     ];
-    expect(component.congratsTitle).toBe('Selamat, kamu menang!');
+    expect(component.verdictTitle).toBe('Warga menang');
     expect(component.winners.map((player) => player.name)).toEqual(['alice']);
+    expect(component.losers.map((player) => player.name)).toEqual(['NOX']);
     component.game.me.role = 'hitman';
-    expect(component.congratsTitle).toBe('Selamat untuk kubu warga!');
+    expect(component.verdictTitle).toBe('Hitman kalah');
   });
 
   // SURVEI: pertanyaan dari backend, wajib diisi sebelum kirim, dan dikirim sekali.
@@ -1011,9 +1230,10 @@ describe('Game', () => {
       civilians_eliminated: 0,
     };
     expect(component.winners.map((player) => player.name)).toEqual(['NOX', 'VEIL']);
-    expect(component.congratsTitle).toBe('Selamat untuk Syndicate!');
+    expect(component.verdictTitle).toBe('Warga kalah');
     expect(component.resultExplanation).toContain('tidak lebih banyak dari Hitman');
-    expect(render().querySelectorAll('.lineup li').length).toBe(2);
+    expect(render().querySelectorAll('.lineup--win li').length).toBe(2);
+    expect(render().querySelectorAll('.lineup--lose li').length).toBe(1);
   });
 
   // Room satu Hitman: teks Syndicate ("rekan", "rekan Spy") tidak ditampilkan.
@@ -1796,6 +2016,30 @@ describe('Game', () => {
     internal().pollingLatar();
     expect(request).toHaveBeenCalledTimes(2);
     hidden.mockRestore();
+  });
+
+  // Main lagi: room yang sama dibuka lagi lalu pemain dibawa ke lobby; gagal: pesan server tampil, tetap di sini.
+  it('plays again in the same room and opens the lobby', () => {
+    component.code = 'ABC123';
+    const request = vi
+      .spyOn(TestBed.inject(RoomService), 'request')
+      .mockReturnValue(of({ ...snapshot().room, phase: 'lobby', away: ['bob'] }));
+    const navigate = vi.mocked(TestBed.inject(Router).navigateByUrl);
+    navigate.mockClear();
+    component.mainLagi();
+    expect(request).toHaveBeenCalledWith('POST', '/ABC123/rematch');
+    expect(sessionStorage.getItem('shadow_heist_room')).toBe('ABC123');
+    expect(navigate).toHaveBeenCalledWith('/lobby');
+    expect(component.memintaMainLagi).toBe(false);
+
+    navigate.mockClear();
+    request.mockReturnValue(
+      throwError(() => ({ status: 400, error: { detail: 'Pertandingan belum selesai.' } })),
+    );
+    component.mainLagi();
+    expect(component.error).toBe('Pertandingan belum selesai.');
+    expect(navigate).not.toHaveBeenCalled();
+    sessionStorage.clear();
   });
 
   // Tab lain membuat room baru sesudah pertandingan selesai: 400 tidak melempar pemain dari layar survei.

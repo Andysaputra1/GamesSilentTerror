@@ -115,6 +115,19 @@ export class SurveyForm {
       : !!answer?.text?.trim();
   }
 
+  // Progres hanya menghitung pertanyaan wajib; kolom komentar opsional tidak mengubah persentase.
+  get requiredCount(): number {
+    return this.survey.questions.filter((question) => question.required).length;
+  }
+
+  get answeredCount(): number {
+    return this.survey.questions.filter((question) => question.required && this.lengkap(question)).length;
+  }
+
+  get progress(): number {
+    return this.requiredCount === 0 ? 100 : Math.round((this.answeredCount / this.requiredCount) * 100);
+  }
+
   // Tombol kirim aktif setelah semua pertanyaan lengkap.
   get complete(): boolean {
     return this.survey.questions.every((question) => this.lengkap(question));

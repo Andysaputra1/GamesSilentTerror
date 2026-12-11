@@ -89,45 +89,6 @@
   }
 }
 
-/* ---------- Papan fase HUD: berayun di pakunya saat fase baru tampil (sesudah tirai hilang) ---------- */
-.phase-sign {
-  transform-origin: 50% -30%;
-  animation: papan-ayun 1100ms both;
-}
-@keyframes papan-ayun {
-  0% {
-    opacity: 0;
-    transform: translateY(-40%) rotate(-6deg);
-    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
-  }
-  30% {
-    opacity: 1;
-    transform: rotate(4deg);
-    animation-timing-function: ease-in-out;
-  }
-  52% {
-    transform: rotate(-2.2deg);
-    animation-timing-function: ease-in-out;
-  }
-  74% {
-    transform: rotate(0.9deg);
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    transform: none;
-  }
-}
-.round-flow li {
-  transition:
-    background-color 300ms ease,
-    border-color 300ms ease,
-    color 300ms ease,
-    transform 300ms var(--ease-pop);
-}
-.round-flow li.current {
-  transform: scale(1.08);
-}
-
 /* ---------- Eksekusi / keluar: dipasang sesudah tirai hilang (Game.justEliminated) ---------- */
 /* Potret memudar ke abu-abu, cap "Dieksekusi" dihantam, lalu kartu bergetar karena hantamannya. */
 .player-card.gugur-baru .portrait {
@@ -322,11 +283,10 @@
   .hud-phase {
     min-width: 0;
   }
-  .phase-sign {
+  .phase-track {
     width: 100%;
-    max-width: 320px;
-    min-width: 0;
-    font-size: 14px;
+    max-width: 360px;
+    font-size: 13px;
   }
   /* Target sentuh tautan teks di layar akhir dan kuesioner, serta tombol tutup pesan. */
   .text-link {
@@ -373,27 +333,21 @@
     gap: 8px;
     padding: 8px 10px 4px;
   }
-  .hud-brand,
-  .round-flow {
+  .hud-brand {
     display: none;
   }
   /* Papan fase mengisi sisa kolom (bukan lebar tetap 250px) agar tidak tertimpa timer/tombol. */
   .hud-phase {
     justify-self: stretch;
   }
-  .phase-sign {
+  /* Jalur fase mengisi kolom HUD; "Ronde" disingkat jadi angka saja. */
+  .phase-track {
     width: 100%;
     max-width: 100%;
-    gap: 0.3em;
-    padding: 0.5em 1.1em;
     font-size: 11px;
   }
-  /* Nama fase boleh dua baris: ronde dan fase harus terbaca walau ruang di HUD sempit. */
-  .phase-sign b {
-    overflow: visible;
-    line-height: 1.05;
-    text-wrap: balance;
-    white-space: normal;
+  .phase-track__round small {
+    display: none;
   }
   .timer {
     width: 44px;
@@ -527,9 +481,9 @@
   }
 }
 
-/* HP sempit: papan cukup ikon + nama fase; "Ronde n" terlihat di tirai pergantian fase. */
+/* HP sempit: fase selain yang aktif cukup ikon. */
 @media (max-width: 440px) {
-  .phase-round {
+  .phase-track__steps li:not(.current) .phase-track__label {
     display: none;
   }
 }
@@ -545,13 +499,7 @@
     width: 174px;
     font-size: 12px;
   }
-  .phase-sign {
-    min-width: 210px;
-    padding: 0.4em 2em;
-    font-size: 14px;
-  }
-  .round-flow li {
-    padding: 2px 8px;
+  .phase-track {
     font-size: 13px;
   }
   .match-grid {
@@ -586,7 +534,6 @@
 }
 
 @media (max-height: 620px) and (min-width: 760px) {
-  .round-flow,
   .hud-brand small {
     display: none;
   }
@@ -629,8 +576,7 @@
   .message,
   .end-stage,
   .cheer,
-  .victory-title,
-  .outcome-stamp,
+  .verdict__stamp,
   .lineup li,
   .survey,
   .chat-jump,
@@ -640,7 +586,7 @@
   .transition-icon,
   .transition-card h2,
   .transition-card p,
-  .phase-sign,
+  .phase-track__icon,
   .player-card.gugur-baru .portrait,
   .player-card.gugur-baru .stamp-dead,
   .player-card.gugur-baru .player,
@@ -653,7 +599,8 @@
   .send-button,
   .round-button,
   .mobile-tabs button,
-  .round-flow li {
+  .phase-track__thumb,
+  .phase-track__time {
     transition: none;
   }
   .phase-transition {

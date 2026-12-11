@@ -1,0 +1,30 @@
+/* Layar lebar (tiga kolom): baki aksi pindah ke kolom kiri, di bawah kartu role. Bilah di bawah papan dihapus, jadi
+   papan tersangka memakai seluruh tinggi kolom tengah. Malam tidak meredupkan baki ini (game.css). */
+.side-panel .action-panel,
+.side-panel .board-bar {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 18px 18px 16px;
+}
+.side-panel .action-buttons {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  margin-left: 0;
+}
+.side-panel .action-panel .wood-button,
+.side-panel .board-bar .wood-button {
+  width: 100%;
+  padding-inline: 1em;
+}
+.side-panel .tribunal-extra,
+.side-panel .tribunal-vote-progress {
+  text-align: center;
+}
+/* Tidak ada langkah untukmu di fase ini (mis. Civilian saat malam): kertas kosong tidak ditampilkan. */
+.side-panel .action-panel:not(:has(button, .tribunal-extra)) {
+  display: none;
+}

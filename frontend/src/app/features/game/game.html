@@ -3,7 +3,6 @@
   [class.day]="game?.phase === 'day'"
   [class.night]="game?.phase === 'night'"
   [class.tribunal]="game?.phase === 'tribunal'"
-  [class.threatened]="game?.phase === 'tribunal' && !!leadingTarget"
   [class.preparing]="showPreparation"
   [class.finished]="!!game?.winner"
 >
@@ -59,6 +58,137 @@
     </p>
   </ng-template>
 
+  <!-- BAKI AKSI: tombol vote/aksi/skip, atau Lihat hasil + Main lagi sesudah selesai. Layar lebar (tiga kolom)
+       memasangnya di kolom kiri di bawah kartu role; tablet dan HP tetap di bawah papan meja. -->
+  <ng-template #bakiAksi let-state>
+    @if (!state.winner) {
+      <section class="action-panel" [attr.data-phase]="state.phase">
+        @if (tribunalExtra) {
+          <p class="tribunal-extra hand" role="status">{{ tribunalExtraNote }}</p>
+        }
+        <div class="action-buttons">
+          @if (state.me.can_vote) {
+            <button
+              type="button"
+              class="wood-button red"
+              [disabled]="!target || target === voteSkip || busy"
+              (click)="kirimPilihanTarget(true)"
+            >
+              ⚖ Kunci vote:
+              {{ target && target !== voteSkip ? ambilNamaTampilan(target) : 'pilih pemain' }}
+            </button>
+            <!-- Vote Skip: tidak mengeksekusi siapa pun. Tersangka dengan 1 suara saja juga dianggap Skip.
+                 Hanya tampil bila server mengirim tribunal_skip_votes (backend lama menolak target Skip). -->
+            @if (state.tribunal_skip_votes) {
+              <button
+                type="button"
+                class="wood-button plank vote-skip"
+                [disabled]="busy"
+                (click)="kirimVoteSkip()"
+                title="Pilih untuk tidak mengeksekusi siapa pun. Tersangka dengan 1 suara saja juga dianggap Skip."
+              >
+                ⏭ Vote Skip ({{ skipVoters.length }})
+              </button>
+            }
+          } @else if (state.me.can_cancel_vote) {
+            <button
+              type="button"
+              class="wood-button plank cancel-vote"
+              [disabled]="busy"
+              (click)="cancelVote()"
+            >
+              ✕ Batalkan vote: {{ namaPilihanVote(state.me.vote) }}
+            </button>
+          } @else if (state.me.can_act) {
+            @if (allyTarget && target !== allyTarget && canTarget(allyTarget)) {
+              <button
+                type="button"
+                class="wood-button plank ally-match"
+                (click)="target = allyTarget"
+              >
+                ◆ Samakan dengan rekan: {{ ambilNamaTampilan(allyTarget) }}
+              </button>
+            }
+            <button
+              type="button"
+              class="wood-button green"
+              [disabled]="!target || busy"
+              (click)="kirimPilihanTarget()"
+            >
+              {{ abilityNames[state.me.ability || ''] || state.me.ability }} →
+              {{ ambilNamaTampilan(target) || 'pilih pemain' }}
+            </button>
+          } @else if (state.me.can_cancel_action && state.me.action) {
+            <button
+              type="button"
+              class="wood-button plank cancel-action"
+              [disabled]="busy"
+              (click)="cancelAction()"
+            >
+              ✕ Batalkan
+              {{ abilityNames[state.me.action.ability] || state.me.action.ability }}:
+              {{ ambilNamaTampilan(state.me.action.target) }}
+            </button>
+          }
+          @if (state.phase === 'day') {
+            <button
+              type="button"
+              class="wood-button plank skip-button"
+              (click)="skipDiscussion()"
+              [disabled]="busy || !state.discussion_skip.can_consent"
+              [title]="'Semua manusia yang masih hidup harus setuju. Bot tidak dihitung.'"
+            >
+              {{ state.discussion_skip.consented ? 'Sudah setuju' : 'Setuju skip diskusi' }}
+              ({{ state.discussion_skip.agreed }}/{{ state.discussion_skip.required }})
+            </button>
+          }
+          @if (state.phase === 'tribunal') {
+            @if (state.tribunal_skip; as tribunalSkip) {
+              <!-- Skip memotong sisa waktu ke 5 detik setelah semua manusia hidup setuju; vote masih bisa diganti. -->
+              <button
+                type="button"
+                class="wood-button plank skip-button tribunal-skip"
+                (click)="skipTribunal()"
+                [disabled]="busy || !tribunalSkip.can_skip"
+                [title]="
+                  'Semua manusia yang masih hidup harus setuju. Sisa waktu jadi ' +
+                  (tribunalSkip.skip_to ?? 5) +
+                  ' detik dan vote masih bisa diganti. Bot tidak dihitung.'
+                "
+              >
+                {{
+                  tribunalSkip.consented
+                    ? 'Sudah setuju percepat'
+                    : '⏩ Percepat ke ' + (tribunalSkip.skip_to ?? 5) + ' detik terakhir'
+                }}
+                ({{ tribunalSkip.agreed ?? 0 }}/{{ tribunalSkip.humans ?? 1 }})
+              </button>
+              <span class="tribunal-vote-progress" role="status">
+                Vote terkunci · {{ tribunalSkip.locked }}/{{ tribunalSkip.required }}
+                @if (skipVoters.length) {
+                  · Skip {{ skipVoters.length }}
+                }
+              </span>
+            }
+          }
+        </div>
+      </section>
+    } @else {
+      <div class="board-bar">
+        <button type="button" class="wood-button green" (click)="showResult()">Lihat hasil</button>
+        <button
+          type="button"
+          class="wood-button rematch-button"
+          (click)="mainLagi()"
+          [disabled]="memintaMainLagi"
+        >
+          <span aria-hidden="true">↻</span>
+          {{ memintaMainLagi ? 'Membuka meja…' : 'Main lagi' }}
+        </button>
+      </div>
+    }
+  </ng-template>
+
   <!-- Tiga kartu panduan (role, aksi, target): dipakai di layar persiapan dan modal "?". -->
   <ng-template #tigaKartu let-state>
     <section class="prep-cards" aria-label="Panduan tiga kartu">
@@ -109,7 +239,7 @@
         <p class="prep-objective">{{ preparationTarget }}</p>
         @if (kartuRoleTerbuka) {
           <small
-            >{{ state.me.role === 'hitman' ? 'Pilih warga sebagai target. Sandera menghilangkan suara, bukan nyawa.' : 'Suara terbanyak tunggal dieksekusi. Seri: waktu ditambah sekali; masih seri berarti tidak ada eksekusi.' }}</small
+            >{{ state.me.role === 'hitman' ? 'Pilih warga sebagai target. Sandera menghilangkan suara, bukan nyawa.' : 'Suara terbanyak dieksekusi bila minimal 2 suara. Seri: waktu ditambah sekali; masih seri berarti tidak ada eksekusi.' }}</small
           >
         }
         @if (composition.length) {
@@ -265,9 +395,13 @@
                   (click)="readyUp()"
                   [disabled]="busy || persiapan.consented"
                 >
-                  <span
-                    >{{ persiapan.consented ? 'Menunggu pertandingan dimulai…' : 'Saya sudah paham, siap!' }}</span
-                  >
+                  <span>{{
+                      !persiapan.consented
+                        ? 'Saya sudah paham, siap!'
+                        : persiapan.agreed < persiapan.required
+                          ? 'Menunggu pemain lain siap…'
+                          : 'Semua siap! Mulai sebentar lagi…'
+                  }}</span>
                 </button>
                 <small
                   >{{ persiapan.agreed }} / {{ persiapan.required }} pemain siap{{
@@ -318,32 +452,57 @@
           <small>Ruang {{ code }}</small>
         </div>
         <div class="hud-phase">
-          <!-- Papan dibuat ulang saat tirai fase hilang, jadi ayunannya (game-motion.css) terlihat. -->
-          @for (papan of [transition ? '' : state.phase]; track papan) {
-            <div class="wood-sign phase-sign" [attr.data-phase]="state.phase">
-              <span class="phase-icon" aria-hidden="true">{{ phaseIcons[state.phase] }}</span>
-              <!-- HP sempit: "Ronde n ·" disembunyikan (game-motion.css) agar nama fase tidak terpotong. -->
-              @if (state.winner) {
-                <b>Permainan selesai</b>
-              } @else {
-                <b
-                  ><span class="phase-round">Ronde {{ state.round }} · </span
-                  >{{ phaseShort[state.phase] }}</b
-                >
-              }
+          <!-- JALUR FASE: satu papan berisi ronde dan urutan fase. Sorotan emas bergeser ke fase aktif sesudah tirai
+               pergantian fase hilang (fasePapan), lalu isinya menyusut mengikuti sisa waktu. -->
+          @if (state.winner) {
+            <!-- Selesai: papan yang sama dengan saat bermain, sorotan penuh berisi kubu pemenang. -->
+            <div class="phase-track is-finished" [attr.data-winner]="state.winner">
+              <span class="phase-track__round" [attr.aria-label]="'Ronde ' + state.round"
+                ><small aria-hidden="true">Ronde</small
+                ><b aria-hidden="true">{{ state.round }}</b></span
+              >
+              <span class="phase-track__end"
+                ><span aria-hidden="true">★</span> Selesai ·
+                {{ state.winner === 'hitman' ? 'Hitman menang' : 'Warga menang' }}</span
+              >
             </div>
-          }
-          @if (!state.winner) {
-            <ol class="round-flow" aria-label="Urutan fase">
-              @for (step of phaseSteps; track step.key) {
-                <!-- Ronde 1 tanpa Tribunal: siang langsung ke malam. -->
-                @if (step.key !== 'tribunal' || state.round > 1) {
-                  <li [class.current]="state.phase === step.key">
-                    <span aria-hidden="true">{{ step.icon }}</span> {{ step.label }}
-                  </li>
-                }
-              }
-            </ol>
+          } @else {
+            @let langkah = langkahFase(state.round);
+            @let posisi = indeksLangkah(langkah, fasePapan);
+            <div
+              class="phase-track"
+              [attr.data-phase]="fasePapan"
+              [style.--steps]="langkah.length"
+              [style.--step]="posisi"
+              [style.--sisa]="timerFraction"
+            >
+              <span class="phase-track__round" [attr.aria-label]="'Ronde ' + state.round"
+                ><small aria-hidden="true">Ronde</small
+                ><b aria-hidden="true">{{ state.round }}</b></span
+              >
+              <div class="phase-track__rail">
+                <span class="phase-track__thumb" aria-hidden="true"
+                  ><i class="phase-track__time"></i
+                ></span>
+                <ol class="phase-track__steps" aria-label="Urutan fase">
+                  @for (step of langkah; track step.key; let i = $index) {
+                    <li
+                      [class.current]="i === posisi"
+                      [class.done]="i < posisi"
+                      [attr.aria-current]="i === posisi ? 'step' : null"
+                    >
+                      @for (
+                        ikon of [i === posisi ? step.key + state.round : step.key];
+                        track ikon
+                      ) {
+                        <span class="phase-track__icon" aria-hidden="true">{{ step.icon }}</span>
+                      }
+                      <span class="phase-track__label">{{ step.label }}</span>
+                    </li>
+                  }
+                </ol>
+              </div>
+            </div>
           }
         </div>
         <div class="hud-side">
@@ -452,6 +611,9 @@
               <p class="private-status">{{ privateStatus }}</p>
             }
           </div>
+          @if (aksiDiKiri) {
+            <ng-container *ngTemplateOutlet="bakiAksi; context: { $implicit: state }" />
+          }
           <!-- Kaca pembesar (dari halaman Main) mengisi sisa tinggi panel kiri di desktop. -->
           <div class="side-lens" aria-hidden="true">
             <img src="/assets/decorations/objects/case-lens.svg" alt="" />
@@ -522,32 +684,14 @@
                     <span class="portrait">
                       <img class="skin" [src]="skinFor(player.name)" alt="" />
                     </span>
-                    @if (player.thinking && player.alive && !state.winner) {
-                      <!-- Bot sedang menyusun kalimat: awan berpikir sampai chatnya muncul. -->
+                    @if (player.typing && player.alive && !state.winner) {
+                      <!-- Pemain mengetik / bot menyusun chat: bubble tiga titik sampai pesannya masuk. -->
                       <span
-                        class="thought"
+                        class="typing-bubble"
                         role="img"
-                        [attr.aria-label]="ambilNamaTampilan(player.name) + ' sedang berpikir'"
-                      >
-                        <span class="thought__cloud">
-                          <svg class="thought__shape" viewBox="0 0 51.1 38.4" aria-hidden="true">
-                            <path
-                              d="M3 21.8A4.9 4.9 0 0 1 4.7 13.3A7.2 7.2 0 0 1 15.8 6.8A9.9 9.9 0 0 1 33.4 6.3A8.3 8.3 0 0 1 46.4 13.3A5.6 5.6 0 0 1 47.4 23.2A7.6 7.6 0 0 1 36.3 30.9A10.9 10.9 0 0 1 16.9 31.5A9.5 9.5 0 0 1 3 21.8Z"
-                            />
-                          </svg>
-                          <span class="thought__face" aria-hidden="true">🤔</span>
-                        </span>
-                        <i class="thought__bubble"></i><i class="thought__bubble"></i>
-                      </span>
-                    }
-                    @if (player.tahap && player.alive && !state.winner) {
-                      <span
-                        class="bot-stage"
-                        [attr.data-tahap]="player.tahap"
-                        [attr.title]="tahapBot[player.tahap]"
-                        ><span aria-hidden="true">{{ player.tahap }}</span
-                        ><span class="sr-only">{{ tahapBot[player.tahap] }}</span></span
-                      >
+                        [attr.aria-label]="ambilNamaTampilan(player.name) + ' sedang mengetik'"
+                        ><i></i><i></i><i></i
+                      ></span>
                     }
                     <b class="name-tag">{{ ambilNamaTampilan(player.name) }}</b>
                     <!-- prettier-ignore -->
@@ -643,105 +787,8 @@
             </div>
           </div>
 
-          @if (!state.winner) {
-            <section class="action-panel" [attr.data-phase]="state.phase">
-              @if (tribunalExtra) {
-                <p class="tribunal-extra hand" role="status">{{ tribunalExtraNote }}</p>
-              }
-              <div class="action-buttons">
-                @if (state.me.can_vote) {
-                  <button
-                    type="button"
-                    class="wood-button red"
-                    [disabled]="!target || busy"
-                    (click)="kirimPilihanTarget(true)"
-                  >
-                    ⚖ Kunci vote: {{ ambilNamaTampilan(target) || 'pilih pemain' }}
-                  </button>
-                } @else if (state.me.can_cancel_vote) {
-                  <button
-                    type="button"
-                    class="wood-button plank cancel-vote"
-                    [disabled]="busy"
-                    (click)="cancelVote()"
-                  >
-                    ✕ Batalkan vote: {{ ambilNamaTampilan(state.me.vote) }}
-                  </button>
-                } @else if (state.me.can_act) {
-                  @if (allyTarget && target !== allyTarget && canTarget(allyTarget)) {
-                    <button
-                      type="button"
-                      class="wood-button plank ally-match"
-                      (click)="target = allyTarget"
-                    >
-                      ◆ Samakan dengan rekan: {{ ambilNamaTampilan(allyTarget) }}
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="wood-button green"
-                    [disabled]="!target || busy"
-                    (click)="kirimPilihanTarget()"
-                  >
-                    {{ abilityNames[state.me.ability || ''] || state.me.ability }} →
-                    {{ ambilNamaTampilan(target) || 'pilih pemain' }}
-                  </button>
-                } @else if (state.me.can_cancel_action && state.me.action) {
-                  <button
-                    type="button"
-                    class="wood-button plank cancel-action"
-                    [disabled]="busy"
-                    (click)="cancelAction()"
-                  >
-                    ✕ Batalkan
-                    {{ abilityNames[state.me.action.ability] || state.me.action.ability }}:
-                    {{ ambilNamaTampilan(state.me.action.target) }}
-                  </button>
-                }
-                @if (state.phase === 'day') {
-                  <button
-                    type="button"
-                    class="wood-button plank skip-button"
-                    (click)="skipDiscussion()"
-                    [disabled]="busy || !state.discussion_skip.can_consent"
-                    [title]="'Semua manusia yang masih hidup harus setuju. Bot tidak dihitung.'"
-                  >
-                    {{ state.discussion_skip.consented ? 'Sudah setuju' : 'Setuju skip diskusi' }}
-                    ({{ state.discussion_skip.agreed }}/{{ state.discussion_skip.required }})
-                  </button>
-                }
-                @if (state.phase === 'tribunal') {
-                  @if (state.tribunal_skip; as tribunalSkip) {
-                    @if (tribunalSkip.can_skip) {
-                      <button
-                        type="button"
-                        class="wood-button plank skip-button tribunal-skip"
-                        (click)="skipTribunal()"
-                        [disabled]="busy"
-                        [title]="tribunalSkip.all_locked
-                          ? 'Semua pemain sudah mengunci vote; akhiri Tribunal sekarang.'
-                          : 'Akhiri Tribunal pada lima detik terakhir.'"
-                      >
-                        {{ tribunalSkip.all_locked ? '⚖ Semua terkunci · Akhiri Tribunal' : '⏩ Skip sisa waktu' }}
-                        ({{ tribunalSkip.locked }}/{{ tribunalSkip.required }})
-                      </button>
-                    } @else {
-                      <span class="tribunal-vote-progress" role="status">
-                        Vote terkunci · {{ tribunalSkip.locked }}/{{ tribunalSkip.required }}
-                      </span>
-                    }
-                  }
-                }
-              </div>
-            </section>
-          } @else {
-            <div class="board-bar">
-              <p class="hand">Role dan status akhir semua pemain kini dibuka.</p>
-              <button type="button" class="wood-button green" (click)="showResult()">
-                🏆 Lihat hasil & kuesioner
-              </button>
-              <a class="text-link" routerLink="/lobby">← Kembali ke lobby</a>
-            </div>
+          @if (!aksiDiKiri) {
+            <ng-container *ngTemplateOutlet="bakiAksi; context: { $implicit: state }" />
           }
         </section>
 
@@ -823,6 +870,7 @@
                 name="message"
                 aria-label="Pesan diskusi"
                 [(ngModel)]="draft"
+                (input)="tandaiMengetik()"
                 maxlength="1000"
                 autocomplete="off"
                 [disabled]="!state.me.can_chat || !connected"
@@ -880,7 +928,7 @@
         >
           @if (endView === 'reveal') {
             <section
-              class="result celebrate"
+              class="result"
               [class.is-loss]="outcomeLabel === 'KAMU KALAH'"
               aria-labelledby="result-title"
               aria-live="polite"
@@ -896,86 +944,98 @@
                   }
                 </div>
               }
-              <header class="result-topbar">
-                <div class="result-brand">
-                  <img src="/assets/brand/silent-terror-logo.png" alt="" />
-                  <span>Silent Terror<small>Setiap alibi punya akhir.</small></span>
-                </div>
-                <p class="result-file-meta">
-                  Ruang {{ code }}
-                  <span>Ronde {{ state.round }} · Selesai</span>
-                </p>
-              </header>
+              <h2 id="result-title" class="verdict">
+                <span class="verdict__stamp">{{ verdictTitle }}</span>
+              </h2>
+              <!-- Alasan kemenangan untuk pembaca layar; di layar cukup judul dan kartu. -->
+              <p class="sr-only">{{ resultExplanation }}</p>
 
-              <article class="result-sheet paper">
-                <div class="result-sheet-scroll">
-                  <header class="result-heading">
-                    <div>
-                      <p class="result-eyebrow">Berkas pertandingan ditutup</p>
-                      <h2 id="result-title" class="victory-title">{{ victoryTitle }}</h2>
-                      <p class="congrats-title">{{ congratsTitle }}</p>
-                    </div>
-                    <p class="outcome-stamp">{{ outcomeLabel }}</p>
-                  </header>
-
-                  <div class="result-body">
-                    <section class="result-winners" aria-labelledby="result-winners-title">
-                      <div class="winner-heading">
-                        <h3 id="result-winners-title">
-                          {{ state.winner === 'hitman' ? 'Kubu Syndicate' : 'Kubu warga' }}
-                        </h3>
-                        <span>{{ winners.length }} pemain menang</span>
-                      </div>
-                      <ul
-                        class="winner-list lineup"
-                        aria-label="Pemenang"
-                        [class.many-winners]="winners.length > 4"
-                        [style.--winner-columns]="winners.length > 3 ? 3 : winners.length || 1"
-                      >
-                        @for (player of winners; track player.name; let index = $index) {
-                          <li
-                            [style.--i]="index"
-                            [style.--tag]="colorFor(player.name)"
-                            [class.is-you]="player.name === state.me.name"
-                          >
-                            <div class="result-role-card" aria-hidden="true">
-                              <app-role-reveal-card
-                                [role]="player.role || 'civilian'"
-                                [skinId]="skinIdFor(player.name)"
-                              />
-                            </div>
-                            <div class="winner-caption">
-                              <b>{{ ambilNamaTampilan(player.name) }}</b>
-                              <small>{{ winnerLabel(player) }}</small>
-                            </div>
-                          </li>
-                        }
-                      </ul>
-                    </section>
+              <!-- Semua kartu dibuka: kubu menang terang di kiri, kubu kalah meredup di kanan. -->
+              <div class="verdict-table" [style.--n]="state.players.length">
+                <ul class="lineup lineup--win" aria-label="Kubu menang">
+                  @for (player of winners; track player.name; let index = $index) {
+                    <ng-container
+                      *ngTemplateOutlet="kartuAkhir; context: { $implicit: player, index: index }"
+                    />
+                  }
+                </ul>
+                @if (losers.length) {
+                  <ul class="lineup lineup--lose" aria-label="Kubu kalah">
+                    @for (player of losers; track player.name; let index = $index) {
+                      <ng-container
+                        *ngTemplateOutlet="
+                          kartuAkhir;
+                          context: { $implicit: player, index: winners.length + index }
+                        "
+                      />
+                    }
+                  </ul>
+                }
+              </div>
+              <ng-template #kartuAkhir let-player let-index="index">
+                <li [style.--i]="index" [class.is-you]="player.name === state.me.name">
+                  @if (player.name === state.me.name) {
+                    <em class="lineup__you">Kamu</em>
+                  }
+                  <div class="lineup__card" aria-hidden="true">
+                    <app-role-reveal-card
+                      [role]="player.role || 'civilian'"
+                      [skinId]="skinIdFor(player.name)"
+                    />
                   </div>
-                </div>
-              </article>
+                  <b class="lineup__name">{{ ambilNamaTampilan(player.name) }}</b>
+                  <span class="sr-only">{{ player.role }}</span>
+                  @if (player.bot) {
+                    <small class="lineup__bot">Bot</small>
+                  }
+                </li>
+              </ng-template>
 
               <footer class="end-actions">
-                <div class="result-next">
-                  <b>Permainan selesai, ceritamu belum.</b>
-                  <span>Google Form terbuka otomatis dalam {{ endRedirectSeconds }} detik.</span>
-                </div>
-                <div class="result-action-buttons">
-                  @if (surveyState !== 'done') {
-                    <button type="button" class="wood-button green" (click)="goToSurvey()">
-                      Isi survei sekarang <span aria-hidden="true">→</span>
-                    </button>
-                  } @else {
-                    <p class="survey-thanks">
-                      <span aria-hidden="true">✓</span> Kuesioner tersimpan
-                    </p>
-                  }
-                  <button type="button" class="wood-button plank" (click)="showBoard()">
-                    Lihat meja & role
+                @if (surveyState !== 'done') {
+                  <button
+                    type="button"
+                    class="wood-button green survey-go"
+                    [attr.aria-label]="
+                      endCountdownActive
+                        ? 'Isi survei sekarang, terbuka otomatis dalam ' +
+                          endRedirectSeconds +
+                          ' detik'
+                        : null
+                    "
+                    (click)="goToSurvey()"
+                  >
+                    Isi survei
+                    @if (endCountdownActive) {
+                      <span
+                        class="survey-go__timer"
+                        aria-hidden="true"
+                        [style.--total]="endRedirectTotal + 's'"
+                      >
+                        <svg viewBox="0 0 36 36">
+                          <circle cx="18" cy="18" r="15" pathLength="100" />
+                        </svg>
+                        <b>{{ endRedirectSeconds }}</b>
+                      </span>
+                    } @else {
+                      <span aria-hidden="true">→</span>
+                    }
                   </button>
-                </div>
-                <a class="result-lobby" routerLink="/lobby">← Kembali ke lobby</a>
+                } @else {
+                  <p class="survey-thanks"><span aria-hidden="true">✓</span> Kuesioner tersimpan</p>
+                }
+                <button type="button" class="wood-button" (click)="showBoard()">Lihat meja</button>
+                <!-- MAIN LAGI: ruang yang sama kembali ke lobby; host memulai pertandingan berikutnya. -->
+                <button
+                  type="button"
+                  class="wood-button rematch-button"
+                  (click)="mainLagi()"
+                  [disabled]="memintaMainLagi"
+                >
+                  <span aria-hidden="true">↻</span>
+                  {{ memintaMainLagi ? 'Membuka meja…' : 'Main lagi' }}
+                </button>
+                <a class="result-lobby" routerLink="/main">← Menu utama</a>
               </footer>
             </section>
           } @else {
@@ -1008,7 +1068,9 @@
                       <span class="survey-done-icon" aria-hidden="true">✓</span>
                       <h3>Catatanmu sudah diterima.</h3>
                       <p>Terima kasih! Jawabanmu membantu penelitian NPC Silent Terror.</p>
-                      <small>Kamu bisa melihat kembali meja atau melanjutkan ke lobby.</small>
+                      <small
+                        >Kamu bisa melihat kembali meja atau main lagi di ruang yang sama.</small
+                      >
                     </div>
                   }
                   @default {
@@ -1029,9 +1091,15 @@
                 </button>
                 <div class="survey-foot-links">
                   <button type="button" class="survey-nav" (click)="showBoard()">Lihat meja</button>
-                  <a class="survey-nav survey-nav-lobby" routerLink="/lobby"
-                    >Kembali ke lobby <span aria-hidden="true">↗</span></a
+                  <button
+                    type="button"
+                    class="survey-nav survey-nav-lobby"
+                    (click)="mainLagi()"
+                    [disabled]="memintaMainLagi"
                   >
+                    {{ memintaMainLagi ? 'Membuka meja…' : 'Main lagi' }}
+                    <span aria-hidden="true">↻</span>
+                  </button>
                 </div>
               </footer>
             </section>
