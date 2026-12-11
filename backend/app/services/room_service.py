@@ -131,6 +131,11 @@ class Room:
     match: Match | None = None
     capacity: int = 6
     peserta_tercatat: bool = False  # peserta pertandingan selesai sudah dikirim ke arsip survei
+    # MAIN LAGI: pertandingan selesai sebelum room dibuka lagi; layar hasil pesertanya masih dibaca lewat GET /game.
+    match_lalu: Match | None = None
+    # Anggota yang belum kembali ke lobby sesudah "Main lagi". Saat host memulai, mereka dilepas dari room, jadi
+    # pemain yang masih mengisi survei tidak ditarik ke pertandingan baru.
+    belum_kembali: set[str] = field(default_factory=set)
     # Waktu (monotonic) anggota terakhir membuka atau mengubah room; dibaca bersihkan_room_diam.
     disentuh: float = field(default_factory=time.monotonic)
 
@@ -228,17 +233,23 @@ class RoomService:
             room.members.remove(username)
             room.members_skin.pop(username, None)
             room.members_label.pop(username, None)
+            room.belum_kembali.discard(username)
             if not room.members:
                 del self.rooms[room.code]
             elif username == room.owner:
                 room.owner = room.members[0]
 
     # Room yang pertandingannya sudah selesai tidak menahan pemain: keanggotaannya dilepas sebelum membuat atau
-    # bergabung ke room lain (survei pertandingan itu tetap bisa dikirim lewat registri pertandingan selesai).
+    # bergabung ke room lain (survei pertandingan itu tetap bisa dikirim lewat registri pertandingan selesai). Begitu
+    # juga room yang sudah dibuka lagi lewat "Main lagi" tetapi belum ia datangi.
     def _lepas_room_selesai(self, username, kecuali=None):
         with self.lock:
             room = self.current(username)
-            if room and room.code != kecuali and room.match and room.match.winner:
+            if not room or room.code == kecuali:
+                return
+            if (room.match and room.match.winner) or (
+                room.match is None and username in room.belum_kembali
+            ):
                 self.leave(room.code, username)
 
     # SERVICE LOBBY: buat kode unik 6 karakter, tetapkan pemilik sebagai anggota pertama, dan batasi jumlah ruangan.
@@ -301,6 +312,7 @@ class RoomService:
                     raise ValueError(f"Ruangan sudah penuh (maksimal {room.capacity} pemain).")
                 room.members.append(username)
                 self._ingat_profil(room, [username])
+            room.belum_kembali.discard(username)
             room.disentuh = time.monotonic()
             return room
 
@@ -360,6 +372,8 @@ class RoomService:
                 "owner": room.owner,
                 "members": anggota_dengan_skin,
                 "bots": nama_bot,
+                # Anggota yang masih di layar hasil pertandingan sebelumnya (lihat rematch).
+                "away": sorted(room.belum_kembali),
                 "bot_count": len(nama_bot),
                 "bot_max": BOT_MAKS,
                 "phase": room.match.phase if room.match else "lobby",
@@ -371,11 +385,15 @@ class RoomService:
                 },
             }
 
-    # Snapshot ruangan milik pengguna, termasuk lobby dan pertandingan selesai; None bila tidak ada.
+    # Snapshot ruangan milik pengguna, termasuk lobby dan pertandingan selesai; None bila tidak ada. Room yang dibuka
+    # lagi lewat "Main lagi" tidak dilaporkan ke anggota yang belum kembali: seperti room selesai, room itu tidak
+    # menahannya di halaman Main.
     def snapshot_room_saat_ini(self, username):
         with self.lock:
             room = self.current(username)
-            return self.snapshot(room) if room else None
+            if not room or (room.match is None and username in room.belum_kembali):
+                return None
+            return self.snapshot(room)
 
     # START: hanya host; role tidak pernah dikembalikan lewat snapshot lobby. Batas 4–10 peserta tetap dicek Match;
     # cek kurang dari 4 di sini hanya supaya host membaca pesan yang jelas.
@@ -392,6 +410,11 @@ class RoomService:
                 )
             if any(self.active(anggota) for anggota in room.members):
                 raise ValueError("Ada anggota yang masih mengikuti pertandingan lain.")
+            # Main lagi: anggota yang belum kembali ke lobby tidak ikut; layar hasil dan survei mereka tetap jalan.
+            for anggota in sorted(room.belum_kembali - {username}):
+                if anggota in room.members:
+                    self.leave(room.code, anggota)
+            room.belum_kembali.clear()
             # Baca ulang: skin dan nama tampilan boleh diganti selama anggota menunggu di lobby.
             self._ingat_profil(room, room.members)
             nama_bot = self.bot_names(room)
@@ -413,6 +436,7 @@ class RoomService:
             )
             # Tanpa tanda ini NPCService melewati pertandingan, jadi bot tidak pernah melangkah.
             room.match.ai_controlled = True
+            room.match_lalu = None
             return self.snapshot(room)
 
     # Semua operasi engine memakai lock yang sama agar request bersamaan tidak menggandakan aksi.
@@ -420,9 +444,45 @@ class RoomService:
         with self.lock:
             room = self.get(code, username)
             if not room.match:
+                # Room sudah dibuka lagi: peserta pertandingan sebelumnya tetap melihat hasilnya.
+                if room.match_lalu and username in room.match_lalu.players:
+                    return {"room": self.snapshot(room), "game": room.match_lalu.snapshot(username)}
                 raise ValueError("Host belum memulai pertandingan.")
             room.match.tick()
             return {"room": self.snapshot(room), "game": room.match.snapshot(username)}
+
+    # MAIN LAGI: anggota mana pun boleh membuka lagi room yang pertandingannya sudah selesai. Kode, host, anggota, dan
+    # jumlah bot tetap; anggota lain ditandai belum kembali sampai mereka membuka lobby. Panggilan ulang (room sudah
+    # dibuka lagi) hanya menandai pemanggil sudah kembali.
+    # Alur: 1 room masih di lobby? tandai kembali -> 2 pertandingan belum selesai: tolak -> 3 catat peserta untuk
+    #       survei -> 4 simpan pertandingan lama, room kembali ke lobby
+    @traced
+    def rematch(self, code, username):
+        with self.lock:
+            room = self.get(code, username)
+            if room.match is None:
+                room.belum_kembali.discard(username)
+                return room
+            room.match.tick()
+            if not room.match.winner:
+                raise ValueError("Pertandingan belum selesai.")
+            # Impor lambat: survey_service mengimpor modul ini.
+            from app.services.survey_service import survey_service
+
+            survey_service.ingat_pertandingan(room)
+            self._catat_peserta_pertandingan_selesai(room)
+            room.match_lalu, room.match = room.match, None
+            room.peserta_tercatat = False
+            room.belum_kembali = set(room.members) - {username}
+            return room
+
+    # LOBBY: snapshot room untuk halaman lobby. Membuka lobby room yang sudah dibuka lagi berarti ikut main lagi.
+    def lihat_lobby(self, code, username):
+        with self.lock:
+            room = self.get(code, username)
+            if room.match is None:
+                room.belum_kembali.discard(username)
+            return room
 
     # SIAP: manusia menandai sudah membaca panduan. Begitu semua manusia siap, hitung mundur ronde 1 maju ke
     # 5 detik (setelah AI siap); lihat Match._hitung_waktu_mulai.
