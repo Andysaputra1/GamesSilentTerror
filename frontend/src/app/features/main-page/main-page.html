@@ -1,4 +1,4 @@
-<main class="home-desk" [class.home-desk--case-open]="caseFileOpen">
+<main class="home-desk">
   <div class="home-desk__content">
     <header class="home-header">
       <a class="desk-brand" routerLink="/main" aria-label="Silent Terror, halaman utama">
@@ -15,6 +15,29 @@
         >
         <small>PRIVATE CASE FILES</small>
       </a>
+      <button
+        class="desk-chip hub-gear"
+        type="button"
+        aria-haspopup="dialog"
+        aria-label="Pengaturan"
+        title="Pengaturan"
+        (click)="bukaLembar('pengaturan', $event)"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+          />
+        </svg>
+      </button>
       <app-profile-menu [username]="username" (profileChanged)="username = $event.username" />
     </header>
 
@@ -26,9 +49,6 @@
           <!-- Halaman kiri: korsel kartu role selebar satu halaman. -->
           <div class="binder-page binder-page--left">
             <aside class="suspect-deck" aria-label="Empat kartu role permainan">
-              <div class="suspect-deck__toolbar">
-                <h2 class="suspect-deck__heading stamp-label">Role deck</h2>
-              </div>
               <div class="role-deck-carousel">
                 <button
                   class="role-deck__control role-deck__control--previous"
@@ -150,9 +170,22 @@
                     class="join-input"
                   />
                   <button class="leather-button" type="submit" [disabled]="busy">
-                    {{ busy ? 'JOINING…' : 'JOIN' }}
+                    {{ busy && !menyiapkanSolo ? 'JOINING…' : 'JOIN' }}
                   </button>
                 </form>
+
+                <!-- Main sendiri: buat meja 6 kursi dan isi 5 bot, lalu ke lobby (pilih skin, lalu Start). -->
+                <div class="solo-play">
+                  <p class="solo-play__hint">No party yet?</p>
+                  <button
+                    class="solo-button"
+                    type="button"
+                    (click)="mainDenganBot()"
+                    [disabled]="busy"
+                  >
+                    {{ menyiapkanSolo ? 'SETTING UP TABLE…' : 'PLAY WITH 5 BOTS' }}
+                  </button>
+                </div>
               </section>
             }
 
@@ -163,38 +196,12 @@
         </div>
       </section>
     </section>
-
-    <footer class="home-footer">
-      <button
-        #guideTrigger
-        class="desk-chip home-guide"
-        type="button"
-        aria-haspopup="dialog"
-        (click)="openCaseFile($event)"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.4"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M8 4.2C6.6 3 4.4 2.8 2 3.4v9c2.4-.6 4.6-.4 6 .8 1.4-1.2 3.6-1.4 6-.8v-9c-2.4-.6-4.6-.4-6 .8Z"
-          />
-          <path d="M8 4.2v9" />
-        </svg>
-        Buka panduan
-      </button>
-    </footer>
   </div>
 </main>
 
-<!-- Case file dimuat terpisah (@defer): gaya dan templatnya tidak ikut bundle awal. Chunk-nya diunduh
-     saat browser senggang, jadi tetap langsung tampil ketika tombol panduan ditekan. -->
-@defer (on interaction(guideTrigger); prefetch on idle) {
-  @if (caseFileOpen) {
-    <app-case-file (closed)="closeCaseFile()" />
+<!-- Lembar Pengaturan di-@defer agar bundle awal tetap di bawah 500 kB. -->
+@defer (when lembar; prefetch on idle) {
+  @if (lembar) {
+    <app-hub-sheet [jenis]="lembar" (closed)="tutupLembar()" />
   }
 }

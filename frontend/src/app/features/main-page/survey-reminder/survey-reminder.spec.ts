@@ -1,21 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { of, Subject, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameService, PendingSurvey, SurveyStatus } from '../../../core/game.service';
-import { SurveyForm } from '../../../core/survey-form/survey-form';
+import { GameService, PendingSurvey } from '../../../core/game.service';
+import { sembunyikanPengingatSurvei, STORAGE } from '../../../core/storage';
 import { SurveyReminder } from './survey-reminder';
 
+// Urutan sengaja terbalik: komponen menaruh pertandingan terbaru di puncak tumpukan.
 const pending: PendingSurvey[] = [
-  {
-    match_id: 'm2',
-    room_code: 'QWE456',
-    role: 'hitman',
-    team: 'hitman',
-    outcome: 'won',
-    finished_at: '2026-10-20T10:00:00',
-  },
   {
     match_id: 'm1',
     room_code: 'ABC123',
@@ -24,184 +16,146 @@ const pending: PendingSurvey[] = [
     outcome: 'lost',
     finished_at: '2026-10-20T09:00:00',
   },
+  {
+    match_id: 'm2',
+    room_code: 'QWE456',
+    role: 'hitman',
+    team: 'hitman',
+    outcome: 'won',
+    finished_at: '2026-10-20T10:00:00',
+  },
 ];
-
-const status: SurveyStatus = {
-  match_id: 'm2',
-  submitted: false,
-  questions: [
-    {
-      id: 1,
-      code: 'seru',
-      prompt: 'Seberapa seru?',
-      kind: 'stars',
-      scale_min: 1,
-      scale_max: 6,
-      label_min: null,
-      label_max: null,
-      options: [],
-      required: true,
-    },
-  ],
-};
 
 describe('SurveyReminder', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-21T00:00:00Z'));
+    localStorage.clear();
+    localStorage.setItem(STORAGE.user, JSON.stringify({ username: 'kim' }));
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    localStorage.clear();
   });
 
-  function create(list = pending): {
-    fixture: ComponentFixture<SurveyReminder>;
-    api: GameService;
-    page: () => HTMLElement;
-  } {
+  function setup(list = pending): { open: () => ComponentFixture<SurveyReminder> } {
     TestBed.configureTestingModule({ imports: [SurveyReminder], providers: [provideHttpClient()] });
-    const api = TestBed.inject(GameService);
-    vi.spyOn(api, 'pendingSurveys').mockReturnValue(of(list));
-    const fixture = TestBed.createComponent(SurveyReminder);
-    fixture.detectChanges();
-    const page = () => {
-      fixture.changeDetectorRef.markForCheck();
-      fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
+    vi.spyOn(TestBed.inject(GameService), 'pendingSurveys').mockReturnValue(of(list));
+    // Satu kunjungan ke Main: komponen baru membaca daftar server dan catatan yang disembunyikan.
+    return {
+      open: () => {
+        const fixture = TestBed.createComponent(SurveyReminder);
+        fixture.detectChanges();
+        return fixture;
+      },
     };
-    return { fixture, api, page };
   }
 
-  // Satu baris per pertandingan; X hanya menyembunyikan (kunjungan berikutnya mengambil ulang daftar).
-  it('lists every unfinished survey and hides on close', () => {
-    const { page } = create();
-    const items = page().querySelectorAll('.reminder__list li');
-    expect(items.length).toBe(2);
-    expect(items[0].textContent).toContain('Mohon isi survei untuk pertandingan di ruangan QWE456');
-    expect(items[0].textContent).toContain('Hitman · Menang');
-    expect(items[1].textContent).toContain('Spy · Kalah');
-    expect(items[0].querySelector('time')?.textContent).toBe('20 Okt 2026, 17.00 WIB');
-    expect(items[0].querySelector('time')?.getAttribute('datetime')).toBe(
-      '2026-10-20T10:00:00.000Z',
-    );
-    (page().querySelector('.reminder__close') as HTMLButtonElement).click();
-    expect(page().querySelector('.reminder')).toBeNull();
+  function page(fixture: ComponentFixture<SurveyReminder>): HTMLElement {
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const cards = (root: HTMLElement) => root.querySelectorAll('.reminder');
+
+  it('shows only the newest survey on the pile, with a count of the rest', () => {
+    const root = page(setup().open());
+    expect(cards(root).length).toBe(1);
+    expect(cards(root)[0].textContent).toContain('QWE456');
+    expect(cards(root)[0].textContent).toContain('Hitman · Menang');
+    expect(root.querySelector('.reminder-pile__more')?.textContent).toContain('+1 survei lain');
+  });
+
+  it('removes a closed card for good, also on the next visit', () => {
+    const { open } = setup();
+    const fixture = open();
+    (page(fixture).querySelector('.reminder__close') as HTMLButtonElement).click();
+    const root = page(fixture);
+    expect(cards(root).length).toBe(1);
+    expect(cards(root)[0].textContent).toContain('Spy · Kalah');
+    expect(root.querySelector('.reminder-pile__more')).toBeNull();
+
+    const nextVisit = page(open());
+    expect(cards(nextVisit).length).toBe(1);
+    expect(cards(nextVisit)[0].textContent).toContain('ABC123');
+  });
+
+  it('opens the Google Form for that match and removes its card', () => {
+    const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { open } = setup();
+    const fixture = open();
+    (page(fixture).querySelector('.reminder__fill') as HTMLButtonElement).click();
+    expect(windowOpen).toHaveBeenCalledTimes(1);
+    expect(windowOpen.mock.calls[0][1]).toBe('_blank');
+    expect(cards(page(fixture))[0].textContent).toContain('ABC123');
+    expect(cards(page(open()))[0].textContent).toContain('ABC123');
+  });
+
+  it('closes the whole pile at once', () => {
+    const { open } = setup();
+    const fixture = open();
+    (page(fixture).querySelector('.reminder-pile__more button') as HTMLButtonElement).click();
+    expect(page(fixture).querySelector('.reminder-pile')).toBeNull();
+    expect(page(open()).querySelector('.reminder-pile')).toBeNull();
+  });
+
+  // Layar akhir pertandingan memanggil helper yang sama saat Google Form dibuka dari sana.
+  it('skips a match whose survey was opened from the end screen, per account', () => {
+    sembunyikanPengingatSurvei('m2');
+    const { open } = setup();
+    expect(cards(page(open()))[0].textContent).toContain('ABC123');
+    localStorage.setItem(STORAGE.user, JSON.stringify({ username: 'andy' }));
+    expect(cards(page(open()))[0].textContent).toContain('QWE456');
   });
 
   it('shows nothing when every survey is done', () => {
-    const { page } = create([]);
-    expect(page().querySelector('.reminder')).toBeNull();
+    expect(page(setup([]).open()).querySelector('.reminder')).toBeNull();
   });
 
   it('keeps exactly seven days but hides older reminders', () => {
     vi.setSystemTime(new Date('2026-10-27T10:00:00Z'));
-    const { page } = create();
-    const items = page().querySelectorAll('.reminder__list li');
-    expect(items.length).toBe(1);
-    expect(items[0].textContent).toContain('QWE456');
-    expect(page().querySelector('.reminder__intro p')?.textContent).toContain('1 pertandingan');
+    const root = page(setup().open());
+    expect(cards(root).length).toBe(1);
+    expect(cards(root)[0].textContent).toContain('QWE456');
+    expect(root.querySelector('.reminder-pile__more')).toBeNull();
   });
 
   it('hides the whole reminder when all matches are older than seven days', () => {
     vi.setSystemTime(new Date('2026-10-28T00:00:00Z'));
-    const { page } = create();
-    expect(page().querySelector('.reminder')).toBeNull();
+    expect(page(setup().open()).querySelector('.reminder')).toBeNull();
   });
 
-  it('expires reminders and an open survey while the page stays open', () => {
+  it('expires reminders while the page stays open', () => {
     vi.setSystemTime(new Date('2026-10-27T09:00:00Z'));
-    const { api, page } = create();
-    vi.spyOn(api, 'survey').mockReturnValue(of({ ...status, match_id: 'm1' }));
-    (page().querySelectorAll('.reminder__fill')[1] as HTMLButtonElement).click();
-    expect(page().querySelector('.survey-dialog')).toBeTruthy();
-
+    const fixture = setup().open();
+    expect(page(fixture).querySelector('.reminder-pile__more')).not.toBeNull();
     vi.advanceTimersByTime(1);
-    expect(page().querySelectorAll('.reminder__list li').length).toBe(1);
-    expect(page().querySelector('.reminder__list')?.textContent).toContain('QWE456');
-    expect(page().querySelector('.survey-dialog')).toBeNull();
-
+    expect(page(fixture).querySelector('.reminder-pile__more')).toBeNull();
+    expect(cards(page(fixture))[0].textContent).toContain('QWE456');
     vi.advanceTimersByTime(60 * 60 * 1000);
-    expect(page().querySelector('.reminder')).toBeNull();
+    expect(page(fixture).querySelector('.reminder')).toBeNull();
   });
 
   it('does not open an expired reminder after the browser clock advances', () => {
-    const { api, page } = create();
-    const survey = vi.spyOn(api, 'survey');
-    const button = page().querySelector('.reminder__fill') as HTMLButtonElement;
+    const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null);
+    const fixture = setup().open();
+    const button = page(fixture).querySelector('.reminder__fill') as HTMLButtonElement;
     vi.setSystemTime(new Date('2026-10-28T00:00:00Z'));
     button.click();
-    expect(survey).not.toHaveBeenCalled();
-    expect(page().querySelector('.reminder')).toBeNull();
-    expect(page().querySelector('.survey-dialog')).toBeNull();
+    expect(windowOpen).not.toHaveBeenCalled();
+    expect(page(fixture).querySelector('.reminder')).toBeNull();
   });
-
-  it.each(['2026-10-20T18:00:00', '2026-10-20T18:00:00Z', '2026-10-21T01:00:00+07:00'])(
-    'displays %s in WIB, including the local date change',
-    (finished_at) => {
-      const { page } = create([{ ...pending[0], finished_at }]);
-      expect(page().querySelector('time')?.textContent).toBe('21 Okt 2026, 01.00 WIB');
-      expect(page().querySelector('time')?.getAttribute('datetime')).toBe(
-        '2026-10-20T18:00:00.000Z',
-      );
-    },
-  );
 
   it('ignores missing or invalid completion dates', () => {
-    const { page } = create([
-      { ...pending[0], finished_at: '' },
-      { ...pending[1], finished_at: 'invalid' },
-    ]);
-    expect(page().querySelector('.reminder')).toBeNull();
-  });
-
-  // Isi survei: pertanyaan dimuat untuk match itu, setelah terkirim baris tersebut hilang.
-  it('opens the survey for that match and removes it after submitting', () => {
-    const { fixture, api, page } = create();
-    const survey = vi.spyOn(api, 'survey').mockReturnValue(of(status));
-    (page().querySelector('.reminder__fill') as HTMLButtonElement).click();
-    expect(survey).toHaveBeenCalledWith('QWE456', 'm2');
-    expect(page().querySelector('.survey-dialog time')?.textContent).toBe('20 Okt 2026, 17.00 WIB');
-    const form = fixture.debugElement.query(By.directive(SurveyForm));
-    expect(form.nativeElement.textContent).toContain('Seberapa seru?');
-    (form.componentInstance as SurveyForm).submitted.emit();
-    expect(page().querySelector('.survey-dialog__done')?.textContent).toContain('Terima kasih');
-    expect(page().querySelectorAll('.reminder__list li').length).toBe(1);
-    (page().querySelector('.survey-dialog__close') as HTMLButtonElement).click();
-    expect(page().querySelector('.survey-dialog')).toBeNull();
-  });
-
-  // Sudah dikirim dari tempat lain: langsung dianggap selesai; galat server tampil di pop-up.
-  it('treats an already submitted survey as done and shows load errors', () => {
-    const { api, page } = create();
-    vi.spyOn(api, 'survey').mockReturnValue(of({ ...status, submitted: true }));
-    (page().querySelector('.reminder__fill') as HTMLButtonElement).click();
-    expect(page().querySelectorAll('.reminder__list li').length).toBe(1);
-    vi.spyOn(api, 'survey').mockReturnValue(
-      throwError(() => ({ status: 404, error: { detail: 'Ruangan tidak ditemukan.' } })),
+    const root = page(
+      setup([
+        { ...pending[0], finished_at: '' },
+        { ...pending[1], finished_at: 'invalid' },
+      ]).open(),
     );
-    (page().querySelector('.reminder__fill') as HTMLButtonElement).click();
-    expect(page().querySelector('.survey-dialog [role="alert"]')?.textContent).toContain(
-      'Ruangan tidak ditemukan.',
-    );
-  });
-
-  // Jaringan lambat: respons survei pertama yang datang sesudah survei lain dibuka tidak mengisi pop-up yang salah.
-  it('ignores a late survey response from a dialog that was replaced', () => {
-    const { api, page } = create();
-    const lambat = new Subject<SurveyStatus>();
-    const survey = vi.spyOn(api, 'survey').mockReturnValue(lambat);
-    const tombolIsi = () => page().querySelectorAll<HTMLButtonElement>('.reminder__fill');
-    tombolIsi()[0].click();
-    (page().querySelector('.survey-dialog__close') as HTMLButtonElement).click();
-    const keduaSiap = new Subject<SurveyStatus>();
-    survey.mockReturnValue(keduaSiap);
-    tombolIsi()[1].click();
-    expect(survey).toHaveBeenLastCalledWith('ABC123', 'm1');
-    lambat.next(status);
-    expect(page().querySelector('app-survey-form')).toBeNull();
-    expect(page().querySelector('.survey-dialog__note')?.textContent).toContain('Memuat');
-    keduaSiap.next({ ...status, match_id: 'm1' });
-    expect(page().querySelector('app-survey-form')).not.toBeNull();
+    expect(root.querySelector('.reminder')).toBeNull();
   });
 });

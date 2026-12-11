@@ -1,11 +1,24 @@
-@if (visiblePending.length) {
-  <div class="reminder-stack" aria-label="Survei yang belum diisi">
-    @for (item of visiblePending; track item.match_id) {
-      <section class="reminder" [attr.aria-label]="'Survei ruangan ' + item.room_code">
+@let daftar = visiblePending;
+@if (daftar.length) {
+  <section
+    class="reminder-pile"
+    [class.has-more]="daftar.length > 1"
+    aria-label="Survei yang belum diisi"
+  >
+    <!-- Hanya kartu teratas; kartu yang disingkirkan meluncur keluar dan kartu berikutnya naik. -->
+    @for (item of daftar.slice(0, 1); track item.match_id) {
+      <article
+        class="reminder"
+        animate.leave="reminder-out"
+        [attr.aria-label]="'Survei ruangan ' + item.room_code"
+      >
         <span class="reminder__icon" aria-hidden="true">✎</span>
         <p class="reminder__details">
           <b>{{ item.room_code }}</b>
-          <small>{{ roleLabel[item.role] ?? item.role }} · {{ item.outcome === 'won' ? 'Menang' : 'Kalah' }}</small>
+          <small
+            >{{ roleLabel[item.role] ?? item.role }} ·
+            {{ item.outcome === 'won' ? 'Menang' : 'Kalah' }}</small
+          >
         </p>
         <button
           class="reminder__fill"
@@ -23,59 +36,13 @@
         >
           ×
         </button>
-      </section>
+      </article>
     }
-  </div>
-}
-
-@if (surveiDibuka) {
-  <div class="survey-overlay" (click)="tutupSurvei()">
-    <section
-      class="survey-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="survey-dialog-title"
-      (click)="$event.stopPropagation()"
-    >
-      <header class="survey-dialog__head">
-        <div>
-          <p>Kuesioner singkat · ruangan {{ surveiDibuka.room_code }}</p>
-          <h2 id="survey-dialog-title">Bagaimana permainanmu?</h2>
-          <p>
-            Selesai
-            <time [attr.datetime]="surveiDibuka.finished_at">{{ surveiDibuka.finishedLabel }}</time>
-          </p>
-        </div>
-        <button #closeButton class="survey-dialog__close" type="button" (click)="tutupSurvei()">
-          <span>Tutup</span><b aria-hidden="true">×</b>
-        </button>
-      </header>
-      <div class="survey-dialog__body">
-        @switch (statusDialog) {
-          @case ('loading') {
-            <p class="survey-dialog__note">Memuat pertanyaan…</p>
-          }
-          @case ('error') {
-            <p class="survey-dialog__note" role="alert">{{ error }}</p>
-          }
-          @case ('done') {
-            <div class="survey-dialog__done" role="status">
-              <span aria-hidden="true">🎉</span>
-              <b>Terima kasih!</b>
-              <p>Jawabanmu membantu penelitian NPC Silent Terror.</p>
-            </div>
-          }
-          @default {
-            @if (survey) {
-              <app-survey-form
-                [code]="surveiDibuka.room_code"
-                [survey]="survey"
-                (submitted)="tandaiSurveiSelesai()"
-              />
-            }
-          }
-        }
-      </div>
-    </section>
-  </div>
+    @if (daftar.length > 1) {
+      <p class="reminder-pile__more">
+        <span>+{{ daftar.length - 1 }} survei lain</span>
+        <button type="button" (click)="dismissAll()">Tutup semua</button>
+      </p>
+    }
+  </section>
 }

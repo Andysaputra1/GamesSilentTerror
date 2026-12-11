@@ -1,0 +1,287 @@
+/* Kartu kertas krem di atas meja yang diredupkan, sama dengan undangan layar penuh (fullscreen-invite.css). */
+.hub-sheet {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: #422719;
+  background: none;
+}
+
+.hub-sheet::backdrop {
+  background: rgb(20 8 2 / 0.6);
+  animation: lembar-pudar 220ms ease-out;
+}
+
+.hub-sheet__card {
+  position: relative;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px 26px 22px;
+  border: 1px solid #d9c49b;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 27px, rgb(122 86 50 / 0.08) 27px 28px), #f6e7c8;
+  box-shadow:
+    0 18px 40px rgb(14 6 2 / 0.55),
+    inset 0 0 30px rgb(150 105 55 / 0.22);
+  animation: lembar-turun 260ms ease-out;
+}
+
+.hub-sheet__close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: #6b4a33;
+  background: none;
+  font: 28px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.hub-sheet__close:hover {
+  color: #3a1f10;
+  background: rgb(139 90 43 / 0.12);
+}
+
+.hub-sheet__kicker {
+  margin: 0 0 4px;
+  color: #8c3f2b;
+  font: 700 12px/1.2 var(--font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 44px 14px 0;
+  font: 800 clamp(21px, 5vw, 25px) / 1.15 'Fraunces', Georgia, serif;
+}
+
+/* ---------- Pengaturan ---------- */
+.setelan {
+  display: grid;
+  gap: 10px;
+}
+
+.setelan__baris {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgb(139 90 43 / 0.28);
+  border-radius: 8px;
+  background: rgb(255 250 238 / 0.75);
+}
+
+label.setelan__baris {
+  cursor: pointer;
+}
+
+.setelan__baris--kolom {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.setelan__teks {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setelan__teks b {
+  font: 700 16px/1.25 'Fraunces', Georgia, serif;
+}
+
+.setelan__teks small {
+  color: #6b4a33;
+  font: 15px/1.3 var(--font-hand);
+}
+
+/* Saklar kulit: checkbox asli (role=switch) yang digambar ulang, jadi keyboard dan pembaca layar tetap jalan. */
+.setelan__saklar {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  margin: 0;
+  border: 1px solid #8e6549;
+  border-radius: 99px;
+  background: #e3cfa8;
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.setelan__saklar::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  content: '';
+  background: #fff8e8;
+  box-shadow: 0 1px 3px rgb(55 20 4 / 0.4);
+  transition: transform 160ms ease;
+}
+
+.setelan__saklar:checked {
+  background: #3f6b3a;
+}
+
+.setelan__saklar:checked::after {
+  transform: translateX(22px);
+}
+
+.setelan__pilihan {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.setelan__pilihan label {
+  position: relative;
+  cursor: pointer;
+}
+
+.setelan__pilihan input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.setelan__pilihan span {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border: 1px solid #c9a77a;
+  border-radius: 6px;
+  background: #fffaf0;
+  font: 700 13px/1 var(--font-body);
+  letter-spacing: 0.04em;
+}
+
+.setelan__pilihan input:checked + span {
+  color: #fff3dc;
+  border-color: #5d3821;
+  background: #5d3821;
+}
+
+/* Pratinjau memakai ukuran yang sama dengan .message p di game-table.css. */
+.setelan__contoh {
+  margin: 0;
+  padding: 7px 12px 9px;
+  border: 1px solid rgb(139 90 43 / 0.3);
+  border-left: 0.3em solid #6b4a33;
+  border-radius: 0.2em 0.9em 0.9em 0.9em;
+  background: #fffaf0;
+  font: calc(14px * var(--chat-skala, 1)) / 1.45 'Unkempt', var(--font-hand);
+}
+
+.setelan__contoh small {
+  display: block;
+  color: #6b4a33;
+  font: 700 calc(15px * var(--chat-skala, 1)) / 1.1 var(--font-hand);
+}
+
+.setelan__tombol {
+  flex: none;
+  min-width: 84px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #5d3821;
+  border-radius: 6px;
+  color: #fff3dc;
+  background: #8d512f;
+  font: 700 13px/1 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.setelan__tombol:hover {
+  background: #74401f;
+}
+
+.hub-sheet__catatan {
+  margin: 14px 0 0;
+  color: #6b4a33;
+  font: 15px/1.35 var(--font-hand);
+}
+
+/* ---------- Updates dan Riset ---------- */
+.catatan {
+  font: 17px/1.4 var(--font-hand);
+}
+
+.catatan h3 {
+  margin: 14px 0 4px;
+  color: #8c3f2b;
+  font: 700 13px/1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.catatan h3:first-child {
+  margin-top: 0;
+}
+
+.catatan p {
+  margin: 0 0 6px;
+}
+
+.catatan ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.catatan b {
+  color: #5a2f18;
+}
+
+.hub-sheet__close:focus-visible,
+.setelan__saklar:focus-visible,
+.setelan__pilihan input:focus-visible + span,
+.setelan__tombol:focus-visible {
+  outline: 2px solid #754122;
+  outline-offset: 2px;
+}
+
+@keyframes lembar-pudar {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lembar-turun {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@media (max-width: 640px) {
+  .hub-sheet__card {
+    padding: 20px 18px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-sheet::backdrop,
+  .hub-sheet__card,
+  .setelan__saklar,
+  .setelan__saklar::after {
+    animation: none;
+    transition: none;
+  }
+}

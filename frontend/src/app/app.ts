@@ -5,6 +5,7 @@ import { catchError, exhaustMap, filter, fromEvent, merge, of, Subscription, tim
 import { ActiveMatchService } from './core/active-match.service';
 import { BootLoader } from './core/boot-loader';
 import { FullscreenInvite } from './core/fullscreen-invite';
+import { PengaturanService } from './core/pengaturan';
 import { SessionService } from './core/session.service';
 import { forgetRoom, STORAGE, titipPemberitahuan } from './core/storage';
 
@@ -25,6 +26,7 @@ export class App implements OnInit, OnDestroy {
     private readonly router: Router,
     private readonly session: SessionService,
     private readonly bootLoader: BootLoader,
+    private readonly pengaturan: PengaturanService,
     @Inject(PLATFORM_ID) private readonly platform: object,
   ) {}
 
@@ -47,6 +49,8 @@ export class App implements OnInit, OnDestroy {
   // Host bisa memulai ketika anggota masih di main/lobby. Cek juga saat kembali ke tab.
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platform)) return;
+    // Pengaturan perangkat (animasi, ukuran chat) berlaku di semua halaman sejak awal.
+    this.pengaturan.terapkan();
     // Layar loading index.html hilang setelah halaman pertama, font, dan gambarnya siap.
     this.bootLoader.start();
     this.storageMonitor = fromEvent<StorageEvent>(window, 'storage')

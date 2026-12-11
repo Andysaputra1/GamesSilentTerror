@@ -133,6 +133,79 @@ describe('MainPage', () => {
     expect(sessionStorage.getItem('shadow_heist_room')).toBeNull();
   });
 
+  // MAIN DENGAN BOT: meja 6 kursi, bot ditambah satu request per kursi, lalu lobby untuk memilih skin dan Start.
+  it('plays with five bots: creates a six-seat room, adds bots one by one, then opens the lobby', async () => {
+    http.expectOne(me).flush({ username: 'andy', display_name: 'Andy', skin_id: 'kiera' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const tunggu = () => new Promise((resolve) => setTimeout(resolve));
+    const room = (bots: number) => ({
+      code: 'ABC123',
+      owner: 'andy',
+      members: [{ name: 'andy', skin_id: 'kiera' }],
+      bots: Array.from({ length: bots }, (_, i) => `BOT${i}`),
+      bot_count: bots,
+      bot_max: 5,
+      phase: 'lobby',
+      capacity: 6,
+    });
+
+    (fixture.nativeElement.querySelector('.solo-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.solo-button').textContent).toContain('SETTING UP');
+    const buat = http.expectOne((r) => r.url.endsWith('/api/rooms'));
+    expect(buat.request.body).toEqual({ capacity: 6 });
+    buat.flush(room(0));
+
+    for (let bot = 1; bot <= 5; bot++) {
+      await tunggu();
+      const tambah = http.expectOne((r) => r.url.endsWith('/api/rooms/ABC123/bot'));
+      expect(tambah.request.body).toEqual({ aksi: 'tambah' });
+      tambah.flush(room(bot));
+    }
+    await tunggu();
+
+    expect(navigate).toHaveBeenCalledWith('/lobby');
+    expect(JSON.parse(sessionStorage.getItem('shadow_heist_room_snapshot')!).bot_count).toBe(5);
+    expect(component.busy).toBe(false);
+  });
+
+  it('still opens the lobby when the room exists but a bot request fails', async () => {
+    http.expectOne(me).flush({ username: 'andy', display_name: 'Andy', skin_id: 'kiera' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    void component.mainDenganBot();
+    http
+      .expectOne((r) => r.url.endsWith('/api/rooms'))
+      .flush({
+        code: 'ABC123',
+        owner: 'andy',
+        members: [{ name: 'andy', skin_id: 'kiera' }],
+        bots: [],
+        phase: 'lobby',
+        capacity: 6,
+      });
+    await new Promise((resolve) => setTimeout(resolve));
+    http
+      .expectOne((r) => r.url.endsWith('/bot'))
+      .flush({ detail: 'Bot paling banyak 5.' }, { status: 400, statusText: 'Bad Request' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(navigate).toHaveBeenCalledWith('/lobby');
+    expect(component.busy).toBe(false);
+  });
+
+  it('stops the automatic role-deck shuffle when animations are reduced in Pengaturan', async () => {
+    http.expectOne(me).flush({ username: 'andy', display_name: 'Andy', skin_id: 'kiera' });
+    expect(component['roleDeckShuffleTimer']).toBeDefined();
+    (fixture.nativeElement.querySelector('.hub-gear') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#setelan-animasi') as HTMLInputElement).click();
+    (fixture.nativeElement.querySelector('.hub-sheet__close') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component['roleDeckShuffleTimer']).toBeUndefined();
+    delete document.documentElement.dataset['animasi'];
+  });
+
   // SKIN: deck Main memakai satu skin tetap per role, bukan skin akun; skin akun diganti di room.
   it('shows each role card with its own fixed skin and no skin changer on home', () => {
     const skinRole = () =>
