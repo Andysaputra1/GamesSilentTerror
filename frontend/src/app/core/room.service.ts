@@ -22,6 +22,8 @@ export interface Room {
   owner: string;
   members: RoomMember[];
   bots: string[];
+  // Anggota yang masih di layar hasil sesudah "Main lagi"; tidak ikut bila host memulai sekarang.
+  away?: string[];
   // Jumlah bot yang ikut dan batas pilihan host; snapshot lama di sessionStorage belum membawanya.
   bot_count?: number;
   bot_max?: number;

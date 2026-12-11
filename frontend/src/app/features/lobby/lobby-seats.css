@@ -206,3 +206,9 @@
     transition: none;
   }
 }
+
+/* Main lagi: anggota yang masih di layar hasil pertandingan sebelumnya; tidak ikut bila host memulai sekarang. */
+.seat--away {
+  border-style: dashed;
+  opacity: 0.6;
+}

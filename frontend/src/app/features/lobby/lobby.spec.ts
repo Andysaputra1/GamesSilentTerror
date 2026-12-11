@@ -43,13 +43,90 @@ describe('Lobby', () => {
     expect(fixture.nativeElement.querySelector('.room-binder')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.room-code-block')).toBeNull();
 
-    fixture.nativeElement.querySelector('.room-guide-trigger').click();
+    fixture.nativeElement.querySelector('.binder-tab').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
 
-    fixture.nativeElement.querySelector('[aria-label="Tutup panduan"]').click();
+    // Panduan yang sama dengan Main: lima halaman, dan tabel komposisi menandai kapasitas meja ini.
+    expect(fixture.nativeElement.querySelectorAll('[role="tab"]').length).toBe(5);
+    fixture.nativeElement.querySelector('#case-file-tab-roles').click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.composition__table tr.is-current th')?.textContent,
+    ).toContain(String(component.capacity));
+
+    vi.useFakeTimers();
+    try {
+      fixture.nativeElement.querySelector('[aria-label="Tutup panduan"]').click();
+      vi.advanceTimersByTime(200);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens the guide at the Role page from the bookmarks and clears the "Updates" dot once read', () => {
+    fixture.detectChanges();
+    const tabs = () =>
+      Array.from(fixture.nativeElement.querySelectorAll('.binder-tab') as NodeListOf<HTMLElement>);
+    expect(tabs().map((tab) => tab.textContent!.trim().split(/\s|,/)[0])).toEqual([
+      'Panduan',
+      'Role',
+      'Updates',
+      'Riset',
+    ]);
+
+    tabs()[1].click();
+    expect(component.helpOpen).toBe(true);
+    expect(component.helpTab).toBe('roles');
+    component.closeHelp();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.binder-tab__dot')).not.toBeNull();
+    tabs()[2].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-hub-sheet #hub-sheet-baru')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.binder-tab__dot')).toBeNull();
+    expect(localStorage.getItem('shadow_heist_notes_seen')).toBeTruthy();
+
+    (fixture.nativeElement.querySelector('.hub-sheet__close') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-hub-sheet')).toBeNull();
+  });
+
+  // Main lagi: room yang selesai kembali ke lobby; anggota yang masih di layar hasil ditandai.
+  it('plays again in the same room from a finished lobby and marks members still on the results', () => {
+    const room: Room = {
+      code: 'ABC123',
+      owner: 'Operative', // nama bawaan komponen tanpa sesi tersimpan = host
+      members: [member('Operative'), member('bob')],
+      bots: ['NOX', 'ECHO'],
+      bot_count: 2,
+      bot_max: 5,
+      phase: 'finished',
+    };
+    component.room = room;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const request = vi
+      .spyOn(TestBed.inject(RoomService), 'request')
+      .mockReturnValue(of({ ...room, phase: 'lobby', away: ['bob'] }));
+    const playAgain = Array.from(
+      fixture.nativeElement.querySelectorAll('.room-primary') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent!.includes('PLAY AGAIN'))!;
+    playAgain.click();
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    expect(request).toHaveBeenCalledWith('POST', '/ABC123/rematch', undefined);
+    expect(component.room?.phase).toBe('lobby');
+    const bob = fixture.nativeElement.querySelectorAll('.seat')[1] as HTMLElement;
+    expect(bob.classList).toContain('seat--away');
+    expect(bob.querySelector('.seat__role')?.textContent).toContain('Masih di hasil');
+    expect(fixture.nativeElement.querySelector('.room-hint')?.textContent).toContain(
+      'masih di layar hasil',
+    );
   });
 
   it('enables start at four players and previews roster timing', () => {
@@ -141,7 +218,7 @@ describe('Lobby', () => {
       kurangi: [],
     });
     expect(root().textContent).toContain('Bot 1/5');
-    expect(root().textContent).toContain('Bot diatur oleh host.');
+    expect(root().textContent).toContain('to start the game.');
   });
 
   it('renders the capacity of the restored room', () => {
@@ -358,7 +435,7 @@ describe('Lobby', () => {
     const mySeatSkin = () =>
       root.querySelectorAll('.seat__portrait img')[1]?.getAttribute('src') ?? '';
 
-    expect(root.querySelectorAll('.wardrobe-hanger').length).toBe(6);
+    expect(root.querySelectorAll('.wardrobe-tile').length).toBe(6);
     expect(root.querySelector('[role="radio"][aria-checked="true"]')?.id).toBe('wardrobe-dexter');
 
     hanger('sadie').click();
@@ -368,12 +445,12 @@ describe('Lobby', () => {
       'skin_dexter.png',
     );
     expect(root.querySelector('.wardrobe-figure__skin')?.getAttribute('src')).toContain('sadie');
-    expect(root.querySelector('.wardrobe-hint')?.textContent).toContain('Menyimpan');
+    expect(root.querySelector('.wardrobe-status')?.textContent).toContain('Menyimpan');
     expect((root.querySelector('.room-primary') as HTMLButtonElement).disabled).toBe(true);
 
     hanger('kiera').click();
     root
-      .querySelector('.wardrobe-rack')!
+      .querySelector('.wardrobe-grid')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     expect(root.querySelector('[role="radio"][aria-checked="true"]')?.id).toBe('wardrobe-eloise');
@@ -393,10 +470,7 @@ describe('Lobby', () => {
     polling.complete();
     fixture.detectChanges();
 
-    expect(component.room?.members.map((anggota) => anggota.skin_id)).toEqual([
-      'dexter',
-      'eloise',
-    ]);
+    expect(component.room?.members.map((anggota) => anggota.skin_id)).toEqual(['dexter', 'eloise']);
     expect(mySeatSkin()).toContain('skin_eloise.png');
     expect((root.querySelector('.room-primary') as HTMLButtonElement).disabled).toBe(false);
     expect(JSON.parse(localStorage.getItem('shadow_heist_user')!).skinId).toBe('eloise');
@@ -409,7 +483,8 @@ describe('Lobby', () => {
     fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(hanger('jenny').disabled).toBe(true);
-    expect(root.querySelector('.wardrobe-hint')?.textContent).toContain('Terkunci');
+    // Terkunci: potret nonaktif, status menjelaskan alasannya.
+    expect(root.querySelector('.wardrobe-status')?.textContent).toContain('Terkunci');
     component.pilihSkin('jenny');
     vi.advanceTimersByTime(450);
     http.expectNone((request) => request.url.endsWith('/api/auth/skin'));
@@ -443,9 +518,57 @@ describe('Lobby', () => {
     expect(component.room!.members[0].skin_id).toBe('dexter');
     expect(component.skinSaving).toBe(false);
     expect(JSON.parse(localStorage.getItem('shadow_heist_user')!).skinId).toBe('dexter');
-    expect(fixture.nativeElement.querySelector('.wardrobe-hint--error').textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.wardrobe-status--error').textContent).toContain(
       'Coba lagi',
     );
+    vi.useRealTimers();
+  });
+
+  // Grid tiga kolom: panah atas/bawah melompat satu baris dan berputar di ujung; figur terpilih masuk dari arah
+  // perpindahan dan namanya tampil di papan.
+  it('moves through the skin grid by row with the keyboard and names the chosen skin', () => {
+    vi.useFakeTimers();
+    localStorage.setItem('shadow_heist_access_token', 'token-a');
+    component.username = 'alice';
+    component.room = {
+      code: 'ABC123',
+      owner: 'alice',
+      members: [member('alice')],
+      bots: [],
+      phase: 'lobby',
+    };
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const tekan = (key: string) => {
+      root
+        .querySelector('.wardrobe-grid')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+    };
+    expect(root.querySelector('.wardrobe-status')?.textContent).toContain('6 / 6');
+
+    tekan('ArrowDown');
+    expect(component.mySkin).toBe('eloise');
+    expect(component.arahSkin).toBe(1);
+    expect(root.querySelector('.wardrobe-plate')?.textContent).toContain('Eloise');
+    expect(document.activeElement?.id).toBe('wardrobe-eloise');
+
+    tekan('ArrowUp');
+    expect(component.mySkin).toBe('dexter');
+    expect(component.arahSkin).toBe(-1);
+    expect(
+      (root.querySelector('.wardrobe-preview') as HTMLElement).style.getPropertyValue('--arah'),
+    ).toBe('-1');
+
+    tekan('Home');
+    expect(component.mySkin).toBe('sadie');
+    vi.advanceTimersByTime(450);
+    const save = TestBed.inject(HttpTestingController).expectOne((request) =>
+      request.url.endsWith('/api/auth/skin'),
+    );
+    expect(save.request.body).toEqual({ skin_id: 'sadie' });
+    save.flush({ skin_id: 'sadie' });
     vi.useRealTimers();
   });
 

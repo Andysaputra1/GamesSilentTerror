@@ -118,14 +118,10 @@
   }
 
   .room-note,
-  .room-facts .room-facts__timer,
+  .room-timers,
   .room-bot-count,
   .room-hint {
     font-size: 13px;
-  }
-
-  .room-facts dd {
-    font-size: 18px;
   }
 
   /* Kertas HP lebih lebar dari halaman binder: kursi tiga kolom cukup untuk potret 72px. */
@@ -143,10 +139,10 @@
     font-size: 14px;
   }
 
-  /* Lemari: figur + gantungan 3x2 dengan tinggi tetap (kertas HP tingginya mengikuti isi). */
+  /* Lemari: panggung figur + deretan potret dengan tinggi tetap (kertas HP tingginya mengikuti isi). */
   .room-wardrobe {
     flex: none;
-    height: 190px;
+    height: 260px;
   }
 
   .room-controls {
@@ -194,5 +190,17 @@
     flex: 1 1 0;
     width: auto;
     min-width: 0;
+  }
+}
+
+/* Layar laptop pendek (mis. 1000x567): kertas kiri dipadatkan supaya lemari muat utuh. */
+@media (max-height: 640px) and (min-width: 641px) {
+  .room-code-block {
+    margin-top: 10px;
+    padding-block: 8px;
+  }
+
+  .room-note {
+    display: none;
   }
 }
