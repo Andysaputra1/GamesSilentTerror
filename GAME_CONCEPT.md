@@ -30,6 +30,8 @@ follow the original GDD with several changes (see [Changes from the original GDD
 | November 1, 2026 | Hostage victims are announced to all players at the end of the night, and their markers remain until the match ends |
 | November 3, 2026 | Guard may target the same player on consecutive nights; a Tribunal tie adds time once; Spies know each other in rooms with ≥ 2 Spies; Hitmen and Spies have nighttime team chat in rooms that started with ≥ 2 players of their role |
 | November 17, 2026 | Public chat is limited to one message per 2 seconds and 5 messages per 20 seconds per player; abandoned rooms are removed automatically |
+| December 10, 2026 | Tribunal adds a **Skip** vote (most Skip votes, a tie, or a lone top vote = no execution); dead human players see every role (not who is a bot); a typing bubble shows on humans who are typing and on bots composing a chat; only the threatened card shakes; the phase sign and phase pills became one sliding phase track; the preparation minimum is 20 seconds and Ready starts the game in 3 seconds; bot step stages appear only in the administrator panel, since a field only bots carry revealed who is a bot |
+| December 9, 2026 | Execution needs at least 2 votes for the sole leading suspect; once all living humans agree, Tribunal skips to its last 5 seconds; once all humans click Ready, the preparation countdown jumps to 5 seconds |
 
 ## Rooms and roles
 
@@ -76,13 +78,15 @@ night events to discuss before voting. The first Tribunal occurs in round 2, alw
 | Phase | Interaction and resolution |
 | --- | --- |
 | Day | Public discussion. Hitmen can use Gag Order instantly. |
-| Tribunal | From round 2 onward. Eligible players choose a suspect; votes may be canceled and recast until time runs out. A sole vote leader is executed. In rooms with ≥ 2 Hitmen, the remaining living Hitman count is announced after execution. |
+| Tribunal | From round 2 onward. Eligible players choose a suspect; votes may be canceled and recast until time runs out. A sole vote leader with **at least 2 votes** is executed; a lone vote never executes (it counts as Skip). Players may also vote **Skip**: if Skip has the most votes, no one is executed, and Skip tied with a suspect counts as a tie. In rooms with ≥ 2 Hitmen, the remaining living Hitman count is announced after execution. |
 | Night | The screen dims and public chat locks (team chat: see [Abilities and statuses](#abilities-and-statuses)). Hostage, Guard, and Peek are selected privately and resolved together when the timer expires; Guard resolves before Hostage. Night results appear on the morning curtain and become visible from the next round's day phase. |
 
 **Tribunal ties.** If ≥ 2 candidates lead when time expires, the Tribunal gets **one** extension: 30 seconds
 (10 in fast mode). A note and the public `tribunal_extra` flag announce it. Existing votes remain; humans can
 cancel and recast them, including for candidates outside the tie. If the tie remains after the extension, nobody
 is executed and play proceeds to night. No votes at all is not a tie: there is no extension or execution.
+The verdict note names the reason: "Tribunal berakhir tanpa eksekusi: suara seri." (tie), "…: tidak ada suara."
+(no votes), or "…: tersangka teratas butuh minimal 2 suara." (the leader has fewer than 2 votes).
 
 **The public night recap** names only Hostage victims: "Malam selesai. X disandera: …" (Night ended. X taken
 hostage: …), or "Malam selesai. Malam ini tidak ada yang disandera." (Night ended. Nobody was taken hostage
@@ -116,6 +120,20 @@ During the day, **Setuju skip diskusi** (Agree to Skip Discussion) advances to t
 Tribunal afterward) once **all living humans** agree. Bots do not count. Gagged players and Hostage victims may
 still agree because this is neither chat nor voting. Agreement cannot be withdrawn that round, and offline
 players are not assumed to agree. Only the agreement count is public; otherwise, the normal timer applies.
+
+### Roles after death
+
+Dead human players see every remaining player's role on the cards (`players[].role` in their snapshot), since they can no longer chat. Who is a bot stays hidden until the match ends, so the Turing-test question is not spoiled.
+
+### Skipping the rest of Tribunal
+
+During Tribunal, the skip button (`POST /api/rooms/{code}/skip-tribunal`) records agreement from a living human.
+Once **all living humans** agree, the remaining time drops to **5 seconds** (it does not end Tribunal at once):
+votes can still be canceled or changed in those seconds, then Tribunal resolves normally, including the one tie
+extension. Bots do not count; gagged players and Hostage victims may agree. The button closes when 5 seconds or
+fewer remain. Agreement resets for each Tribunal and for its tie extension. A human leaving the match is no
+longer waited for. The snapshot's `tribunal_skip` carries the vote progress (`locked`/`required`), the agreement
+count (`agreed`/`humans`), the viewer's `consented` and `can_skip`, and `skip_to` (5).
 
 ## Abilities and statuses
 
@@ -232,14 +250,16 @@ After the host clicks Start, all participants enter a **preparation screen** wit
 role (character and accessories as on Main), example actions, and the victory objective. Participant characters
 and AI progress appear below.
 
-- Round 1 has not begun, and the minimum reading time is **40 seconds**. Revealing the role or clicking Ready
-  does not shorten the shared countdown.
+- Round 1 has not begun, and the minimum reading time is **20 seconds**. Revealing the role does not shorten
+  the shared countdown. Once **all humans** click Ready ("Saya sudah paham, siap!"), the countdown jumps to
+  **3 seconds** (never later than the normal schedule). If AI is not ready yet, the game starts 3 seconds after
+  AI becomes ready. A human who leaves is no longer waited for.
 - With **10 seconds** left, players who have not revealed their role receive a reminder; in the **last 5 seconds**,
   the card opens automatically. The first reveal still gives a local 3-second reading pause, including when
   reconnecting after the countdown.
 - If AI becomes ready near the end of reading time, the countdown allows up to 10 extra seconds, without
   exceeding the **90-second** wait limit. At that limit, the game starts using engine fallback actions.
-  Rooms without bots still wait at least 40 seconds.
+  Rooms without bots still wait at least 20 seconds.
 - At round 1 start, a transition curtain covers the fading splash and appearing table; reduced motion disables
   the animation.
 
@@ -289,6 +309,17 @@ shows final statistics. A **survey** appears below.
 - The Survey panel can also permanently delete all responses and participant archives (the administrator types
   BERSIHKAN), then delete questions with no responses. CSV exports are explained in
   [README.md](README.md#administrator-panel).
+
+### Playing again in the same room
+
+"Main lagi" (Play again) on the results screen, the survey footer, and the board view, or PLAY AGAIN in a lobby
+showing a finished match, calls `POST /api/rooms/{code}/rematch`. Any member may press it once the match has a
+winner. The room returns to the lobby with the same code, host, members, and bot count, and the presser goes to the
+lobby; the host starts the next match as usual. Members who have not come back yet are listed as `away` in the room
+snapshot ("Masih di hasil" on their seat). They keep seeing their results and can still submit that match's survey
+(`GET /game` keeps serving the finished match to its players). Opening the lobby or joining by code counts as coming
+back. When the host starts, members still away are dropped from the room instead of being pulled into the new match,
+and an away member who creates or joins another room is released, just as with a finished room.
 
 ## NPC: bot brain
 
@@ -356,11 +387,11 @@ for survey analysis. Code locations are in [CODE_GUIDE.md](CODE_GUIDE.md#bot-bra
 - If the remaining phase is shorter than one LLM call's limit (20 seconds), a template is used immediately,
   since an LLM answer could arrive after the phase change and be discarded. Otherwise, the LLM wait limit is
   also capped by remaining phase time.
-- While writing, a bot's card shows a thinking bubble 🤔 (`players[].thinking`), removed when its sentence appears.
-- The lower-left corner of a living bot's card shows the latest step stage (`players[].tahap`): **I**, snapshot
-  input received; **L**, logic and dialogue generation in progress; **O**, output/action complete. Failed or
-  timed-out steps stay at **L** until the next step. Bots step in every phase regardless of role, so this does
-  not reveal roles.
+- While writing, a bot's card shows the same typing bubble (three dots, `players[].typing`) that a typing human gets, removed when its sentence appears. Humans' browsers send a `typing` socket signal at most every 2 seconds while the chat box has text; the server clears it after 4 seconds or when the message arrives. Bots never receive this flag.
+- Each bot's latest step stage is visible only in the administrator panel (`kartu` in the bot list): **I**,
+  snapshot input received; **L**, logic and dialogue generation in progress; **O**, output/action complete.
+  Failed or timed-out steps stay at **L** until the next step. Player snapshots never carry it, because a field
+  only bots have would reveal who is a bot.
 - Bots do not ask another question immediately after someone else asks, become a third voice repeating the same
   accusation or defense in a phase (anti-echo), or repeat a sentence just heard in the room.
 - Bots do not wait for humans to speak: one opens discussion. If the room is silent (no chat for ≥ max(15 seconds,
