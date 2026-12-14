@@ -199,6 +199,14 @@
   </div>
 </main>
 
+<!-- Berkas meja (Panduan, Role, Updates, Riset): terbuka sendiri sekali sesudah login pertama. Di-@defer agar bundle
+     awal tetap di bawah 500 kB. -->
+@defer (when berkasTerbuka()) {
+  @if (berkasTerbuka()) {
+    <app-case-file (closed)="tutupBerkas()" />
+  }
+}
+
 <!-- Lembar Pengaturan di-@defer agar bundle awal tetap di bawah 500 kB. -->
 @defer (when lembar; prefetch on idle) {
   @if (lembar) {

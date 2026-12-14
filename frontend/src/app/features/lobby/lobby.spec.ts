@@ -39,7 +39,7 @@ describe('Lobby', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders the binder room page and opens rules in a dismissible case file', () => {
+  it('renders the binder room page and opens the table file in a dismissible pop-up', () => {
     expect(fixture.nativeElement.querySelector('.room-binder')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.room-code-block')).toBeNull();
 
@@ -47,8 +47,8 @@ describe('Lobby', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
 
-    // Panduan yang sama dengan Main: lima halaman, dan tabel komposisi menandai kapasitas meja ini.
-    expect(fixture.nativeElement.querySelectorAll('[role="tab"]').length).toBe(5);
+    // Berkas yang sama dengan Main: empat tab, dan tabel komposisi menandai kapasitas meja ini.
+    expect(fixture.nativeElement.querySelectorAll('[role="tab"]').length).toBe(4);
     fixture.nativeElement.querySelector('#case-file-tab-roles').click();
     fixture.detectChanges();
     expect(
@@ -57,7 +57,7 @@ describe('Lobby', () => {
 
     vi.useFakeTimers();
     try {
-      fixture.nativeElement.querySelector('[aria-label="Tutup panduan"]').click();
+      fixture.nativeElement.querySelector('[aria-label="Tutup berkas"]').click();
       vi.advanceTimersByTime(200);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
@@ -66,7 +66,7 @@ describe('Lobby', () => {
     }
   });
 
-  it('opens the guide at the Role page from the bookmarks and clears the "Updates" dot once read', () => {
+  it('opens the file at the tab of the bookmark pressed and clears the "Updates" dot once read', () => {
     fixture.detectChanges();
     const tabs = () =>
       Array.from(fixture.nativeElement.querySelectorAll('.binder-tab') as NodeListOf<HTMLElement>);
@@ -77,22 +77,40 @@ describe('Lobby', () => {
       'Riset',
     ]);
 
+    const tabTerpilih = () =>
+      fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id;
+    // Tutup lewat tombol berkas, seperti pemain: animasi tutup 160 ms, lalu lobby melepas berkas.
+    const tutupBerkas = () => {
+      vi.useFakeTimers();
+      try {
+        fixture.nativeElement.querySelector('[aria-label="Tutup berkas"]').click();
+        vi.advanceTimersByTime(200);
+        fixture.detectChanges();
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
     tabs()[1].click();
-    expect(component.helpOpen).toBe(true);
-    expect(component.helpTab).toBe('roles');
-    component.closeHelp();
     fixture.detectChanges();
+    expect(component.helpOpen).toBe(true);
+    expect(tabTerpilih()).toBe('case-file-tab-roles');
+    tutupBerkas();
 
     expect(fixture.nativeElement.querySelector('.binder-tab__dot')).not.toBeNull();
     tabs()[2].click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-hub-sheet #hub-sheet-baru')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.binder-tab__dot')).toBeNull();
+    expect(tabTerpilih()).toBe('case-file-tab-updates');
     expect(localStorage.getItem('shadow_heist_notes_seen')).toBeTruthy();
 
-    (fixture.nativeElement.querySelector('.hub-sheet__close') as HTMLButtonElement).click();
+    // Pindah ke Riset di pop-up yang sama, tanpa menutupnya dulu.
+    fixture.nativeElement.querySelector('#case-file-tab-riset').click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-hub-sheet')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#case-file-panel-riset')).not.toBeNull();
+
+    tutupBerkas();
+    expect(fixture.nativeElement.querySelector('app-case-file')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.binder-tab__dot')).toBeNull();
   });
 
   // Main lagi: room yang selesai kembali ke lobby; anggota yang masih di layar hasil ditandai.

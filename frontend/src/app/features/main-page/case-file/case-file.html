@@ -1,6 +1,7 @@
-<!-- CASE FILE: panduan lengkap di lembar berkas sobek. Tab indeks kertas di atas, isi per halaman di tengah,
-     dan kaki berkas (Sebelumnya / titik halaman / Berikutnya) untuk membaca berurutan. Gaya cangkang di
-     case-file.css, isi tiap halaman di case-file-panels.css. -->
+<!-- CASE FILE (berkas meja): lembar berkas sobek dengan empat tab indeks kertas (Panduan, Role, Updates, Riset).
+     Tab Panduan punya deretan halaman dan kaki berkas (Sebelumnya / titik halaman / Berikutnya) untuk membaca
+     berurutan. Gaya cangkang di case-file.css, isi halaman di case-file-panels.css, Updates/Riset di
+     case-file-notes. -->
 <div
   class="case-file-overlay"
   animate.enter="case-file-enter"
@@ -19,21 +20,21 @@
   >
     <header class="case-file-dialog__header">
       <div>
-        <p class="case-label">Case file · Cara bermain</p>
-        <h2 id="case-file-title">Panduan meja</h2>
+        <p class="case-label">Case file · Silent Terror</p>
+        <h2 id="case-file-title">Berkas meja</h2>
       </div>
       <button
         #caseFileClose
         class="case-file-close"
         type="button"
-        aria-label="Tutup panduan"
+        aria-label="Tutup berkas"
         (click)="close()"
       >
         <span aria-hidden="true">Tutup</span><b aria-hidden="true">×</b>
       </button>
     </header>
 
-    <div class="case-file-tabs" role="tablist" aria-label="Isi panduan">
+    <div class="case-file-tabs" role="tablist" aria-label="Isi berkas">
       @for (tab of caseFileTabs; track tab.id; let index = $index) {
         <button
           class="case-file-tab"
@@ -49,145 +50,263 @@
         >
           <small aria-hidden="true">0{{ index + 1 }}</small
           >{{ tab.label }}
+          @if (tab.id === 'updates' && adaCatatanBaru) {
+            <span class="case-file-tab__dot"><span class="sr-only">, belum dibaca</span></span>
+          }
         </button>
       }
     </div>
 
     <div class="case-file-sheet">
+      @if (activeCaseTab === 'panduan') {
+        <nav class="case-file-pages" aria-label="Halaman panduan">
+          @for (item of halamanPanduan; track item.id; let index = $index) {
+            <button
+              class="case-file-page"
+              type="button"
+              [attr.aria-current]="halaman === item.id ? 'page' : null"
+              (click)="pilihHalaman(item.id)"
+            >
+              <small aria-hidden="true">{{ index + 1 }}</small
+              >{{ item.label }}
+            </button>
+          }
+        </nav>
+      }
       <div #caseFileBody class="case-file-dialog__body">
         @switch (activeCaseTab) {
-          @case ('start') {
-            <section
-              id="case-file-panel-start"
-              class="case-file-panel"
-              role="tabpanel"
-              tabindex="0"
-              aria-labelledby="case-file-tab-start"
-            >
-              <p class="case-file-intro">
-                Silent Terror adalah permainan deduksi sosial: warga mencari Hitman yang bersembunyi
-                di antara mereka, sementara Hitman berusaha tidak ketahuan.
-              </p>
+          @case ('panduan') {
+            @switch (halaman) {
+              @case ('start') {
+                <section
+                  id="case-file-panel-panduan"
+                  class="case-file-panel"
+                  role="tabpanel"
+                  tabindex="0"
+                  aria-labelledby="case-file-tab-panduan"
+                >
+                  <p class="case-file-intro">
+                    Silent Terror adalah permainan deduksi sosial: warga mencari Hitman yang
+                    bersembunyi di antara mereka, sementara Hitman berusaha tidak ketahuan.
+                  </p>
 
-              <div class="team-strip">
-                <article class="team-card team-card--town">
-                  <span class="team-card__label">Tim Warga</span>
-                  <b>Spy · Stalker · Civilian</b>
-                  <p>Temukan dan eksekusi semua Hitman lewat diskusi dan Tribunal.</p>
-                </article>
-                <span class="team-strip__vs" aria-hidden="true">vs</span>
-                <article class="team-card team-card--syndicate">
-                  <span class="team-card__label">Syndicate</span>
-                  <b>Hitman</b>
-                  <p>Berbaur, sandera warga di malam hari, dan kuasai meja.</p>
-                </article>
-              </div>
+                  <div class="team-strip">
+                    <article class="team-card team-card--town">
+                      <span class="team-card__label">Tim Warga</span>
+                      <b>Spy · Stalker · Civilian</b>
+                      <p>Temukan dan eksekusi semua Hitman lewat diskusi dan Tribunal.</p>
+                    </article>
+                    <span class="team-strip__vs" aria-hidden="true">vs</span>
+                    <article class="team-card team-card--syndicate">
+                      <span class="team-card__label">Syndicate</span>
+                      <b>Hitman</b>
+                      <p>Berbaur, sandera warga di malam hari, dan kuasai meja.</p>
+                    </article>
+                  </div>
 
-              <ol class="start-steps">
-                <li>
-                  <b>Buka meja</b>
-                  <p>
-                    Host membuat ruangan lalu membagikan kodenya. Satu meja berisi 4–10 peserta;
-                    host boleh menambah sampai 5 bot untuk mengisi kursi kosong.
-                  </p>
-                </li>
-                <li>
-                  <b>Pilih skin</b>
-                  <p>
-                    Atur tampilanmu di lemari selama masih di room. Pilihan terkunci saat permainan
-                    mulai.
-                  </p>
-                </li>
-                <li>
-                  <b>Baca kartumu</b>
-                  <p>
-                    Role dibagikan acak dan rahasia. Buka kartumu di layar persiapan lalu tekan
-                    <em>Siap</em>; begitu semua pemain siap, permainan mulai dalam 3 detik.
-                  </p>
-                </li>
-                <li>
-                  <b>Mainkan rondenya</b>
-                  <p>
-                    Siang → Tribunal → Malam, berulang tanpa batas ronde sampai salah satu tim
-                    menang.
-                  </p>
-                </li>
-                <li>
-                  <b>Lihat hasilnya</b>
-                  <p>
-                    Saat permainan selesai, role semua pemain dibuka dan kamu bisa mengisi survei.
-                  </p>
-                </li>
-              </ol>
-
-              <p class="case-file-note">
-                Semua orang tahu jumlah tiap role, tetapi tidak ada yang tahu siapa pemegangnya.
-              </p>
-            </section>
-          }
-          @case ('phases') {
-            <section
-              id="case-file-panel-phases"
-              class="case-file-panel"
-              role="tabpanel"
-              tabindex="0"
-              aria-labelledby="case-file-tab-phases"
-            >
-              <p class="case-file-intro">Setiap ronde bergerak dalam urutan yang sama.</p>
-              <ol class="phase-list">
-                <li class="phase-card phase-card--day">
-                  <span class="phase-card__icon" aria-hidden="true">☀</span>
-                  <span class="phase-card__number">01</span>
-                  <b>Siang</b>
-                  <p class="phase-card__lead">Diskusi terbuka di chat.</p>
-                  <ul>
-                    <li>Bagikan alibi, tanya, dan tuduh siapa yang mencurigakan.</li>
-                    <li>Hitman bisa memakai Gag Order untuk membungkam satu pemain.</li>
-                    <li>Bila semua pemain manusia setuju, diskusi boleh dilewati.</li>
-                  </ul>
-                </li>
-                <li class="phase-card phase-card--tribunal">
-                  <span class="phase-card__icon" aria-hidden="true">⚖</span>
-                  <span class="phase-card__number">02</span>
-                  <b>Tribunal</b>
-                  <span class="phase-card__badge">Mulai ronde 2</span>
-                  <p class="phase-card__lead">Pilih tersangka untuk dieksekusi.</p>
-                  <ul>
+                  <ol class="start-steps">
                     <li>
-                      Eksekusi butuh <strong>minimal 2 suara</strong> untuk satu tersangka teratas.
+                      <b>Buka meja</b>
+                      <p>
+                        Host membuat ruangan lalu membagikan kodenya. Satu meja berisi 4–10 peserta;
+                        host boleh menambah sampai 5 bot untuk mengisi kursi kosong.
+                      </p>
                     </li>
-                    <li>Tersangka dengan 1 suara saja dianggap <strong>Skip</strong>.</li>
-                    <li>Belum yakin? Pilih Vote Skip. Bila Skip terbanyak, tidak ada eksekusi.</li>
                     <li>
-                      Suara seri mendapat satu kali tambahan waktu; masih seri berarti tanpa
-                      eksekusi.
+                      <b>Pilih skin</b>
+                      <p>
+                        Atur tampilanmu di lemari selama masih di room. Pilihan terkunci saat
+                        permainan mulai.
+                      </p>
                     </li>
-                    <li>Vote boleh dibatalkan dan diganti sampai waktu habis.</li>
-                  </ul>
-                </li>
-                <li class="phase-card phase-card--night">
-                  <span class="phase-card__icon" aria-hidden="true">☾</span>
-                  <span class="phase-card__number">03</span>
-                  <b>Malam</b>
-                  <p class="phase-card__lead">Aksi rahasia; chat umum terkunci.</p>
-                  <ul>
-                    <li>Hitman memilih sandera, Spy menjaga, Stalker mengintip.</li>
-                    <li>Jaga diproses lebih dulu, jadi pemain yang dijaga lolos dari sandera.</li>
-                    <li>Hasilnya diumumkan saat tirai pagi terbuka.</li>
-                  </ul>
-                </li>
-              </ol>
-              <p class="phase-loop">
-                <span aria-hidden="true">↻</span> Lalu kembali ke Siang ronde berikutnya.
-              </p>
-              <aside class="silence-note">
-                <b>Ronde 1 tanpa Tribunal.</b>
-                <p>
-                  Siang pertama langsung berlanjut ke Malam karena belum ada kejadian untuk dibahas.
-                  Durasi setiap fase mengikuti jumlah peserta.
-                </p>
-              </aside>
-            </section>
+                    <li>
+                      <b>Baca kartumu</b>
+                      <p>
+                        Role dibagikan acak dan rahasia. Buka kartumu di layar persiapan lalu tekan
+                        <em>Siap</em>; begitu semua pemain siap, permainan mulai dalam 3 detik.
+                      </p>
+                    </li>
+                    <li>
+                      <b>Mainkan rondenya</b>
+                      <p>
+                        Siang → Tribunal → Malam, berulang tanpa batas ronde sampai salah satu tim
+                        menang.
+                      </p>
+                    </li>
+                    <li>
+                      <b>Lihat hasilnya</b>
+                      <p>
+                        Saat permainan selesai, role semua pemain dibuka dan kamu bisa mengisi
+                        survei.
+                      </p>
+                    </li>
+                  </ol>
+
+                  <p class="case-file-note">
+                    Semua orang tahu jumlah tiap role, tetapi tidak ada yang tahu siapa pemegangnya.
+                  </p>
+                </section>
+              }
+              @case ('phases') {
+                <section
+                  id="case-file-panel-panduan"
+                  class="case-file-panel"
+                  role="tabpanel"
+                  tabindex="0"
+                  aria-labelledby="case-file-tab-panduan"
+                >
+                  <p class="case-file-intro">Setiap ronde bergerak dalam urutan yang sama.</p>
+                  <ol class="phase-list">
+                    <li class="phase-card phase-card--day">
+                      <span class="phase-card__icon" aria-hidden="true">☀</span>
+                      <span class="phase-card__number">01</span>
+                      <b>Siang</b>
+                      <p class="phase-card__lead">Diskusi terbuka di chat.</p>
+                      <ul>
+                        <li>Bagikan alibi, tanya, dan tuduh siapa yang mencurigakan.</li>
+                        <li>Hitman bisa memakai Gag Order untuk membungkam satu pemain.</li>
+                        <li>Bila semua pemain manusia setuju, diskusi boleh dilewati.</li>
+                      </ul>
+                    </li>
+                    <li class="phase-card phase-card--tribunal">
+                      <span class="phase-card__icon" aria-hidden="true">⚖</span>
+                      <span class="phase-card__number">02</span>
+                      <b>Tribunal</b>
+                      <span class="phase-card__badge">Mulai ronde 2</span>
+                      <p class="phase-card__lead">Pilih tersangka untuk dieksekusi.</p>
+                      <ul>
+                        <li>
+                          Eksekusi butuh <strong>minimal 2 suara</strong> untuk satu tersangka
+                          teratas.
+                        </li>
+                        <li>Tersangka dengan 1 suara saja dianggap <strong>Skip</strong>.</li>
+                        <li>
+                          Belum yakin? Pilih Vote Skip. Bila Skip terbanyak, tidak ada eksekusi.
+                        </li>
+                        <li>
+                          Suara seri mendapat satu kali tambahan waktu; masih seri berarti tanpa
+                          eksekusi.
+                        </li>
+                        <li>Vote boleh dibatalkan dan diganti sampai waktu habis.</li>
+                      </ul>
+                    </li>
+                    <li class="phase-card phase-card--night">
+                      <span class="phase-card__icon" aria-hidden="true">☾</span>
+                      <span class="phase-card__number">03</span>
+                      <b>Malam</b>
+                      <p class="phase-card__lead">Aksi rahasia; chat umum terkunci.</p>
+                      <ul>
+                        <li>Hitman memilih sandera, Spy menjaga, Stalker mengintip.</li>
+                        <li>
+                          Jaga diproses lebih dulu, jadi pemain yang dijaga lolos dari sandera.
+                        </li>
+                        <li>Hasilnya diumumkan saat tirai pagi terbuka.</li>
+                      </ul>
+                    </li>
+                  </ol>
+                  <p class="phase-loop">
+                    <span aria-hidden="true">↻</span> Lalu kembali ke Siang ronde berikutnya.
+                  </p>
+                  <aside class="silence-note">
+                    <b>Ronde 1 tanpa Tribunal.</b>
+                    <p>
+                      Siang pertama langsung berlanjut ke Malam karena belum ada kejadian untuk
+                      dibahas. Durasi setiap fase mengikuti jumlah peserta.
+                    </p>
+                  </aside>
+                </section>
+              }
+              @case ('status') {
+                <section
+                  id="case-file-panel-panduan"
+                  class="case-file-panel"
+                  role="tabpanel"
+                  tabindex="0"
+                  aria-labelledby="case-file-tab-panduan"
+                >
+                  <p class="case-file-intro">Tidak semua yang diam sudah tersingkir.</p>
+                  <div class="status-grid">
+                    <article class="status-card status-card--hostage">
+                      <span class="status-stamp">Disandera</span>
+                      <p>
+                        Diculik Syndicate di malam hari. Tetap hidup, tetapi kehilangan chat, vote,
+                        dan skill malam sampai permainan selesai. Diumumkan setiap pagi.
+                      </p>
+                      <small>Tidak dihitung sebagai suara bebas.</small>
+                    </article>
+                    <article class="status-card status-card--gag">
+                      <span class="status-stamp">Gag</span>
+                      <p>
+                        Dibungkam Gag Order. Chat umum terkunci sampai siang berikutnya, termasuk
+                        Tribunal ronde itu.
+                      </p>
+                      <small>Vote dan skill malam tetap bisa dipakai.</small>
+                    </article>
+                    <article class="status-card status-card--executed">
+                      <span class="status-stamp">Dieksekusi</span>
+                      <p>
+                        Tersingkir lewat Tribunal dan menjadi penonton: tidak bisa chat, vote, atau
+                        beraksi.
+                      </p>
+                      <small>Penonton bisa melihat role semua pemain.</small>
+                    </article>
+                    <article class="status-card status-card--left">
+                      <span class="status-stamp">Keluar</span>
+                      <p>
+                        Meninggalkan pertandingan dihitung seperti dieksekusi. Kamu tidak bisa
+                        kembali ke pertandingan itu.
+                      </p>
+                      <small>Vote dan aksi malammu dihapus.</small>
+                    </article>
+                  </div>
+                  <aside class="silence-note">
+                    <b>Diam bukan bukti.</b>
+                    <p>
+                      Sandera yang gagal, target Jaga, dan target Intip tidak pernah diumumkan.
+                      Menang atau kalah tetap mengikuti timmu, walau kamu sudah tersingkir.
+                    </p>
+                  </aside>
+                </section>
+              }
+              @case ('win') {
+                <section
+                  id="case-file-panel-panduan"
+                  class="case-file-panel case-file-panel--verdict"
+                  role="tabpanel"
+                  tabindex="0"
+                  aria-labelledby="case-file-tab-panduan"
+                >
+                  <p class="case-file-intro">
+                    Jaga siapa yang masih punya suara, bukan hanya siapa yang masih hidup.
+                  </p>
+                  <div class="verdict-grid">
+                    <article class="verdict-card verdict-card--citizens">
+                      <span class="verdict-stamp">Warga menang</span>
+                      <h3>Semua Hitman dieksekusi.</h3>
+                      <p>
+                        Baca alibi, lindungi warga, dan gunakan Tribunal sebelum Syndicate menguasai
+                        meja. Hitman yang keluar dari permainan juga dihitung tersingkir.
+                      </p>
+                    </article>
+                    <article class="verdict-card verdict-card--syndicate">
+                      <span class="verdict-stamp">Syndicate menang</span>
+                      <h3>Hitman menyamai atau melampaui warga yang masih bebas bersuara.</h3>
+                      <p>
+                        Warga yang dieksekusi dan sandera tidak dihitung. Warga yang terkena Gag
+                        tetap dihitung.
+                      </p>
+                    </article>
+                  </div>
+                  <aside class="silence-note">
+                    <b>Contoh 6 pemain.</b>
+                    <p>
+                      1 Hitman hidup, 3 warga disandera, 2 warga bebas: permainan lanjut. Satu
+                      sandera lagi membuat 1 lawan 1, dan Syndicate menang.
+                    </p>
+                  </aside>
+                </section>
+              }
+            }
           }
           @case ('roles') {
             <section
@@ -338,133 +457,67 @@
               </div>
             </section>
           }
-          @case ('status') {
+          @case ('updates') {
             <section
-              id="case-file-panel-status"
+              id="case-file-panel-updates"
               class="case-file-panel"
               role="tabpanel"
               tabindex="0"
-              aria-labelledby="case-file-tab-status"
+              aria-labelledby="case-file-tab-updates"
             >
-              <p class="case-file-intro">Tidak semua yang diam sudah tersingkir.</p>
-              <div class="status-grid">
-                <article class="status-card status-card--hostage">
-                  <span class="status-stamp">Disandera</span>
-                  <p>
-                    Diculik Syndicate di malam hari. Tetap hidup, tetapi kehilangan chat, vote, dan
-                    skill malam sampai permainan selesai. Diumumkan setiap pagi.
-                  </p>
-                  <small>Tidak dihitung sebagai suara bebas.</small>
-                </article>
-                <article class="status-card status-card--gag">
-                  <span class="status-stamp">Gag</span>
-                  <p>
-                    Dibungkam Gag Order. Chat umum terkunci sampai siang berikutnya, termasuk
-                    Tribunal ronde itu.
-                  </p>
-                  <small>Vote dan skill malam tetap bisa dipakai.</small>
-                </article>
-                <article class="status-card status-card--executed">
-                  <span class="status-stamp">Dieksekusi</span>
-                  <p>
-                    Tersingkir lewat Tribunal dan menjadi penonton: tidak bisa chat, vote, atau
-                    beraksi.
-                  </p>
-                  <small>Penonton bisa melihat role semua pemain.</small>
-                </article>
-                <article class="status-card status-card--left">
-                  <span class="status-stamp">Keluar</span>
-                  <p>
-                    Meninggalkan pertandingan dihitung seperti dieksekusi. Kamu tidak bisa kembali
-                    ke pertandingan itu.
-                  </p>
-                  <small>Vote dan aksi malammu dihapus.</small>
-                </article>
-              </div>
-              <aside class="silence-note">
-                <b>Diam bukan bukti.</b>
-                <p>
-                  Sandera yang gagal, target Jaga, dan target Intip tidak pernah diumumkan. Menang
-                  atau kalah tetap mengikuti timmu, walau kamu sudah tersingkir.
-                </p>
-              </aside>
+              <app-case-file-notes jenis="updates" />
             </section>
           }
-          @case ('win') {
+          @case ('riset') {
             <section
-              id="case-file-panel-win"
-              class="case-file-panel case-file-panel--verdict"
+              id="case-file-panel-riset"
+              class="case-file-panel"
               role="tabpanel"
               tabindex="0"
-              aria-labelledby="case-file-tab-win"
+              aria-labelledby="case-file-tab-riset"
             >
-              <p class="case-file-intro">
-                Jaga siapa yang masih punya suara, bukan hanya siapa yang masih hidup.
-              </p>
-              <div class="verdict-grid">
-                <article class="verdict-card verdict-card--citizens">
-                  <span class="verdict-stamp">Warga menang</span>
-                  <h3>Semua Hitman dieksekusi.</h3>
-                  <p>
-                    Baca alibi, lindungi warga, dan gunakan Tribunal sebelum Syndicate menguasai
-                    meja. Hitman yang keluar dari permainan juga dihitung tersingkir.
-                  </p>
-                </article>
-                <article class="verdict-card verdict-card--syndicate">
-                  <span class="verdict-stamp">Syndicate menang</span>
-                  <h3>Hitman menyamai atau melampaui warga yang masih bebas bersuara.</h3>
-                  <p>
-                    Warga yang dieksekusi dan sandera tidak dihitung. Warga yang terkena Gag tetap
-                    dihitung.
-                  </p>
-                </article>
-              </div>
-              <aside class="silence-note">
-                <b>Contoh 6 pemain.</b>
-                <p>
-                  1 Hitman hidup, 3 warga disandera, 2 warga bebas: permainan lanjut. Satu sandera
-                  lagi membuat 1 lawan 1, dan Syndicate menang.
-                </p>
-              </aside>
+              <app-case-file-notes jenis="riset" />
             </section>
           }
         }
       </div>
     </div>
 
-    <!-- Kaki berkas: membaca panduan berurutan. Titik menunjukkan halaman ke berapa. -->
-    <footer class="case-file-nav">
-      <button
-        class="case-file-nav__step"
-        type="button"
-        [disabled]="indeksTab === 0"
-        (click)="geserTab(-1)"
-      >
-        ← Sebelumnya
-      </button>
-      <span class="case-file-nav__dots" aria-hidden="true">
-        @for (tab of caseFileTabs; track tab.id; let index = $index) {
-          <i [class.is-active]="index === indeksTab"></i>
+    <!-- Kaki berkas (hanya di Panduan): membaca halamannya berurutan. Titik menunjukkan halaman ke berapa. -->
+    @if (activeCaseTab === 'panduan') {
+      <footer class="case-file-nav">
+        <button
+          class="case-file-nav__step"
+          type="button"
+          [disabled]="indeksHalaman === 0"
+          (click)="geserHalaman(-1)"
+        >
+          ← Sebelumnya
+        </button>
+        <span class="case-file-nav__dots" aria-hidden="true">
+          @for (item of halamanPanduan; track item.id; let index = $index) {
+            <i [class.is-active]="index === indeksHalaman"></i>
+          }
+        </span>
+        @if (indeksHalaman < halamanPanduan.length - 1) {
+          <button
+            class="case-file-nav__step case-file-nav__step--next"
+            type="button"
+            (click)="geserHalaman(1)"
+          >
+            {{ halamanPanduan[indeksHalaman + 1].label }} →
+          </button>
+        } @else {
+          <button
+            class="case-file-nav__step case-file-nav__step--next"
+            type="button"
+            (click)="selectCaseTab('roles')"
+          >
+            Lihat role →
+          </button>
         }
-      </span>
-      @if (indeksTab < caseFileTabs.length - 1) {
-        <button
-          class="case-file-nav__step case-file-nav__step--next"
-          type="button"
-          (click)="geserTab(1)"
-        >
-          {{ caseFileTabs[indeksTab + 1].label }} →
-        </button>
-      } @else {
-        <button
-          class="case-file-nav__step case-file-nav__step--next"
-          type="button"
-          (click)="close()"
-        >
-          Siap bermain ✓
-        </button>
-      }
-    </footer>
+      </footer>
+    }
 
     <img
       class="case-file-lens"

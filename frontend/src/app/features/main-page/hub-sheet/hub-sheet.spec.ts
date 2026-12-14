@@ -1,8 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { JenisLembar } from './catatan';
-import { HubSheet } from './hub-sheet';
+import { HubSheet, JenisLembar } from './hub-sheet';
 
 describe('HubSheet', () => {
   let fixture: ComponentFixture<HubSheet>;
@@ -53,16 +52,14 @@ describe('HubSheet', () => {
   });
 
   it('closes from the close button and from a click on the backdrop, not inside the card', () => {
-    const el = buka('riset');
-    expect(el.querySelector('#hub-sheet-riset')).not.toBeNull();
-    expect(el.querySelector('.setelan')).toBeNull();
+    const el = buka('pengaturan');
 
     (el.querySelector('.hub-sheet__card') as HTMLElement).click();
     expect(ditutup).toBe(0);
     (el.querySelector('.hub-sheet__close') as HTMLButtonElement).click();
     expect(ditutup).toBe(1);
 
-    const lagi = buka('baru');
+    const lagi = buka('pengaturan');
     (lagi.querySelector('dialog') as HTMLDialogElement).click();
     expect(ditutup).toBe(1);
   });

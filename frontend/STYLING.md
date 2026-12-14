@@ -51,7 +51,7 @@ budget in `angular.json` (12 kB warning, 16 kB error per file). The `Game` compo
 | `game-end.css` | Finished-match HUD bar (round chip + full-width winner highlight), `.survey` questionnaire, rules modal, `.loading-card` and its error message |
 | `game-result.css` | `.end-stage` end screen on the desk: verdict stamp, every role card (winning side lit, losing side dimmed), and the survey button with its 10-second countdown ring |
 | `game-motion.css` | Animations, responsive rules, `prefers-reduced-motion` |
-| `game-side-actions.css` | Wide screens (>= 1100px, three columns): the action tray as a stacked paper card in the left column under the role card; empty trays are hidden |
+| `game-side-actions.css` | Wide screens (>= 1100px, three columns): the action tray as a stacked paper card in the left column under the role card. On every screen size, an empty tray (no step for you this phase) is hidden |
 
 **Keyframes rule:** Angular prefixes `@keyframes` per component CSS file, but `animation:` references inside
 `@media` blocks are not prefixed. Keyframes used by more than one file, or inside `@media`, must live in the
@@ -95,18 +95,23 @@ tablets (<= 900px, portrait), the binder becomes two stacked sheets of paper (ma
 the profile menu opens Pengaturan; "PLAY WITH 5 BOTS" is a dashed paper ticket under JOIN (secondary to the leather
 buttons). **Room bookmarks** (`lobby-tabs.css`): four index cards (Panduan, Role, Updates, Riset) tucked under the
 right page of the Room binder, muted colors with a page shadow on their left edge; they become a row of chips under
-the sheets on phones. Pengaturan, Updates, and Riset share one native `<dialog>` sheet (`hub-sheet/`, the same cream
-card as the fullscreen invite). Device settings
+the sheets on phones. Each bookmark opens the same case file at its own tab. Pengaturan is a native `<dialog>` sheet
+(`hub-sheet/`, the same cream card as the fullscreen invite). Device settings
 (`core/pengaturan.ts`) are attributes on `<html>`: `data-animasi="kurangi"` cuts every animation and transition in
 `styles.css`, and `data-chat` sets `--chat-skala` for chat text in `game-table.css`.
 
-**Case file (the full game guide)** is its own component, `features/main-page/case-file/`. The Room opens it from the
-Panduan and Role bookmarks (`tabAwal` picks the first page) and passes `peserta` (room capacity) so the role
-composition table marks "Meja ini"; Main no longer loads it, which keeps its styles out of the initial bundle. Five pages (Mulai, Alur
-ronde, Role, Status, Menang) are numbered index tabs colored per section (`data-tab`), read in order with the
-Sebelumnya/Berikutnya footer. Its sheets are 9-slice `register-paper.png` and role cards use `app-role-reveal-card`.
-Shell styles live in `case-file.css`, page content in `case-file-panels.css`, so each stays under the
-`anyComponentStyle` budget.
+**Case file (Berkas meja)** is its own component, `features/main-page/case-file/`: one pop-up with four index tabs,
+Panduan, Role, Updates, and Riset, in the same colors as the Room bookmarks (`data-tab`), so players switch without
+closing it. The Room opens it from the bookmarks (`tabAwal` picks the tab) and passes `peserta` (room capacity) so the
+role composition table marks "Meja ini". Main opens it by itself once per account on this device after the first
+login (`STORAGE.guideShown`), only after the loading screen has faded and the fullscreen invite has been answered
+(`StatusUndanganLayarPenuh`), and loads it with `@defer` so its styles stay out of the initial bundle. Panduan has four
+pages (Mulai, Alur ronde, Status, Menang) picked from a row of page chips or read in order with the
+Sebelumnya/Berikutnya footer; the last page leads to Role. The Updates tab has a red dot until `VERSI_CATATAN`
+(`case-file/catatan.ts`) has been read; bump it whenever the notes change. The pop-up keeps one height across tabs.
+Its sheets are 9-slice `register-paper.png` and role cards use `app-role-reveal-card`. Shell styles live in
+`case-file.css`, page content in `case-file-panels.css`, and the Updates and Riset text in the `case-file-notes`
+component, so each stays under the `anyComponentStyle` budget.
 
 **Initial loading screen:** `#boot-loader` markup is in `src/index.html` (outside `app-root`, so it appears on first
 paint), with styles in `styles.css`. `core/boot-loader.ts` removes it after the first page, fonts, and Main's critical

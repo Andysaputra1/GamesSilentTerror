@@ -5,6 +5,8 @@ import { HttpRequest } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BootLoader } from '../../core/boot-loader';
+import { StatusUndanganLayarPenuh } from '../../core/fullscreen-invite';
 import { MainPage } from './main-page';
 
 // TEST SUITE: kelompok pengujian otomatis, bukan logika yang dijalankan halaman production.
@@ -204,6 +206,40 @@ describe('MainPage', () => {
     fixture.detectChanges();
     expect(component['roleDeckShuffleTimer']).toBeUndefined();
     delete document.documentElement.dataset['animasi'];
+  });
+
+  // BERKAS PERTAMA: sesudah login pertama berkas meja terbuka sendiri, tetapi baru setelah layar loading memudar dan
+  // undangan layar penuh dijawab; sekali per akun di perangkat ini.
+  it('opens the table file once after the first login, after the loading screen and fullscreen invite', async () => {
+    http.expectOne(me).flush({ username: 'andy', display_name: 'Andy', skin_id: 'kiera' });
+    const berkas = (root: HTMLElement = fixture.nativeElement) =>
+      root.querySelector('app-case-file');
+    const tampil = async (f: ComponentFixture<MainPage>) => {
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+    };
+
+    TestBed.inject(BootLoader).done.set(true);
+    await tampil(fixture);
+    expect(berkas()).toBeNull();
+
+    TestBed.inject(StatusUndanganLayarPenuh).selesai.set(true);
+    await tampil(fixture);
+    expect(berkas()?.querySelector('#case-file-tab-panduan')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(localStorage.getItem('shadow_heist_guide_shown:andy')).toBe('1');
+
+    component.tutupBerkas();
+    fixture.detectChanges();
+    expect(berkas()).toBeNull();
+
+    // Kunjungan berikutnya ke Main: tidak terbuka lagi.
+    const lagi = TestBed.createComponent(MainPage);
+    await tampil(lagi);
+    expect(berkas(lagi.nativeElement)).toBeNull();
+    http.match(me);
   });
 
   // SKIN: deck Main memakai satu skin tetap per role, bukan skin akun; skin akun diganti di room.

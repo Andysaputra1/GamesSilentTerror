@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BootLoader } from './boot-loader';
-import { FullscreenInvite } from './fullscreen-invite';
+import { FullscreenInvite, StatusUndanganLayarPenuh } from './fullscreen-invite';
 import { STORAGE } from './storage';
 
 describe('FullscreenInvite', () => {
@@ -53,6 +53,7 @@ describe('FullscreenInvite', () => {
     expect(requestFullscreen).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
     expect(sessionStorage.getItem(STORAGE.fullscreenAsked)).toBe('1');
+    expect(TestBed.inject(StatusUndanganLayarPenuh).selesai()).toBe(true);
   });
 
   it('stays hidden after "Nanti saja", in a new page of the same tab, or without the API', async () => {
@@ -67,5 +68,18 @@ describe('FullscreenInvite', () => {
     sessionStorage.clear();
     enabled = false;
     expect((await render()).nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('lets later pop-ups go right away when no invite is needed', async () => {
+    sessionStorage.setItem(STORAGE.fullscreenAsked, '1');
+    await render(false);
+    // Tanpa undangan, berkas meja di Main tidak perlu menunggu.
+    expect(TestBed.inject(StatusUndanganLayarPenuh).selesai()).toBe(true);
+  });
+
+  it('keeps later pop-ups waiting while the invite is still open', async () => {
+    const fixture = await render();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(TestBed.inject(StatusUndanganLayarPenuh).selesai()).toBe(false);
   });
 });

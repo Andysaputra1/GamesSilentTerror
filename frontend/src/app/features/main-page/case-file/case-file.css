@@ -23,7 +23,8 @@
   display: flex;
   flex-direction: column;
   width: min(100%, 940px);
-  max-height: min(800px, calc(100dvh - clamp(24px, 6vw, 68px)));
+  /* Tinggi tetap: berpindah tab tidak membuat berkas melompat walau isinya pendek (Riset). */
+  height: min(800px, calc(100dvh - clamp(24px, 6vw, 68px)));
   border: 30px solid transparent;
   border-image: url('/assets/auth/register-paper.png') 60 fill / 30px stretch;
   color: var(--cf-ink);
@@ -94,7 +95,8 @@
   outline-offset: 3px;
 }
 
-/* Tab indeks: bendera kertas berwarna yang ditempel di tepi atas lembar; yang aktif naik ke depan. */
+/* Tab indeks: bendera kertas berwarna yang ditempel di tepi atas lembar; yang aktif naik ke depan. Warnanya sama
+   dengan pembatas binder di lobby (Panduan kuning, Role biru, Updates hijau, Riset merah muda). */
 .case-file-tabs {
   position: relative;
   z-index: 2;
@@ -109,6 +111,7 @@
 .case-file-tab {
   --flag: #e8c56d;
 
+  position: relative;
   flex: none;
   min-height: 44px;
   padding: 10px 18px 20px;
@@ -137,20 +140,37 @@
   letter-spacing: 0.1em;
 }
 
-.case-file-tab[data-tab='phases'] {
-  --flag: #cbd59a;
-}
-
 .case-file-tab[data-tab='roles'] {
   --flag: #a9c3d0;
 }
 
-.case-file-tab[data-tab='status'] {
-  --flag: #c9b3d8;
+.case-file-tab[data-tab='updates'] {
+  --flag: #cbd59a;
 }
 
-.case-file-tab[data-tab='win'] {
-  --flag: #e39a7e;
+.case-file-tab[data-tab='riset'] {
+  --flag: #e2b0a6;
+}
+
+/* Titik merah di Updates sampai catatan versi terbaru dibuka (sama dengan pembatas lobby). */
+.case-file-tab__dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #fff4df;
+  border-radius: 999px;
+  background: #b8322a;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .case-file-tab:hover {
@@ -173,8 +193,57 @@
   position: relative;
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   padding: 18px;
+}
+
+/* Halaman di dalam tab Panduan: deretan label kecil di atas isi yang bergulir. */
+.case-file-pages {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px clamp(14px, 2.6vw, 30px) 2px;
+}
+
+.case-file-page {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid rgb(61 36 22 / 0.3);
+  border-radius: 999px;
+  color: var(--cf-label);
+  background: rgb(255 250 238 / 0.55);
+  cursor: pointer;
+  font: 800 12px/1 var(--home-serif);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.case-file-page small {
+  margin-right: 5px;
+  color: rgb(61 36 22 / 0.5);
+  font: 800 10px/1 var(--font-body);
+}
+
+.case-file-page:hover {
+  border-color: rgb(61 36 22 / 0.55);
+}
+
+.case-file-page[aria-current='page'] {
+  border-color: #8f4a24;
+  color: #fff4df;
+  background: #8f4a24;
+}
+
+.case-file-page[aria-current='page'] small {
+  color: rgb(255 244 223 / 0.75);
+}
+
+.case-file-page:focus-visible {
+  outline: 2px solid var(--cf-ink);
+  outline-offset: 2px;
 }
 
 .case-file-dialog__body {
@@ -295,7 +364,7 @@
   }
 
   .case-file-dialog {
-    max-height: calc(100dvh - 20px);
+    height: calc(100dvh - 20px);
     border-width: 18px;
     border-image-width: 18px;
   }
@@ -310,18 +379,42 @@
     font-size: 11px;
   }
 
+  /* Empat tab dan empat halaman Panduan masing-masing muat satu baris: lebar tab dibagi rata, nomor disembunyikan. */
   .case-file-tabs {
+    flex-wrap: nowrap;
     gap: 4px;
     padding: 0 10px;
   }
 
   .case-file-tab {
-    padding: 9px 12px 18px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 9px 4px 18px;
     font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .case-file-tab small,
+  .case-file-page small {
+    display: none;
   }
 
   .case-file-sheet {
     padding: 12px;
+  }
+
+  .case-file-pages {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 2px 2px 0;
+    overflow-x: auto;
+  }
+
+  .case-file-page {
+    flex: none;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 11px;
   }
 
   .case-file-nav {
@@ -345,6 +438,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .case-file-tab,
+  .case-file-page,
   .case-file-nav__step,
   .case-file-nav__dots i {
     transition: none;

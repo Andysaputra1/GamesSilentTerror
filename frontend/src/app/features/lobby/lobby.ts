@@ -21,8 +21,7 @@ import { SessionService } from '../../core/session.service';
 import { forgetRoom, STORAGE } from '../../core/storage';
 import { saveRoomSession } from '../../shared/room-helpers';
 import { CaseFile, CaseFileTab } from '../main-page/case-file/case-file';
-import { HubSheet } from '../main-page/hub-sheet/hub-sheet';
-import { JenisLembar, VERSI_CATATAN } from '../main-page/hub-sheet/catatan';
+import { VERSI_CATATAN } from '../main-page/case-file/catatan';
 
 // Jeda sesudah pilihan skin terakhir sebelum disimpan ke akun (ms).
 const JEDA_SIMPAN_SKIN = 450;
@@ -32,7 +31,7 @@ const KOLOM_LEMARI = 3;
 // DECORATOR: hubungkan Lobby dengan template, CSS, navigasi, dan binding form.
 @Component({
   selector: 'app-lobby',
-  imports: [RouterLink, FormsModule, ProfileMenu, CaseFile, HubSheet],
+  imports: [RouterLink, FormsModule, ProfileMenu, CaseFile],
   templateUrl: './lobby.html',
   styleUrls: [
     './lobby.css',
@@ -54,9 +53,8 @@ export class Lobby implements OnInit, OnDestroy {
   modeCepat = false;
   capacity = 6;
   helpOpen = false;
-  helpTab: CaseFileTab = 'start';
-  // Lembar Updates / Riset yang terbuka; titik merah "Updates" sampai catatan versi ini dibuka.
-  lembar: JenisLembar | null = null;
+  helpTab: CaseFileTab = 'panduan';
+  // Titik merah di pembatas "Updates" sampai catatan versi ini dibuka (di berkas meja).
   adaCatatanBaru = false;
   skinSaving = false;
   skinAnnouncement = '';
@@ -295,36 +293,23 @@ export class Lobby implements OnInit, OnDestroy {
     }
   }
 
-  // Case File adalah overlay agar aturan lengkap tidak mengambil tinggi waiting room. Escape, jebakan fokus,
-  // dan fokus awal ke tombol Tutup diurus CaseFile; di sini hanya membuka dan memulihkan fokus.
-  openHelp(event?: Event, tab: CaseFileTab = 'start'): void {
+  // Berkas meja (Panduan, Role, Updates, Riset) adalah overlay agar isinya tidak mengambil tinggi waiting room. Tab,
+  // Escape, jebakan fokus, dan fokus awal ke tombol Tutup diurus CaseFile; di sini hanya membuka di tab pembatas
+  // yang ditekan dan memulihkan fokus.
+  openHelp(event: Event | undefined, tab: CaseFileTab): void {
     this.helpReturnFocus =
       event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
     this.helpTab = tab;
     this.helpOpen = true;
   }
 
-  // Lembar Updates / Riset dari pembatas berkas. Updates yang dibuka dianggap terbaca untuk versi catatan ini.
-  bukaLembar(jenis: JenisLembar, event: Event): void {
-    this.helpReturnFocus =
-      event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
-    this.lembar = jenis;
-    if (jenis !== 'baru') return;
-    this.adaCatatanBaru = false;
-    try {
-      localStorage.setItem(STORAGE.notesSeen, VERSI_CATATAN);
-    } catch {}
-  }
-
-  tutupLembar(): void {
-    if (!this.lembar) return;
-    this.lembar = null;
-    queueMicrotask(() => this.helpReturnFocus?.focus());
-  }
-
+  // Tab Updates di berkas mencatat versi yang sudah dibaca; titik di pembatas mengikuti catatan itu.
   closeHelp(): void {
     if (!this.helpOpen) return;
     this.helpOpen = false;
+    try {
+      this.adaCatatanBaru = localStorage.getItem(STORAGE.notesSeen) !== VERSI_CATATAN;
+    } catch {}
     queueMicrotask(() => this.helpReturnFocus?.focus());
   }
 

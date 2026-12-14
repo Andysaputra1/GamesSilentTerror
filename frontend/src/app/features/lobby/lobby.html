@@ -309,13 +309,14 @@
           </section>
         </div>
 
-        <!-- Pembatas berkas di tepi kanan binder (HP: deretan chip di bawah kertas). -->
+        <!-- Pembatas berkas di tepi kanan binder (HP: deretan chip di bawah kertas). Keempatnya membuka berkas meja
+             yang sama, langsung di tab masing-masing. -->
         <nav class="binder-tabs" aria-label="Berkas meja">
           <button
             class="binder-tab"
             type="button"
             aria-haspopup="dialog"
-            (click)="openHelp($event)"
+            (click)="openHelp($event, 'panduan')"
           >
             Panduan
           </button>
@@ -331,7 +332,7 @@
             class="binder-tab"
             type="button"
             aria-haspopup="dialog"
-            (click)="bukaLembar('baru', $event)"
+            (click)="openHelp($event, 'updates')"
           >
             Updates
             @if (adaCatatanBaru) {
@@ -342,7 +343,7 @@
             class="binder-tab"
             type="button"
             aria-haspopup="dialog"
-            (click)="bukaLembar('riset', $event)"
+            (click)="openHelp($event, 'riset')"
           >
             Riset
           </button>
@@ -383,16 +384,11 @@
   </div>
 </main>
 
-<!-- Panduan lengkap (pembatas Panduan/Role); baris komposisi meja ini ditandai. -->
+<!-- Berkas meja (Panduan, Role, Updates, Riset); baris komposisi meja ini ditandai. -->
 @if (helpOpen) {
   <app-case-file
     [peserta]="room?.capacity ?? capacity"
     [tabAwal]="helpTab"
     (closed)="closeHelp()"
   />
-}
-
-<!-- Lembar Updates dan Riset dari pembatas berkas. -->
-@if (lembar) {
-  <app-hub-sheet [jenis]="lembar" (closed)="tutupLembar()" />
 }
