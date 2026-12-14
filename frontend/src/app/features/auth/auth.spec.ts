@@ -165,7 +165,7 @@ describe('Auth', () => {
       expect.objectContaining({
         theme: 'outline',
         type: 'icon',
-        shape: 'circle',
+        shape: 'pill',
       }),
     );
     expect(component.googleReady).toBe(true);

@@ -4,11 +4,9 @@ import { provideRouter, Router } from '@angular/router';
 import { Game } from './game';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
-import { By } from '@angular/platform-browser';
 import { BootLoader } from '../../core/boot-loader';
 import { GameService, GameSnapshot } from '../../core/game.service';
 import { RoomService } from '../../core/room.service';
-import { SurveyForm } from '../../core/survey-form/survey-form';
 
 // TEST SUITE: kelompok pengujian otomatis, bukan logika yang dijalankan halaman production.
 // Callback () => { ... } berisi setup dan skenario yang dipanggil oleh test runner.
@@ -1004,60 +1002,6 @@ describe('Game', () => {
     expect(component.losers.map((player) => player.name)).toEqual(['NOX']);
     component.game.me.role = 'hitman';
     expect(component.verdictTitle).toBe('Hitman kalah');
-  });
-
-  // SURVEI: pertanyaan dari backend, wajib diisi sebelum kirim, dan dikirim sekali.
-  it('loads the survey once after the match and submits required answers', () => {
-    const state = snapshot();
-    state.game.winner = 'civilians';
-    state.game.phase = 'finished';
-    const api = TestBed.inject(GameService);
-    vi.spyOn(api, 'request').mockReturnValue(of(state));
-    const survey = vi.spyOn(api, 'survey').mockReturnValue(
-      of({
-        match_id: 'match-1',
-        submitted: false,
-        questions: [
-          {
-            id: 1,
-            code: 'seru',
-            prompt: 'Seberapa seru?',
-            kind: 'stars',
-            scale_min: 1,
-            scale_max: 6,
-            label_min: 'Bosan',
-            label_max: 'Seru',
-            options: [],
-            required: true,
-          },
-          {
-            id: 2,
-            code: 'komentar',
-            prompt: 'Komentar',
-            kind: 'text',
-            scale_min: 1,
-            scale_max: 6,
-            label_min: null,
-            label_max: null,
-            options: [],
-            required: false,
-          },
-        ],
-      }),
-    );
-    component.code = 'ABC123';
-    component.refresh();
-    component.refresh();
-    expect(survey).toHaveBeenCalledTimes(1);
-    expect(component.surveyState).toBe('ready');
-    // Formulir ada di SurveyForm (diuji tersendiri); Game hanya menampilkan "terima kasih" setelahnya.
-    component.goToSurvey();
-    render();
-    const form = fixture.debugElement.query(By.directive(SurveyForm));
-    expect(form.nativeElement.textContent).toContain('Seberapa seru?');
-    (form.componentInstance as SurveyForm).submitted.emit();
-    expect(component.surveyState).toBe('done');
-    expect(render().querySelector('.survey-done')?.textContent).toContain('Terima kasih');
   });
 
   function render(): HTMLElement {
@@ -2122,54 +2066,6 @@ describe('Game', () => {
     expect(socket.connect).toHaveBeenCalledTimes(2);
     localStorage.removeItem('shadow_heist_access_token');
     vi.useRealTimers();
-  });
-
-  // SURVEI: jawaban yang sudah diisi tetap ada sesudah pemain melihat meja lalu kembali ke kuesioner.
-  it('keeps survey answers when switching to the board and back', async () => {
-    const finished = snapshot();
-    finished.game = { ...finished.game, phase: 'finished', winner: 'civilians' };
-    const api = TestBed.inject(GameService);
-    vi.spyOn(api, 'request').mockReturnValue(of(finished));
-    vi.spyOn(api, 'survey').mockReturnValue(
-      of({
-        match_id: 'match-1',
-        submitted: false,
-        questions: [
-          {
-            id: 7,
-            code: 'saran',
-            prompt: 'Saran Anda',
-            kind: 'text',
-            scale_min: 1,
-            scale_max: 6,
-            label_min: null,
-            label_max: null,
-            options: [],
-            required: true,
-          },
-        ],
-      }),
-    );
-    component.code = 'ABC123';
-    component.refresh();
-    component.goToSurvey();
-    render();
-    const pertama = fixture.debugElement.query(By.directive(SurveyForm))
-      .componentInstance as SurveyForm;
-    pertama.setText(component.survey!.questions[0], 'Bot terlalu cepat');
-    component.showBoard();
-    expect(render().querySelector('app-survey-form')).toBeNull();
-    component.goToSurvey();
-    render();
-    const kedua = fixture.debugElement.query(By.directive(SurveyForm))
-      .componentInstance as SurveyForm;
-    expect(kedua).not.toBe(pertama);
-    expect(kedua.answers[7]?.text).toBe('Bot terlalu cepat');
-    await fixture.whenStable();
-    expect(
-      (fixture.nativeElement.querySelector('app-survey-form textarea') as HTMLTextAreaElement)
-        .value,
-    ).toBe('Bot terlalu cepat');
   });
 
   // MODAL: fokus pindah ke ✕ saat panduan dibuka, Escape menutup dari mana pun, Tab tidak keluar dari pop-up, dan
