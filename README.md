@@ -13,9 +13,6 @@ so you can find them in the application.
 The repository is named `GamesSilentTerror`. The database (`shadow_heist`), containers (`shadow_*`), and parts of
 the code still use the project's former name, Shadow Heist.
 
-This game is part of an undergraduate thesis. The manuscript is available here:
-[Silent Terror thesis manuscript (BINUS OneDrive)](https://binusianorg-my.sharepoint.com/personal/andy_saputra001_binus_ac_id/_layouts/15/guestaccess.aspx?share=IQDKQcDT5f1NSIhXTwwSsCgVAUckMBzh9nTX9KbN52iZ1sE&e=RmW4Ck).
-
 ## Documentation map
 
 | File | Contents | Read when |
