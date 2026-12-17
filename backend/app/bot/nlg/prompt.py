@@ -34,7 +34,7 @@ MAKSUD_AKSI = {
     "bela_orang/belum_ada_bukti_bahaya": "Membela {t}: belum ada bukti kuat dia Hitman, dan ingatkan salah vote bisa membuat warga kalah.",
     "tuduh/hasil_peek": "Buka role-mu sebagai {r}, sampaikan hasilnya ({k}), lalu ajak semua vote {t}.",
     "tuduh/klaim_peek": "Buka role-mu sebagai {r} dan sampaikan hasilnya: {k}.",
-
+    "tuduh/alasan_curiga": "Sampaikan kecurigaan pada {t} sebagai dugaan, bukan kepastian. Alasannya boleh disebut singkat.",
     "tuduh/serang_korban_gag": "Menyampaikan kecurigaan pada {t} karena dari tadi diam. Jangan menyebut Gag atau menebak kenapa dia diam.",
     "tuduh/balik_tuduh": "Membalik tuduhan: tegaskan dirimu bukan Hitman, lalu sampaikan bahwa {t} justru aneh karena menuduhmu tanpa bukti.",
     "tuduh/ajak_pindah": "Suara Tribunal seri. Ajak pemain lain memindahkan suara ke {t}, dengan alasannya bila ada.",
@@ -126,21 +126,21 @@ def pemicu(p, konteks):
                and any(t["pemain"] == sasaran and t["relasi"] == "defend" for t in c.get("target") or [])}
     return baris, {c["pengirim"] for c in dipilih} | set(pemilih) | nama | pembela
 
-# Arahan kata ganti persona, sama untuk chat publik dan chat tim, karena model cenderung meniru kata ganti di chat lain.
+# Arahan kata ganti persona untuk chat tim; chat publik mengikuti gaya percakapan di buat_prompt.
 def arahan_kata_ganti(persona):
     gaya = PERSONA[persona]
     larangan = ", ".join(f'"{k}"' for k in sorted({"aku", "saya", "gw", "kamu", "lu"} - {gaya["aku"], gaya["kamu"]}))
     return f'Kata ganti wajib: sebut dirimu "{gaya["aku"]}" dan lawan bicara "{gaya["kamu"]}" di semua kalimat. Jangan memakai {larangan}, walau chat pemain lain memakainya.'
 
 # Prompt sistem dan pesan pengguna untuk satu rencana. Sengaja tidak menerima role bot: role_diakui adalah isi rencana, bukan role asli.
-# Tidak ada contoh kalimat templat di prompt: model kecil cenderung menyalinnya, sehingga kalimat bot terdengar sama setiap kali.
+# Contoh pendek memberi acuan gaya; isi pesan tetap mengikuti rencana dan diperiksa sebelum dikirim.
 def buat_prompt(p, konteks, persona, alasan_tolak=None):
     role, gaya, jawab = p.get("role_diakui"), PERSONA[persona], p["aksi"] == "jawab"
     aturan_klaim = (f"Rencana ini memang mengaku {role.capitalize()}: sebutkan singkat sesuai maksud, jangan menambah role, aksi malam, atau hasil lain."
                     if role else
                     "Jangan mengaku role apa pun selain 'warga', dan jangan mengaku pernah Peek, Guard, Hostage, atau Gag.")
     aturan = [
-        "Ketik kayak lagi main bareng temen di grup chat: pendek, spontan, gak rapi. Biasanya 3–7 kata, satu kalimat aja. Huruf kecil, singkatan seperlunya (jgn, gatau, keknya, td), tanpa titik di akhir.",
+        f"Ketik kayak lagi main bareng temen di grup chat: pendek, spontan, gak rapi. Biasanya 3–7 kata, satu kalimat aja, maksimal {PANJANG_MAKS} karakter. Huruf kecil, singkatan seperlunya (jgn, gatau, keknya, td), tanpa titik di akhir.",
         f"Gaya bicara: {gaya['deskripsi']}.",
         "Kebanyakan chat polos aja. Kata tambahan (bro, guys, wkwk), CAPSLOCK, atau huruf dipanjangin (jangan di nama) cuma sesekali, maksimal satu per chat, dan jangan dipakai kalau sudah ada di <kalimatmu_sebelumnya>.",
         "Alasan gak wajib disebut. Kalau disebut, singkat aja, gak usah cerita ulang kejadiannya.",

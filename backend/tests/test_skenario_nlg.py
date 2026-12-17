@@ -263,7 +263,7 @@ class PayloadTemplatTests(unittest.TestCase):
         _, pesan_j = prompt_jawab("Nara, kok diam aja?", pendapat={}, tindakan=[], chat_saya=2)
         assert "Aku sudah bicara di ronde ini." in pesan_j and "Tersangkaku" not in pesan_j
         sistem_g, pesan_g = prompt_jawab("Nara, menurut lu siapa?", "gaul", pendapat={}, tindakan=[])
-        assert "Tersangka gw: Citra (gw agak yakin)." in pesan_g and "\"aku\"" in sistem_g
+        assert "Tersangka gw: Citra (gw agak yakin)." in pesan_g and "Bebas pakai aku/kamu" in sistem_g
         sistem_g, _ = prompt_jawab("Nara, kamu role apa?", "gaul")
         assert '"gw orang baik"' in sistem_g
         # Permintaan penjelasan juga mengirim tindakan sebelumnya, bukan tersangka (rencana F17 dan F18 uji model). Tanpa tindakan, data biasa.
@@ -274,16 +274,17 @@ class PayloadTemplatTests(unittest.TestCase):
         _, pesan_j = prompt_jawab("Nara, gimana penjelasanmu?", pendapat={}, tindakan=[])
         assert "Tersangkaku: Citra" in pesan_j and "Di ronde" not in pesan_j
 
-        # Prompt: role_diakui menentukan aturan klaim, kata ganti persona tegas, dan fakta sudah memakai kata ganti persona.
+        # Prompt publik: klaim mengikuti rencana; gaya santai memberi pilihan kata ganti, fakta tetap memakai persona.
         assert "Rencana ini memang mengaku Spy" in buat_prompt(d29, konteks_demo, "santai")[0]
         assert "aku semalam jaga Budi" in buat_prompt(d29, konteks_demo, "santai")[1]
         assert "gw semalam jaga Budi" in buat_prompt(d29, konteks_demo, "gaul")[1]
         assert "Jangan mengaku role apa pun selain 'warga'" in buat_prompt(b07, konteks_demo, "santai")[0]
         sistem_g, pesan_g = buat_prompt(kasus_uji["B34"]["payload"], konteks_demo, "gaul")
-        assert 'sebut dirimu "gw" dan lawan bicara "lu"' in sistem_g and '"aku"' in sistem_g and '"saya"' in sistem_g and "Andi nuduh gw tanpa bukti." in pesan_g
+        assert 'Bebas pakai aku/kamu' in sistem_g and 'jangan "saya"' in sistem_g and "Andi nuduh gw tanpa bukti." in pesan_g
         sistem_k, _ = buat_prompt(b07, konteks_demo, "kalem")
-        assert 'sebut dirimu "saya" dan lawan bicara "kamu"' in sistem_k and '"gw"' in sistem_k and '"aku"' in sistem_k
-        assert "menuduh atau vote" in sistem_k
+        assert 'irit ngomong, tetap ngetik santai' in sistem_k and 'jangan "saya"' in sistem_k
+        assert "Jangan disalin utuh" in sistem_k and "Contoh rasa bahasanya" in sistem_k
+        assert "3–7 kata" in sistem_k and "maksimal 220 karakter" in sistem_k
 
         # gali tersangka tidak lagi memakai maksud pemain diam.
         _, pesan_g = buat_prompt(kasus_uji["B38"]["payload"], konteks_demo, "santai")
