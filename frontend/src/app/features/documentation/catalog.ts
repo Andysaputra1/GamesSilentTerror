@@ -53,17 +53,17 @@ const groups: { title: string; description: string; documents: DocumentCard[] }[
       {
         name: 'diagram-alir-nlu',
         source: 'Training',
-        description: 'Diagram pengolahan dataset, training kedua model, dan penghitungan metrik.',
+        description: 'Alur pelatihan SVM, Naive Bayes dan IndoBERT serta perhitungan metrik.',
       },
       {
         name: 'kode-nlu-intent',
         source: 'Training',
-        description: 'Model intent: pengolahan data dan klasifikasi offend, defend, atau neutral.',
+        description: 'Komparasi SVM, Naive Bayes dan IndoBERT untuk klasifikasi intent chat.',
       },
       {
         name: 'kode-nlu-target',
         source: 'Training',
-        description: 'Model target: pasangan pesan dan pemain, konteks chat, serta relasinya.',
+        description: 'Komparasi SVM dan Naive Bayes untuk target pesan serta hasil uji IndoBERT.',
       },
     ],
   },
