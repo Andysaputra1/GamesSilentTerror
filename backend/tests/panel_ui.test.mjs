@@ -1622,13 +1622,17 @@ test('menu dokumen membuka semua dokumen sistem, AI, dan NLU di tab baru', async
       ['backend', 'Backend'],
       ['backend', 'Backend'],
       ['training', 'Training'],
-      ['training', 'Training'],
+      ['backend', 'Backend'],
     ],
   );
   // Dokumen dikelompokkan per bagian: gambaran sistem, NLU, lalu otak bot Fuzzy.
   assert.deepEqual(
     [...doc.querySelectorAll('#menu-dokumen .doc-section h3')].map((h) => h.textContent),
-    ['1. Gambaran sistem', '2. NLU: bot membaca chat (IndoBERT)', '3. Otak bot: Fuzzy Logic dan NLG'],
+    [
+      '1. Gambaran sistem',
+      '2. NLU: bot membaca chat (IndoBERT)',
+      '3. Otak bot: Fuzzy Logic dan NLG',
+    ],
   );
 });
 

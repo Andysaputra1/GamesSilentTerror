@@ -1,0 +1,88 @@
+{
+  "documents": [
+    {
+      "name": "arsitektur",
+      "title": "Arsitektur Sistem Silent Terror",
+      "sourceSha256": "94b1fced54388a8a111e49cbd971b2d3ce28d623ecd1f36f3fcef425b9c2b774",
+      "sha256": "3d7aaec0a113470d916383fc5dea1dbcadfef544038e37fa7410e241f0c15528"
+    },
+    {
+      "name": "bedah-alur",
+      "title": "Bedah Alur Silent Terror",
+      "sourceSha256": "525fc4878a680d2be075956b7946d906dc930c1d1724a09dd4e4e78be3a35784",
+      "sha256": "90aacbf0b4255af4cba7a9d23edf4e7dec9612494dfecab40bc06a8309c2e5d5"
+    },
+    {
+      "name": "bedah-otak-fuzzy",
+      "title": "Bedah Otak Fuzzy",
+      "sourceSha256": "f8f75d5af1642f39ca7f16084c0c7c18a7dfd0d4c0867c8e3c0d7274df993563",
+      "sha256": "7d8521cb8294de8c81a040c866751731d4e4d9246f34720550903e9cc908b3a1"
+    },
+    {
+      "name": "cara-kerja-bot",
+      "title": "Cara Kerja Bot",
+      "sourceSha256": "b43c054dd5fdff2e455e732aab23e525ece2cf9d0e67ddb1dc65c9f6716aa846",
+      "sha256": "c3b13192a7dc659f3f78d508ef4d269e917d0bfa602d66e85de7ffe3daa262f9"
+    },
+    {
+      "name": "dataset-nlu",
+      "title": "Dataset NLU",
+      "sourceSha256": "b85a0c3269553652b57be4fd14f3a07dfa996b16628ea8069926580c7f5e4a6e",
+      "sha256": "dcd3381fb05f6b0f53b7ac7f7ae1cd458261967ac721608bf6bc367efe540271"
+    },
+    {
+      "name": "diagram-alir-fuzzy",
+      "title": "Diagram Alir Fuzzy",
+      "sourceSha256": "b8419da8d62db218f4be832aa0b93259730360ba340ffac61545ebd7e0b7a1f2",
+      "sha256": "e3d35b40863f16a323eac3d62fd244eba057516624ab14b31f4e6d80548e83e2"
+    },
+    {
+      "name": "diagram-alir-nlu",
+      "title": "Diagram Alir NLU",
+      "sourceSha256": "a91a41dbade08bb87a1ba241154bec9a2241dece21b16e0861e495092eb66b0c",
+      "sha256": "947e454a5e7356c464d34dbbc09d9f8c3fe75ebd080decd44b5af9e00639dd0f"
+    },
+    {
+      "name": "erd",
+      "title": "ERD Silent Terror",
+      "sourceSha256": "a80eae5d1cfb5ffeb14c2cccaa2da5e73e331b0ee05d63a7f9aa920a0e2ac559",
+      "sha256": "4fc66e0384cc4dd1bcee2e47f774b79293594c21eb17c33bc70eb2cc10b47a89"
+    },
+    {
+      "name": "kode-fuzzy",
+      "title": "Kode Fuzzy Logic",
+      "sourceSha256": "1ed6f91fb5b0eacbcf653426a7adf69d5f3b468084f85fcd7ae58d1b1dd99504",
+      "sha256": "d54df62e6e445cac84291b0549a11501c3aa468a993cd9f0ac4588093529c655"
+    },
+    {
+      "name": "kode-nlg",
+      "title": "Kode NLG",
+      "sourceSha256": "e4f38ff0be843b68d6ba3fd5c5eb57bff3a203bdb186b1279f9617ed8fac4efc",
+      "sha256": "94ebeda361c5d25987c4ec23575b0271382a053fec568a4fc8fbd4ed2cd6f165"
+    },
+    {
+      "name": "kode-nlu-intent",
+      "title": "Kode NLU Intent",
+      "sourceSha256": "d70911436b5997acf280a735911af6008371023443ac36d25bdbabd7a2a2367d",
+      "sha256": "a267e31b24e070f2b3abd0ee50d76f38ec55f7cf201d3ce39d4fa34ba45c79ac"
+    },
+    {
+      "name": "kode-nlu-target",
+      "title": "Kode NLU Target",
+      "sourceSha256": "20aeb3672387292403a1cc4689d1b465a2fa4aae3bbf0a9e470b458131990223",
+      "sha256": "d9f9a4ef2690d035606f9be38dc9236a7cd8bdd8a37cf3cee6b73c836c4ca9ba"
+    },
+    {
+      "name": "peta-dokumen",
+      "title": "Peta Dokumen",
+      "sourceSha256": "df2bf77ec18b3884103e5929bcf99f93cbd0c3f158c8b792fe6dd41f9e46994b",
+      "sha256": "4bc63db2358a642190fc4768a68af94caf1afa4faa53730a9706a595f278d9f7"
+    },
+    {
+      "name": "proses-ai",
+      "title": "Proses AI Silent Terror",
+      "sourceSha256": "f5801b94727a7886ce6e051499301cc654d856c7fe66190137594895695938e6",
+      "sha256": "0629d28c4321d8c86e6c7f099bb146f671665644d356e68c46a146c3c218884d"
+    }
+  ]
+}

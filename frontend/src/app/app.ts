@@ -30,12 +30,22 @@ export class App implements OnInit, OnDestroy {
     @Inject(PLATFORM_ID) private readonly platform: object,
   ) {}
 
+  // Pembaca dokumen tetap mandiri meski sesi pemain di tab lain sedang bermain atau berganti akun.
+  get dokumentasiTerbuka(): boolean {
+    const url =
+      this.router.url === '/' && isPlatformBrowser(this.platform)
+        ? window.location.pathname
+        : this.router.url;
+    return /^\/(?:dokumentasi(?:[/?#]|$)|dokuemntais(?:[/?#]|$))/.test(url);
+  }
+
   // Tab lain logout: sesi tab ini ikut dibersihkan. Tab lain login dengan akun lain: setiap request tab ini sudah
   // memakai token baru, padahal room dan layarnya milik akun lama. Room dilupakan, lalu Main dimuat ulang dengan akun
   // baru beserta pesannya.
   // Alur: 1 token dihapus? -> 2.1.1 bersihkan sesi -> 2.1.2 ke /login
   //                        \> 2.2.1 token berganti -> 2.2.2 lupakan room + titip pesan -> 2.2.3 muat ulang /main
   private ikutiSesiTabLain(): void {
+    if (this.dokumentasiTerbuka) return;
     if (!localStorage.getItem(STORAGE.token)) {
       this.session.clearLocalSession();
       void this.router.navigateByUrl('/login', { replaceUrl: true });
@@ -52,6 +62,7 @@ export class App implements OnInit, OnDestroy {
     // Pengaturan perangkat (animasi, ukuran chat) berlaku di semua halaman sejak awal.
     this.pengaturan.terapkan();
     // Layar loading index.html hilang setelah halaman pertama, font, dan gambarnya siap.
+    if (this.dokumentasiTerbuka) document.getElementById('boot-loader')?.remove();
     this.bootLoader.start();
     this.storageMonitor = fromEvent<StorageEvent>(window, 'storage')
       .pipe(
@@ -70,11 +81,16 @@ export class App implements OnInit, OnDestroy {
       fromEvent(document, 'visibilitychange'),
     )
       .pipe(
-        filter(() => !document.hidden && this.router.url.split('?')[0] !== '/game'),
+        filter(
+          () =>
+            !document.hidden &&
+            !this.dokumentasiTerbuka &&
+            this.router.url.split('?')[0] !== '/game',
+        ),
         exhaustMap(() => this.matches.lookup().pipe(catchError(() => of(null)))),
       )
       .subscribe((active) => {
-        if (active) {
+        if (active && !this.dokumentasiTerbuka) {
           this.matches.remember(active);
           void this.router.navigateByUrl('/game', { replaceUrl: true });
         }

@@ -7,5 +7,7 @@
 tmp/**
 communicationfolder/**
 frontend/src/environments/environment.vercel.ts
-# Dokumen hasil build (sumber di communicationfolder); jangan diformat ulang.
+# Dokumen HTML dan salinan frontend yang disinkronkan; jangan diformat ulang.
 backend/public/dokumen/**
+frontend/public/dokumen/**
+frontend/src/app/features/documentation/documents.ts

@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagram Alir NLU</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --fg: #20242a; --muted: #5d6570; --rule: #d9d6cc;
+  --accent: #0b6b6b; --accent-soft: #dcedeb; --code: #eeeadf; --kode: #e7e3d6; --kode-fg: #4c4a3c;
+  --setuju: #d8eedd; --setuju-fg: #1c5a2d; --usul: #fbe9c6; --usul-fg: #71500b;
+  --live: #d6e6f7; --live-fg: #164a7a; --tolak: #f6d9d6; --tolak-fg: #7c2a22;
+  --wc: #5b6b5b; --ws: #1a7f37; --wk: #b42318; --wn: #0b5cad; --wd: #6f42c1; --wf: #0b5cad;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181c; --panel: #1c2228; --fg: #e4e8ec; --muted: #a0aab4; --rule: #333c45;
+    --accent: #5ec4bf; --accent-soft: #173431; --code: #262d34; --kode: #333a40; --kode-fg: #d6d9cf;
+    --setuju: #1f3c29; --setuju-fg: #a9dfb7; --usul: #443414; --usul-fg: #f2d290;
+    --live: #1b3550; --live-fg: #aed2f4; --tolak: #472421; --tolak-fg: #f0b9b3;
+    --wc: #9aa79a; --ws: #7ee2a8; --wk: #ff9b8f; --wn: #8cc4ff; --wd: #c8a8ff; --wf: #8cc4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14181c; --panel: #1c2228; --fg: #e4e8ec; --muted: #a0aab4; --rule: #333c45;
+  --accent: #5ec4bf; --accent-soft: #173431; --code: #262d34; --kode: #333a40; --kode-fg: #d6d9cf;
+  --setuju: #1f3c29; --setuju-fg: #a9dfb7; --usul: #443414; --usul-fg: #f2d290;
+  --live: #1b3550; --live-fg: #aed2f4; --tolak: #472421; --tolak-fg: #f0b9b3;
+  --wc: #9aa79a; --ws: #7ee2a8; --wk: #ff9b8f; --wn: #8cc4ff; --wd: #c8a8ff; --wf: #8cc4ff;
+  color-scheme: dark;
+}
+/* Nama lama yang dipakai komponen khusus tiap dokumen, diarahkan ke token yang sama. */
+:root { --surface: var(--panel); --ink: var(--fg); --line: var(--rule); --code-bg: var(--code);
+        --lo: var(--setuju-fg); --lo-soft: var(--setuju); --mid: var(--usul-fg); --mid-soft: var(--usul);
+        --hi: var(--tolak-fg); --hi-soft: var(--tolak); --note: var(--usul-fg); --note-soft: var(--usul);
+        --mono: ui-monospace, SFMono-Regular, Consolas, monospace; --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-mono: var(--mono); --font-body: var(--body); --font-head: var(--body); --display: var(--body);
+        --jarak-h1: 4.5rem; --jarak-h2: 2.6rem; --jarak-kartu: 1.6rem; --lebar-isi: 980px; --lebar-di: 280px; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-wrap: break-word; }
+main { max-width: var(--lebar-isi); margin: 0 auto; padding: 24px 16px 64px; min-width: 0; }
+p { margin: .6em 0; }
+a { color: var(--accent); }
+code { background: var(--code); padding: .1em .35em; border-radius: 4px; font: .88em var(--mono); overflow-wrap: anywhere; }
+pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: .84rem/1.5 var(--mono); max-width: 100%; }
+pre code { background: none; padding: 0; }
+.tabel { overflow-x: auto; margin: .7em 0 1em; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); font-size: .93rem; }
+th, td { border: 1px solid var(--rule); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--code); font-weight: 600; }
+caption { text-align: left; font-weight: 600; padding: 0 0 6px; }
+ul, ol { padding-left: 1.4em; }
+li { margin: .25em 0; }
+.kecil { color: var(--muted); font-size: .9rem; }
+.kotak { background: var(--panel); border: 1px solid var(--rule); border-left: 5px solid var(--accent); border-radius: 6px; padding: 10px 16px; margin: 1em 0; }
+.kotak.tunda { border-left-color: var(--usul-fg); }
+.b { display: inline-block; padding: .05em .55em; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.b.k { background: var(--kode); color: var(--kode-fg); } .b.s { background: var(--setuju); color: var(--setuju-fg); }
+.b.u { background: var(--usul); color: var(--usul-fg); } .b.l { background: var(--live); color: var(--live-fg); }
+.b.t { background: var(--tolak); color: var(--tolak-fg); }
+/* Tingkatan: Title, Subtitle, Heading 1 (bagian bernomor), Heading 2 (subbagian), kartu (isi berulang) */
+h1 { font-size: 2.4rem; line-height: 1.2; margin: .3em 0 .2em; text-wrap: balance; }
+.subjudul { color: var(--muted); font-size: 1rem; margin: 0 0 1.6em; }
+h2 { display: flex; flex-wrap: nowrap; align-items: center; gap: .6em; font-size: 1.6rem; line-height: 1.25; margin: var(--jarak-h1) 0 1rem;
+     padding: .55em .8em; border-left: 8px solid var(--accent); border-radius: 8px; background: var(--code); scroll-margin-top: 12px; }
+h2 > .tombol-kode, h2 > .panah-lipat { flex: none; }
+h2 .nomor { flex: none; min-width: 1.7em; text-align: center; border-radius: 6px; background: var(--accent); color: var(--panel); }
+h3 { font-size: 1.25rem; line-height: 1.3; margin: var(--jarak-h2) 0 .6rem; padding-bottom: .3em; border-bottom: 2px solid var(--rule);
+     scroll-margin-top: 12px; }
+h4 { font-size: 1.05rem; margin: 1.3em 0 .3em; scroll-margin-top: 12px; }
+h5, h6 { font-size: 1rem; margin: 1.1em 0 .3em; }
+.kartu { margin: var(--jarak-kartu) 0; padding: 2px 18px 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
+         min-width: 0; scroll-margin-top: 12px; }
+.kartu.f1 { border-top: 5px solid var(--live-fg); } .kartu.f2 { border-top: 5px solid var(--setuju-fg); }
+.kartu.rumus { border-top: 5px dashed var(--kode-fg); } .kartu.aksen { border-top: 5px solid var(--accent); }
+.kartu.masuk { border-top: 5px solid var(--muted); } .kartu.keluar { border-top: 5px solid var(--accent); }
+.kartu.proses { border-top: 5px solid var(--usul-fg); }
+.kartu > h3, .kartu > h4, .kartu > .kepala-kartu > h3 { margin: .9em 0 .5em; padding: 0; border: 0; font-size: 1.15rem; }
+.kartu p > strong:first-child, .kartu li > strong:first-child { font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.kepala-kartu { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.letak { font: .78rem var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.lencana-kartu { display: inline-block; margin-right: .35em; padding: .05em .55em; border-radius: 999px; font: 700 .72rem/1.5 var(--body); vertical-align: .15em; }
+.lencana-kartu.f1 { background: var(--live-fg); color: var(--panel); } .lencana-kartu.f2 { background: var(--setuju-fg); color: var(--panel); }
+.lencana-kartu.rumus { background: var(--kode-fg); color: var(--panel); }
+.lencana-kartu.masuk { background: var(--muted); color: var(--panel); } .lencana-kartu.proses { background: var(--usul-fg); color: var(--panel); }
+.lencana-kartu.keluar { background: var(--accent); color: var(--panel); }
+.grid-kartu { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; margin: var(--jarak-kartu) 0; }
+.grid-kartu > .kartu { margin: 0; }
+.ringkasan { margin: 2.2rem 0 0; padding: 10px 18px 8px; background: var(--panel); border: 1px solid var(--rule); border-left: 7px solid var(--accent);
+             border-radius: 8px; }
+.ringkasan-judul { margin: 0 0 .2em; font-weight: 700; color: var(--accent); }
+.ringkasan-judul::before { content: "≡ "; }
+.ringkasan ul { margin: .2em 0 .4em; }
+.sub-kartu { margin: 1.1em 0 .3em; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+/* Pop-up kotak diagram: dari mana, artinya, dipakai untuk */
+#pohon-pop { position: absolute; z-index: 80; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 8px 12px;
+             background: var(--panel); color: var(--fg); border: 1px solid var(--rule); border-left: 4px solid var(--accent);
+             border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); font-size: .86rem; line-height: 1.4; }
+#pohon-pop[hidden] { display: none; }
+#pohon-pop p { margin: .25em 0; }
+#pohon-pop .pop-judul { font-weight: 700; }
+#pohon-pop a, #pohon-pop button.pop-kode { display: inline-block; margin-top: .2em; font-weight: 600; }
+#pohon-pop button.pop-kode { margin-left: .6em; padding: 0 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--panel);
+                             color: var(--accent); font: 600 .8rem/1.6 var(--body); cursor: pointer; }
+[data-p-judul] { cursor: help; }
+svg [data-p-judul]:focus { outline: none; }
+svg [data-p-judul]:hover > :is(rect, polygon, path:first-child), svg [data-p-judul]:focus-visible > :is(rect, polygon, path:first-child) {
+  stroke: var(--accent); stroke-width: 3; }
+.pop-kotak { outline-offset: 2px; }
+.pop-kotak:focus-visible { outline: 2px solid var(--accent); }
+/* Daftar isi kiri */
+.tata { max-width: calc(var(--lebar-isi) + var(--lebar-di) + 64px); margin: 0 auto; }
+#daftar-isi { font-size: .9rem; }
+#daftar-isi ul { list-style: none; margin: 0; padding: 0; }
+#daftar-isi a { display: block; padding: 3px 8px; border-radius: 6px; color: var(--fg); text-decoration: none; }
+#daftar-isi a:hover { background: var(--code); }
+#daftar-isi a.aktif { background: var(--live); color: var(--live-fg); font-weight: 600; }
+#daftar-isi .di-h1 > a { font-weight: 600; margin-top: 4px; }
+#daftar-isi .di-h1 .nomor { display: inline-block; min-width: 1.6em; color: var(--accent); }
+#daftar-isi details > summary { list-style: none; cursor: pointer; padding: 1px 8px 1px 30px; color: var(--muted); font-size: .8rem; }
+#daftar-isi details > summary::-webkit-details-marker { display: none; }
+#daftar-isi details > summary::before { content: "▸ "; } #daftar-isi details[open] > summary::before { content: "▾ "; }
+#daftar-isi details a { padding-left: 30px; color: var(--muted); font-size: .84rem; }
+.di-tombol { font: inherit; font-weight: 600; padding: 6px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel);
+             color: var(--fg); cursor: pointer; }
+@media (min-width: 1100px) {
+  .tata { display: grid; grid-template-columns: var(--lebar-di) minmax(0, 1fr); gap: 32px; }
+  #daftar-isi { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 22px 8px 40px 16px; border-right: 1px solid var(--rule); }
+  .di-tombol { display: none; }
+  main { margin: 0; }
+}
+@media (max-width: 1099px) {
+  #daftar-isi { position: sticky; top: 0; z-index: 40; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  #daftar-isi .di-isi { display: none; max-height: 70vh; overflow-y: auto; margin-top: 8px; }
+  #daftar-isi.buka .di-isi { display: block; }
+}
+/* Panel Kode: tombol, panel, potongan kode, ringkasan alur, mini-alur */
+.tombol-kode { margin-left: auto; padding: 2px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--panel);
+               color: var(--accent); font: 700 .78rem/1.5 var(--body); cursor: pointer; vertical-align: .2em; white-space: nowrap; }
+.tombol-kode::before { content: "</> "; }
+.tombol-kode:hover, .tombol-kode:focus-visible { background: var(--accent); color: var(--panel); outline: none; }
+h3 .tombol-kode, h4 .tombol-kode, .kepala-kartu .tombol-kode { margin-left: .5em; }
+body.panel-buka { overflow: hidden; }
+.panel-kode { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 3vh 16px;
+              background: rgba(0, 0, 0, .5); }
+.panel-kode[hidden] { display: none; }
+.panel-isi { position: relative; display: flex; flex-direction: column; width: min(980px, 100%); max-height: 94vh; background: var(--bg);
+             color: var(--fg); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 12px 48px rgba(0, 0, 0, .35); }
+.panel-tutup { position: absolute; top: 8px; right: 10px; z-index: 1; width: 38px; height: 38px; border: 1px solid var(--rule);
+               border-radius: 8px; background: var(--panel); color: var(--fg); font: 1.4rem/1 var(--body); cursor: pointer; }
+.panel-tutup:focus-visible, .panel-kembali:focus-visible { outline: 2px solid var(--accent); }
+.panel-kembali { align-self: flex-start; margin: 10px 0 0 22px; padding: 2px 10px; border: 1px solid var(--rule); border-radius: 6px;
+                 background: var(--panel); color: var(--accent); font: 600 .82rem/1.6 var(--body); cursor: pointer; }
+.panel-kembali[hidden] { display: none; }
+.panel-badan { overflow: auto; overscroll-behavior: contain; padding: 18px 22px 22px; }
+.pk-judul { display: block; margin: 0 52px .4em 0; padding: 0; border: 0; background: none; font: 700 1.3rem/1.3 var(--body); color: var(--accent); }
+.pk-tujuan { font-size: 1.02rem; }
+.pk-letak code, .pk-file code { overflow-wrap: anywhere; }
+.pk-file { margin: 1em 0 .2em; font-size: .85rem; color: var(--muted); }
+pre.kode-asli { max-height: 380px; overflow: auto; margin: .2em 0 .8em; font-size: .8rem; line-height: 1.55; background: var(--code); }
+pre.kode-asli code { white-space: pre; }
+pre.kode-asli .no { display: inline-block; width: 3.4em; margin-right: .9em; color: var(--muted); text-align: right; user-select: none; }
+.wc { color: var(--wc); font-style: italic; } .ws { color: var(--ws); } .wk { color: var(--wk); font-weight: 600; }
+.wn { color: var(--wn); } .wd { color: var(--wd); } .wf { color: var(--wf); font-weight: 700; }
+.pk-alur, .pk-blok { padding-left: 1.3em; font-size: .92rem; }
+.pk-blok li { margin: .35em 0; }
+.pk-baris { display: inline-block; margin-right: .4em; padding: 0 .4em; border-radius: 4px; background: var(--code);
+            font: .76rem/1.6 var(--mono); white-space: nowrap; }
+.pk-ringkas { margin-top: 1.4em; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--rule);
+              border-left: 6px solid var(--accent); border-radius: 8px; }
+.pk-ringkas ul { margin: .2em 0 .5em; }
+.tahap-badge { display: inline-block; margin-right: .4em; padding: .1em .9em; border-radius: 8px; border: 2px solid;
+               font: 800 1.05rem/1.5 var(--body); letter-spacing: .08em; }
+.tahap-badge.input { background: var(--panel); border-color: var(--muted); color: var(--fg); }
+.tahap-badge.proses { background: var(--usul); border-color: var(--usul-fg); color: var(--usul-fg); }
+.tahap-badge.output { background: var(--panel); border-color: var(--accent); color: var(--accent); }
+.mini-alur { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px;
+             margin-top: .4em; }
+.mk-kolom { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mk-panah { font-size: 1.5rem; color: var(--muted); }
+.mk-kosong { font-size: .8rem; color: var(--muted); text-align: center; }
+.mini-kotak { display: block; padding: 5px 9px; border: 1.5px solid var(--muted); border-radius: 6px; background: var(--panel);
+              color: var(--fg); font-size: .82rem; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.mini-kotak .mk-nama { display: block; font-weight: 600; }
+.mini-kotak .mk-kode { display: block; padding: 0; background: none; font-size: .72rem; opacity: .85; }
+.mini-kotak .mk-letak { display: block; color: var(--muted); font: .7rem/1.4 var(--mono); }
+.mini-kotak.tegas { border-style: dashed; border-color: var(--kode-fg); }
+.mini-kotak.f1 { background: var(--live); border-color: var(--live-fg); color: var(--live-fg); }
+.mini-kotak.f2 { background: var(--setuju); border-color: var(--setuju-fg); color: var(--setuju-fg); }
+.mini-kotak.ambang { background: var(--usul); border-color: var(--usul-fg); color: var(--usul-fg); }
+.mini-kotak.aksi { border-color: var(--accent); color: var(--accent); }
+.mini-kotak.ini { border-width: 3px; box-shadow: 0 0 0 4px var(--code); }
+a.mini-kotak:hover, a.mini-kotak:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Lipat: panah ▸/▾ di setiap judul dan kepala kartu, isi menjorok bertingkat dengan garis tipis */
+.panah-lipat { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.55em; height: 1.55em;
+               margin: 0 .35em 0 0; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel);
+               color: var(--accent); font: 700 .78rem/1 var(--body); cursor: pointer; vertical-align: .12em; }
+.panah-lipat::before { content: "▾"; } .panah-lipat[aria-expanded="false"]::before { content: "▸"; }
+.panah-lipat:hover { border-color: var(--accent); } .panah-lipat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+h2 .panah-lipat { font-size: .9rem; width: 1.7em; height: 1.7em; }
+.lipat, .isi-lipat { min-width: 0; }
+.lipat.l1 > .isi-lipat { margin-left: 10px; padding-left: 16px; border-left: 1px solid var(--rule); }
+.lipat.l2 > .isi-lipat { margin-left: 8px; padding-left: 14px; border-left: 1px dashed var(--rule); }
+.lipat.l3 > .isi-lipat { margin-left: 6px; padding-left: 12px; border-left: 1px dotted var(--rule); }
+.kartu.tertutup { padding-bottom: 4px; }
+.lipat-semua { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.lipat-semua button { padding: 2px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--accent);
+                      font: 600 .78rem/1.6 var(--body); cursor: pointer; }
+.lipat-semua button:hover { border-color: var(--accent); } .lipat-semua button:focus-visible { outline: 2px solid var(--accent); }
+@media (max-width: 1099px) { #daftar-isi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  #daftar-isi .lipat-semua { margin: 0; } #daftar-isi .di-isi { flex-basis: 100%; } }
+@media (max-width: 600px) {
+  .lipat.l1 > .isi-lipat { margin-left: 2px; padding-left: 6px; }
+  .lipat.l2 > .isi-lipat { margin-left: 2px; padding-left: 6px; }
+  .lipat.l3 > .isi-lipat { margin-left: 0; padding-left: 0; border-left: 0; }
+}
+@media print {
+  .isi-lipat { display: block !important; content-visibility: visible !important; height: auto !important; }
+  .panah-lipat, .lipat-semua, #daftar-isi, .tombol-kode { display: none !important; }
+}
+/* Alur kotak: tahap berpanah yang membungkus di layar sempit; tiap kotak punya pop-up dan menaut ke bagiannya */
+.alur-kotak { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: stretch; margin: 1em 0; padding: 0; list-style: none; }
+.alur-kotak > li { display: flex; align-items: center; gap: 6px; margin: 0; flex: 1 1 150px; min-width: 0; }
+.alur-kotak > li + li::before { content: "→"; color: var(--accent); font-weight: 700; }
+.alur-kotak .ak { flex: 1; display: block; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--muted); border-radius: 8px;
+                  background: var(--panel); color: var(--fg); text-decoration: none; }
+.alur-kotak .ak b { display: block; font: 700 .78rem/1.4 var(--mono); color: var(--accent); overflow-wrap: anywhere; }
+.alur-kotak .ak span { display: block; font-size: .82rem; line-height: 1.35; }
+.alur-kotak .ak.f1 { background: var(--live); border-color: var(--live-fg); } .alur-kotak .ak.f1 b { color: var(--live-fg); }
+.alur-kotak .ak.f2 { background: var(--setuju); border-color: var(--setuju-fg); } .alur-kotak .ak.f2 b { color: var(--setuju-fg); }
+.alur-kotak .ak.tegas { border-style: dashed; border-color: var(--kode-fg); }
+.alur-kotak .ak.aksi { border-color: var(--accent); border-width: 2px; }
+.alur-kotak .ak:hover, .alur-kotak .ak:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+pre.alur { background: var(--accent-soft); }
+pre.alur .panah { color: var(--accent); font-weight: 700; } pre.alur .cabang { color: var(--usul-fg); font-weight: 700; }
+pre.alur a { font-weight: 600; text-decoration: none; } pre.alur a:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+  h1 { font-size: 1.9rem; } h2 { flex-wrap: wrap; row-gap: .3em; font-size: 1.3rem; padding: .5em .6em; } h3 { font-size: 1.12rem; }
+  .alur-kotak > li { flex-basis: 100%; } .alur-kotak > li + li::before { content: "↓"; }
+  .kartu { padding: 2px 12px 10px; }
+  .panel-kode { padding: 0; }
+  .panel-isi { width: 100%; height: 100%; max-height: 100vh; border-radius: 0; }
+  .panel-badan { padding: 14px 12px 24px; }
+  .panel-kembali { margin-left: 12px; }
+  .mini-alur { grid-template-columns: minmax(0, 1fr); }
+  .mk-panah { justify-self: center; transform: rotate(90deg); }
+}
+
+.bagan { margin: 1em 0 .6em; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px; }
+.fig-scroll { overflow-x: auto; }
+.bagan svg { display: block; width: 100%; height: auto; min-width: 640px; color: var(--fg); margin: 0 auto; }
+.bagan figcaption { font-size: .92rem; color: var(--muted); margin-top: 10px; }
+.bagan figcaption b { color: var(--fg); }
+.fc-node { fill: var(--panel); stroke: var(--fg); stroke-width: 1.3; }
+.fc-term { fill: var(--code); stroke: var(--fg); stroke-width: 1.3; }
+.fc-sub { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.fc-dec { fill: var(--panel); stroke: var(--fg); stroke-width: 1.3; }
+.fc-line { fill: none; stroke: var(--fg); stroke-width: 1.3; }
+.fc-brk { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.fc-dot { fill: var(--fg); }
+.fc-t { fill: var(--fg); font: 12.5px var(--body); }
+.fc-tb { fill: var(--fg); font: 600 12.5px var(--body); }
+.fc-ts { fill: var(--accent); font: 600 12.5px var(--body); }
+.fc-lbl { fill: var(--muted); font: italic 11.5px var(--body); }
+.fc-ann { fill: var(--muted); font: 11.5px var(--body); }
+.fc-annb { fill: var(--fg); font: 600 12px var(--body); }
+.fc-simpul { cursor: help; }
+.fc-simpul:focus-visible > :first-child { stroke: var(--accent); stroke-width: 3.2; }
+.legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .88rem; color: var(--muted); margin: .6em 0 0; }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda svg { width: 34px; height: 18px; color: var(--fg); flex: none; }
+.grid-aturan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin: 10px 0; }
+.grid-aturan table { min-width: 0; font-size: .84rem; }
+.grid-aturan caption { padding: 8px 8px 4px; font-weight: 400; }
+.grid-aturan th, .grid-aturan td { padding: 4px 8px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rumus { font-family: var(--mono); font-size: .9rem; background: var(--code); padding: 8px 10px; border-radius: 6px; overflow-wrap: anywhere; }
+.kartu.langkah > .kepala-kartu h3 .nomor-langkah { display: inline-block; min-width: 1.7em; margin-right: .3em; padding: 0 .4em; border-radius: 6px;
+  background: var(--accent); color: var(--panel); text-align: center; font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="tata">
+<nav id="daftar-isi" aria-label="Daftar isi">
+<button type="button" class="di-tombol" aria-expanded="false" aria-controls="di-isi">Daftar isi</button>
+<span class="lipat-semua"><button type="button" data-lipat-semua="buka">Buka semua</button><button type="button" data-lipat-semua="tutup">Tutup semua</button></span>
+<div class="di-isi" id="di-isi"></div>
+</nav>
+<main>
+<h1>Diagram Alir NLU</h1>
+
+<div class="kotak"><p><strong>Cara membaca.</strong> Gambar 1–4 adalah pelatihan di notebook, Gambar 5
+pemakaian kedua model di game. Panah ke bawah adalah jalur utama, cabang ke kanan hasil keputusan, dan panah balik di kiri
+perulangan. <b>Arahkan kursor, fokus dengan Tab, atau ketuk kotak</b> untuk melihat dari mana bahannya, artinya, dan dipakai
+untuk apa. Kurung di kanan menyebut sel notebook (Gambar 1–4) atau letak kode game (Gambar 5). Tombol <b>Kode</b> ada di gambar
+yang punya kode game. Di HP, bagan digulir ke samping di dalam kotaknya.</p>
+<div class="legenda" aria-label="Legenda simbol">
+  <span><svg viewBox="0 0 34 18" aria-hidden="true"><rect class="fc-term" x="1" y="2" width="32" height="14" rx="7"/></svg>Mulai / selesai</span>
+  <span><svg viewBox="0 0 34 18" aria-hidden="true"><polygon class="fc-node" points="6,2 33,2 28,16 1,16"/></svg>Masukan / keluaran</span>
+  <span><svg viewBox="0 0 34 18" aria-hidden="true"><rect class="fc-node" x="1" y="2" width="32" height="14" rx="2"/></svg>Proses</span>
+  <span><svg viewBox="0 0 34 18" aria-hidden="true"><polygon class="fc-dec" points="17,1 33,9 17,17 1,9"/></svg>Keputusan</span>
+  <span><svg viewBox="0 0 34 18" aria-hidden="true"><rect class="fc-sub" x="1" y="2" width="32" height="14"/><line class="fc-sub" x1="5" y1="2" x2="5" y2="16"/><line class="fc-sub" x1="29" y1="2" x2="29" y2="16"/></svg>Subproses (dirinci di gambar lain)</span>
+</div></div><h2 id="n1">Alur Model 1 — intent</h2>
+<ol><li>Dataset kalimat <code>dataset_final3.csv</code>: 5.615 baris mentah, 5.611 sesudah membuang duplikat.</li><li>Bagian utama train 3.646, validation 842, test 1.123.</li><li>Train ditambah 100 contoh intent dan 4.877 pesan dari sesi train target: total 8.623.</li><li>Tokenisasi maksimal 128 token → fine-tuning IndoBERT → pilih checkpoint berdasarkan macro-F1 validation.</li><li>Simpan bobot intent → evaluasi test terpisah → muat pada game.</li></ol>
+
+<h2 id="n3"><span class="nomor">2</span> Gambar 3 · Subproses fine-tuning IndoBERT</h2>
+<figure class="bagan"><div class="fig-scroll"><svg viewBox="0 0 879 866" role="group" aria-label="Gambar 3. Subproses fine-tuning IndoBERT" xmlns="http://www.w3.org/2000/svg"><defs><marker id="panah-n3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fc-dot"/></marker></defs><path class="fc-line" d="M228.0,48 L228.0,78" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,126 L228.0,156" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,204 L228.0,234" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,282 L228.0,312" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,360 L228.0,390" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,438 L228.0,468" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,544 L228.0,574" marker-end="url(#panah-n3)"/><text class="fc-lbl" x="234.0" y="559">Ya</text><path class="fc-line" d="M228.0,632 L228.0,662" marker-end="url(#panah-n3)"/><text class="fc-lbl" x="234.0" y="647">Tidak</text><path class="fc-line" d="M228.0,710 L228.0,740" marker-end="url(#panah-n3)"/><path class="fc-line" d="M228.0,788 L228.0,818" marker-end="url(#panah-n3)"/><path class="fc-line" d="M78.0,506.0 L52,506.0 L52,336.0 L78.0,336.0" marker-end="url(#panah-n3)"/><text class="fc-lbl" x="48.0" y="500.0">Tidak</text><path class="fc-line" d="M78.0,603.0 L36,603.0 L36,180.0 L78.0,180.0" marker-end="url(#panah-n3)"/><text class="fc-lbl" x="48.0" y="597.0">Ya</text><g class="fc-simpul" tabindex="0" role="button" aria-label="Mulai fine-tuning IndoBERT" data-p-judul="Mulai fine-tuning IndoBERT" data-p-dari="Gambar 1 (intent) atau Gambar 4 (target)." data-p-arti="Langkah yang sama untuk kedua model." data-p-pakai="Checkpoint terbaik."><rect class="fc-term" x="78.0" y="16" width="300" height="32" rx="16.0"/><text class="fc-t" x="228.0" y="36.5" text-anchor="middle">Mulai fine-tuning IndoBERT</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Tokenisasi teks" data-p-judul="Tokenisasi teks" data-p-dari="Teks chat (intent) atau teks pasangan (target)." data-p-arti="Teks dipotong menjadi token kosakata IndoBERT." data-p-pakai="Masukan model."><rect class="fc-node" x="78.0" y="78" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="98.5" text-anchor="middle">Tokenisasi teks</text><text class="fc-ann" x="228.0" y="114.5" text-anchor="middle">intent: max 128 token; target: max 512</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Ambil learning rate berikutnya" data-p-judul="Ambil learning rate berikutnya" data-p-dari="Daftar kandidat learning rate." data-p-arti="Setiap kandidat dilatih terpisah dari bobot pralatih yang sama." data-p-pakai="Satu run pelatihan."><rect class="fc-node" x="78.0" y="156" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="176.5" text-anchor="middle">Ambil learning rate berikutnya</text><text class="fc-ann" x="228.0" y="192.5" text-anchor="middle">1×10⁻⁵, 2×10⁻⁵, 3×10⁻⁵</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Muat ulang indobert-base-p1 pralatih" data-p-judul="Muat ulang indobert-base-p1 pralatih" data-p-dari="indobenchmark/indobert-base-p1 (Wilie dkk., 2020)." data-p-arti="Model bahasa Indonesia ditambah satu lapisan pengklasifikasi." data-p-pakai="Dilatih per epoch."><rect class="fc-node" x="78.0" y="234" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="254.5" text-anchor="middle">Muat ulang indobert-base-p1 pralatih</text><text class="fc-ann" x="228.0" y="270.5" text-anchor="middle">+ kepala klasifikasi baru, seed 42</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Latih satu epoch: AdamW, batch efektif 16," data-p-judul="Latih satu epoch: AdamW, batch efektif 16," data-p-dari="Data train." data-p-arti="Bobot diperbarui; learning rate naik selama warmup lalu turun linear." data-p-pakai="Evaluasi validation."><rect class="fc-node" x="78.0" y="312" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="332.5" text-anchor="middle">Latih satu epoch: AdamW, batch efektif 16,</text><text class="fc-ann" x="228.0" y="348.5" text-anchor="middle">warmup 10% lalu learning rate turun linear</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Evaluasi validation → macro-F1; simpan checkpoint" data-p-judul="Evaluasi validation → macro-F1; simpan checkpoint" data-p-dari="Model sesudah satu epoch." data-p-arti="Skor validation dicatat dan checkpoint disimpan." data-p-pakai="Early stopping dan pemilihan."><rect class="fc-node" x="78.0" y="390" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="410.5" text-anchor="middle">Evaluasi validation → macro-F1;</text><text class="fc-t" x="228.0" y="426.5" text-anchor="middle">simpan checkpoint</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Tidak naik ≥ 0,001 selama 3 epoch, atau epoch = 12?" data-p-judul="Tidak naik ≥ 0,001 selama 3 epoch, atau epoch = 12?" data-p-dari="Riwayat macro-F1 validation." data-p-arti="Berhenti bila skor tidak lagi naik berarti atau epoch maksimum." data-p-pakai="Kandidat learning rate berikutnya."><polygon class="fc-dec" points="228.0,468 378.0,506.0 228.0,544 78.0,506.0"/><text class="fc-t" x="228.0" y="502.5" text-anchor="middle">Tidak naik ≥ 0,001 selama</text><text class="fc-t" x="228.0" y="518.5" text-anchor="middle">3 epoch, atau epoch = 12?</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Masih ada learning rate?" data-p-judul="Masih ada learning rate?" data-p-dari="Daftar kandidat." data-p-arti="Ulang untuk setiap learning rate." data-p-pakai="Pemilihan checkpoint."><polygon class="fc-dec" points="228.0,574 378.0,603.0 228.0,632 78.0,603.0"/><text class="fc-t" x="228.0" y="607.5" text-anchor="middle">Masih ada learning rate?</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Pilih checkpoint dengan macro-F1 validation tertinggi" data-p-judul="Pilih checkpoint dengan macro-F1 validation tertinggi" data-p-dari="Semua checkpoint semua kandidat." data-p-arti="Satu model terbaik menurut validation." data-p-pakai="Evaluasi test."><rect class="fc-node" x="78.0" y="662" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="682.5" text-anchor="middle">Pilih checkpoint dengan macro-F1</text><text class="fc-t" x="228.0" y="698.5" text-anchor="middle">validation tertinggi</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Evaluasi sekali pada test" data-p-judul="Evaluasi sekali pada test" data-p-dari="Checkpoint terpilih dan data test." data-p-arti="Skor yang dilaporkan." data-p-pakai="Laporan dan model yang disimpan."><rect class="fc-node" x="78.0" y="740" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="760.5" text-anchor="middle">Evaluasi sekali pada test</text><text class="fc-ann" x="228.0" y="776.5" text-anchor="middle">test tidak dipakai memilih</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Kembali ke alur utama" data-p-judul="Kembali ke alur utama" data-p-dari="Model terpilih." data-p-arti="Fine-tuning selesai." data-p-pakai="Gambar 1 atau 4."><rect class="fc-term" x="78.0" y="818" width="300" height="32" rx="16.0"/><text class="fc-t" x="228.0" y="838.5" text-anchor="middle">Kembali ke alur utama</text></g><path class="fc-brk" d="M668,80 H674 V124 H668"/><text class="fc-annb" x="682" y="99.0">Sel 139–142</text><text class="fc-ann" x="682" y="113.0">split, tokenizer (intent)</text><path class="fc-brk" d="M668,158 H674 V630 H668"/><text class="fc-annb" x="682" y="391.0">Sel 145–146</text><text class="fc-ann" x="682" y="405.0">melatih kandidat LR (intent)</text><path class="fc-brk" d="M668,664 H674 V786 H668"/><text class="fc-annb" x="682" y="722.0">Sel 147–150</text><text class="fc-ann" x="682" y="736.0">checkpoint, evaluasi (intent)</text></svg></div><figcaption><b>Gambar 3.</b> Sama untuk intent dan target, berbeda di panjang token dan pembagian batch (intent 8 × 2, target 4 × 4; keduanya batch efektif 16). Panah balik dalam mengulang epoch, panah balik luar mengambil learning rate berikutnya. Gambar ini tanpa tombol Kode: pelatihan hanya ada di notebook, game hanya memuat model jadinya.</figcaption></figure>
+<aside class="ringkasan" aria-label="Ringkasan bagian 2"><p class="ringkasan-judul">Ringkasan bagian 2</p><ul><li>Fine-tuning yang sama dipakai Model 1 dan Model 2.</li><li>Beberapa learning rate dicoba dari bobot pralatih yang sama.</li><li>Early stopping memakai macro-F1 validation; test hanya untuk pelaporan.</li></ul></aside>
+<h2 id="n4">Alur Model 2 — target</h2>
+<ol><li>Dataset utama berisi 775 sesi: train 496, validation 124, test 155.</li><li>Dataset tambahan berisi 500 sesi: 400 ditambahkan ke train, 100 menjadi uji tambahan.</li><li>Satu sesi diubah menjadi pasangan per kandidat pemain, dengan pesan, intent, dan konteks sampai 12 chat.</li><li>Train 5.377 pasangan, validation 745, test 931, uji tambahan 600. Tokenisasi maksimal 512 token.</li><li>Fine-tuning IndoBERT dan pilih checkpoint dari macro-F1 validation → simpan bobot target tersendiri → muat pada game.</li></ol><p>Model 1 membaca maksud umum; Model 2 membaca relasi terhadap setiap kandidat. Keduanya memakai model dasar yang sama, tetapi dataset akhir, bentuk masukan, label, dan bobotnya berbeda.</p>
+
+<h2 id="n5"><span class="nomor">4</span> Gambar 5 · Model dipakai di game</h2>
+<figure class="bagan"><div class="fig-scroll"><svg viewBox="0 0 879 698" role="group" aria-label="Gambar 5. Model dipakai di game" xmlns="http://www.w3.org/2000/svg"><defs><marker id="panah-n5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fc-dot"/></marker></defs><path class="fc-line" d="M228.0,48 L228.0,78" marker-end="url(#panah-n5)"/><path class="fc-line" d="M228.0,126 L228.0,156" marker-end="url(#panah-n5)"/><path class="fc-line" d="M228.0,220 L228.0,250" marker-end="url(#panah-n5)"/><path class="fc-line" d="M228.0,298 L228.0,328" marker-end="url(#panah-n5)"/><path class="fc-line" d="M228.0,376 L228.0,406" marker-end="url(#panah-n5)"/><path class="fc-line" d="M228.0,454 L228.0,484" marker-end="url(#panah-n5)"/><path class="fc-line" d="M228.0,542 L228.0,572" marker-end="url(#panah-n5)"/><text class="fc-lbl" x="234.0" y="557">Tidak</text><path class="fc-line" d="M228.0,620 L228.0,650" marker-end="url(#panah-n5)"/><path class="fc-line" d="M378.0,513.0 L424,513.0" marker-end="url(#panah-n5)"/><text class="fc-lbl" x="384.0" y="507.0">Ya</text><path class="fc-line" d="M634,513.0 L656,513.0 L656,596.0 L378.0,596.0" marker-end="url(#panah-n5)"/><g class="fc-simpul" tabindex="0" role="button" aria-label="Mulai: chat baru di ingatan bot" data-p-judul="Mulai: chat baru di ingatan bot" data-p-dari="Chat yang masuk ingatan bot lewat Ingatan.sinkron_snapshot, belum punya bacaan." data-p-arti="Setiap chat dibaca sekali per bot, berurutan, dengan chat sebelumnya sebagai konteks." data-p-pakai="baca_chat_baru (dipanggil BrainRuntime.langkah sebelum putuskan)." data-p-kode="kode-n5"><rect class="fc-term" x="78.0" y="16" width="300" height="32" rx="16.0"/><text class="fc-t" x="228.0" y="36.5" text-anchor="middle">Mulai: chat baru di ingatan bot</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="varian_nama_intent: nama pemain" data-p-judul="varian_nama_intent: nama pemain" data-p-dari="Teks chat dan roster." data-p-arti="Nama bebas (mis. username) diganti nama yang dikenal Model 1 saat pelatihan." data-p-pakai="Tiga teks untuk Model 1." data-p-kode="kode-n5"><rect class="fc-node" x="78.0" y="78" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="98.5" text-anchor="middle">varian_nama_intent: nama pemain</text><text class="fc-ann" x="228.0" y="114.5" text-anchor="middle">diganti nama yang dikenal model, 3 varian</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Model 1 (NLUIndoBERT.intent):" data-p-judul="Model 1 (NLUIndoBERT.intent):" data-p-dari="Tiga varian teks; NLUBersama menyimpan bacaan per teks dan roster, jadi chat yang sama tidak dibaca dua kali." data-p-arti="Intent dengan keyakinan terbesar: offend, defend, atau neutral." data-p-pakai="Intent dan conf_intent; label intent ikut ke teks pasangan Model 2." data-p-kode="kode-n5"><rect class="fc-node" x="78.0" y="156" width="300" height="64" rx="3"/><text class="fc-t" x="228.0" y="176.5" text-anchor="middle">Model 1 (NLUIndoBERT.intent):</text><text class="fc-ann" x="228.0" y="192.5" text-anchor="middle">probabilitas 3 varian dirata-ratakan;</text><text class="fc-ann" x="228.0" y="208.5" text-anchor="middle">hasil disimpan memo NLUBersama</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Konteks: 12 chat terakhir yang sudah" data-p-judul="Konteks: 12 chat terakhir yang sudah" data-p-dari="Chat sebelumnya di ingatan bot." data-p-arti="Riwayat yang sudah dibaca menjadi konteks." data-p-pakai="Teks pasangan." data-p-kode="kode-n5"><rect class="fc-node" x="78.0" y="250" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="270.5" text-anchor="middle">Konteks: 12 chat terakhir yang sudah</text><text class="fc-ann" x="228.0" y="286.5" text-anchor="middle">beranotasi (pengirim, teks, intent, target)</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="buat_teks_pasangan untuk setiap" data-p-judul="buat_teks_pasangan untuk setiap" data-p-dari="Pesan, konteks, roster, dan intent." data-p-arti="Satu teks pasangan per kandidat, sama dengan bentuk saat pelatihan." data-p-pakai="Model 2." data-p-kode="kode-n5"><rect class="fc-node" x="78.0" y="328" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="348.5" text-anchor="middle">buat_teks_pasangan untuk setiap</text><text class="fc-ann" x="228.0" y="364.5" text-anchor="middle">pemain roster (nama disamarkan)</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Model 2 (NLUIndoBERT.target):" data-p-judul="Model 2 (NLUIndoBERT.target):" data-p-dari="Teks pasangan semua kandidat (memo per teks, konteks, dan roster)." data-p-arti="Relasi offend, defend, neutral, atau tidak_ada per pemain." data-p-pakai="Target pesan, dengan aturan minimal satu target untuk offend/defend." data-p-kode="kode-n5"><rect class="fc-node" x="78.0" y="406" width="300" height="48" rx="3"/><text class="fc-t" x="228.0" y="426.5" text-anchor="middle">Model 2 (NLUIndoBERT.target):</text><text class="fc-ann" x="228.0" y="442.5" text-anchor="middle">relasi tiap kandidat; lewat memo yang sama</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Intent = neutral?" data-p-judul="Intent = neutral?" data-p-dari="Intent dari Model 1." data-p-arti="Pesan neutral boleh tanpa target; nama yang disebut menjadi target neutral." data-p-pakai="Aturan nama atau langsung selesai." data-p-kode="kode-n5"><polygon class="fc-dec" points="228.0,484 378.0,513.0 228.0,542 78.0,513.0"/><text class="fc-t" x="228.0" y="517.5" text-anchor="middle">Intent = neutral?</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="pemain_disebut: nama → target neutral" data-p-judul="pemain_disebut: nama → target neutral" data-p-dari="Teks chat dan roster." data-p-arti="Pemain yang disebut nama atau panggilannya menjadi target neutral." data-p-pakai="Penanda pemain yang diajak bicara (konteks penanya)." data-p-kode="kode-n5"><rect class="fc-node" x="424" y="489.0" width="210" height="48" rx="3"/><text class="fc-t" x="529.0" y="509.5" text-anchor="middle">pemain_disebut: nama</text><text class="fc-t" x="529.0" y="525.5" text-anchor="middle">→ target neutral</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Chat + intent, conf_intent, target" data-p-judul="Chat + intent, conf_intent, target" data-p-dari="anotasi_chat." data-p-arti="Bacaan lengkap satu chat." data-p-pakai="Offend/defend dengan keyakinan ≥ 0,60 menjadi bukti (relasi_chat); target neutral menandai penanya." data-p-kode="kode-n5"><polygon class="fc-node" points="92.0,572 378.0,572 364.0,620 78.0,620"/><text class="fc-t" x="228.0" y="592.5" text-anchor="middle">Chat + intent, conf_intent, target</text><text class="fc-ann" x="228.0" y="608.5" text-anchor="middle">[{pemain, relasi, prob, sumber}]</text></g><g class="fc-simpul" tabindex="0" role="button" aria-label="Selesai: bacaan masuk ingatan bot" data-p-judul="Selesai: bacaan masuk ingatan bot" data-p-dari="baca_chat_baru." data-p-arti="Ingatan bot siap dinilai fuzzy." data-p-pakai="hitung_bukti di Diagram Alir Fuzzy." data-p-kode="kode-n5"><rect class="fc-term" x="78.0" y="650" width="300" height="32" rx="16.0"/><text class="fc-t" x="228.0" y="670.5" text-anchor="middle">Selesai: bacaan masuk ingatan bot</text></g><path class="fc-brk" d="M668,80 H674 V218 H668"/><text class="fc-annb" x="682" y="146.0">game</text><text class="fc-ann" x="682" y="160.0">nlu.py:191</text><path class="fc-brk" d="M668,330 H674 V452 H668"/><text class="fc-annb" x="682" y="388.0">game</text><text class="fc-ann" x="682" y="402.0">nlu.py:205</text><path class="fc-brk" d="M668,486 H674 V618 H668"/><text class="fc-annb" x="682" y="549.0">game</text><text class="fc-ann" x="682" y="563.0">nlu.py:322</text></svg></div><figcaption><b>Gambar 5.</b> Di game kedua model hanya membaca chat lewat <code>backend/app/bot/nlu.py</code>. <code>BrainRuntime.langkah</code> memanggil <code>baca_chat_baru</code> untuk setiap chat baru sebelum otak fuzzy berjalan. Langkah sesudahnya (bukti dan [FUZZY 1]) ada di <a href="diagram-alir-fuzzy.html#g1">Diagram Alir Fuzzy Gambar 1</a> dan <a href="cara-kerja-bot.html#t-input">Cara Kerja Bot [INPUT]</a>.</figcaption></figure>
+<aside class="ringkasan" aria-label="Ringkasan bagian 4"><p class="ringkasan-judul">Ringkasan bagian 4</p><ul><li>Di game kedua model hanya membaca chat, lewat bot/nlu.py.</li><li>Model 1 membaca tiga varian nama lalu merata-ratakan peluangnya.</li><li>Model 2 membaca teks pasangan tiap pemain dengan 12 chat konteks; pesan neutral juga mendapat target dari nama.</li><li>Bacaan disimpan di memo bersama dan menjadi bukti untuk otak fuzzy.</li></ul></aside>
+<h2 id="asumsi"><span class="nomor">5</span> Asumsi</h2>
+<section class="kartu "><div class="kepala-kartu"><h3 id="asumsi-1">A. Data dan label</h3></div><ul><li>Label intent dan target mengikuti aturan tertulis data/ATURAN_LABEL.md (relabel 26 Okt 2026) dan dianggap benar; teks identik berlabel ganda dibuang, duplikat persis disimpan sekali.</li><li>Satu chat hanya punya satu intent; kalimat campuran (membela + menuduh) berintent offend, dan relasi per pemain (siapa dibela, siapa dituduh) dicatat Model 2.</li><li>Test (20%) disisihkan sebelum pemilihan parameter dan hanya dipakai untuk pelaporan.</li><li>Data tambahan (100 chat intent dan 500 sesi target, dibuat 27 Okt 2026 mengikuti plan03) dan pesan sesi dari dataset target hanya masuk train; validation dan test tetap dari dataset asli, kecuali 20% sesi target tambahan yang dipakai sebagai uji tambahan terpisah.</li><li>Dataset target asli adalah data pilot (775 sesi, 25 per kasus), jadi skor per kasus masih sangat bervariasi.</li><li>Anotasi konteks di dataset target adalah label benar; di game anotasi berasal dari prediksi sebelumnya, sehingga skor test adalah batas atas.</li><li>Pesan dari satu grup kalimat sumber tidak dipisah ke train dan test (dataset target), agar parafrase tidak bocor.</li></ul></section>
+<section class="kartu "><div class="kepala-kartu">
+<h3 id="asumsi-3">C. IndoBERT</h3></div><ul><li>Model pralatih indobenchmark/indobert-base-p1 di-fine-tune penuh; setiap learning rate mulai dari bobot pralatih dan seed yang sama.</li><li>Checkpoint dipilih dari macro-F1 validation; early stopping patience 3 dengan ambang kenaikan 0,001.</li><li>Confidence softmax belum dikalibrasi dan ketimpangan kelas tidak memakai loss berbobot.</li><li>Nama pemain disamarkan saat pelatihan target agar model belajar pola kalimat, bukan nama. Model intent dilatih dengan teks apa adanya.</li></ul></section>
+<section class="kartu "><div class="kepala-kartu"><h3 id="asumsi-4">D. Pemakaian di game</h3></div><ul><li>Game hanya memakai kedua model untuk membaca (inferensi), tanpa pelatihan, lewat backend/app/bot/nlu.py.</li><li>Model target membaca bentuk teks yang sama dengan saat pelatihan (teks pasangan dengan 12 chat konteks). Model intent membaca tiga varian nama dari satu chat lalu hasilnya dirata-ratakan; varian ini hanya dipakai saat membaca di game, tidak saat pelatihan.</li><li>Satu NLU dipakai bersama semua bot; bacaan setiap chat disimpan di memo, jadi semua bot membaca hasil yang sama.</li><li>Kalimat bot sendiri juga dibaca IndoBERT setelah terkirim, untuk konteks dan langkah bot lain.</li></ul></section>
+<aside class="ringkasan" aria-label="Ringkasan bagian 5"><p class="ringkasan-judul">Ringkasan bagian 5</p><ul><li>Label mengikuti aturan tertulis dan dianggap benar.</li><li>Test disisihkan sebelum pemilihan apa pun.</li><li>Skor target adalah batas atas karena konteks di data memakai label benar.</li><li>Di game, model target membaca bentuk teks yang sama dengan saat pelatihan; model intent merata-ratakan tiga varian nama.</li></ul></aside>
+<h2 id="hitung"><span class="nomor">6</span> Cara hitung</h2>
+<p>Angka diambil dari artefak run yang sudah ada saat dokumen dibangun. Langkah yang ditandai "ilustrasi" memakai angka contoh untuk menjelaskan rumus.</p>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-1"><span class="nomor-langkah">1</span>Relabel dataset (26 Oktober 2026)</h3></div><p class="rumus">label baru = aturan tertulis ATURAN_LABEL.md diterapkan ke setiap chat; urutan keputusan offend → defend → neutral; kalimat campuran (membela + menuduh) = offend</p><p>Dataset intent: <b>331</b> dari 5.615 chat berubah (neutral→defend 183, defend→offend 84, offend→neutral 30, neutral→offend 23, offend→defend 9, defend→neutral 2). Dataset target: <b>262</b> pesan berubah intent atau targetnya, 2 di antaranya pesan utama; sisanya pesan konteks. Setiap perubahan tercatat di <code>data/relabel_2026-10-26.csv</code>.</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-2"><span class="nomor-langkah">2</span>Pembersihan dan distribusi data (intent)</h3></div><p class="rumus">baris bersih = baris mentah − kosong − duplikat persis − teks berlabel ganda</p><p>5.615 − 0 − 4 − 0 = <b>5.611</b> chat. Distribusi: defend 1.048 (18,7%), neutral 1.934 (34,5%), offend 2.629 (46,9%). Kelas defend paling sedikit, jadi macro-F1 dipakai sebagai metrik pemilihan.</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-3"><span class="nomor-langkah">3</span>Pembagian data</h3></div><p class="rumus">test = 20% (stratified); validation IndoBERT = 15% dari seluruh data; train IndoBERT = sisanya + chat tambahan + pesan sesi (teks yang ada di validation/test dibuang)</p></section>
+<section class="kartu langkah"><div class="kepala-kartu">
+
+
+<h3 id="hitung-7"><span class="nomor-langkah">7</span>Softmax dan loss IndoBERT</h3></div><p class="rumus">p<sub>i</sub> = e<sup>z<sub>i</sub></sup> ÷ Σ<sub>j</sub> e<sup>z<sub>j</sub></sup>; loss = −ln p<sub>label benar</sub></p><p>Ilustrasi logit z = (2,1, 0,4, -1,2) untuk (offend, neutral, defend): p = (0,820, 0,150, 0,030). Bila label benar offend, loss = −ln 0,820 = 0,198. Confidence yang dipakai game adalah p terbesar; chat offend/defend menjadi bukti bila ≥ 0,60 (<code>MIN_CONF_INTENT</code>).</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-8"><span class="nomor-langkah">8</span>Jadwal learning rate</h3></div><p class="rumus">langkah per epoch = ⌈train ÷ batch efektif⌉; total = epoch maks × langkah; warmup = ⌈10% × total⌉; lr naik linear 0 → lr<sub>maks</sub> selama warmup, lalu turun linear ke 0 di langkah terakhir</p><p>⌈8.623 ÷ 16⌉ = <b>539</b> langkah per epoch; total 12 × 539 = 6.468; warmup 647 langkah. Untuk lr<sub>maks</sub> = 3×10⁻⁵: di langkah 539 lr = 3×10⁻⁵ × 539 ÷ 647 = 2,499×10⁻⁵; di langkah 1078 lr = 3×10⁻⁵ × (6.468 − 1078) ÷ (6.468 − 647) = 2,778×10⁻⁵.</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-9"><span class="nomor-langkah">9</span>Early stopping dan pemilihan learning rate</h3></div><p class="rumus">berhenti bila macro-F1 validation tidak naik ≥ 0,001 selama 3 evaluasi; pilih learning rate dan checkpoint dengan macro-F1 validation tertinggi</p><p>Macro-F1 validation terbaik: lr 1×10⁻⁵ → 0,9156 (epoch 3, dilatih 6); lr 2×10⁻⁵ → 0,9112 (epoch 9, dilatih 12); lr 3×10⁻⁵ → 0,9247 (epoch 8, dilatih 11). Terpilih lr 3×10⁻⁵: puncak di epoch 8 (langkah 4312 = checkpoint-4312), lalu 3 epoch tanpa kenaikan sehingga berhenti di epoch 11.</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-10"><span class="nomor-langkah">10</span>Metrik test Model 1 (intent)</h3></div><p class="rumus">accuracy = Σ diagonal ÷ n; precision = TP ÷ prediksi kelas itu; recall = TP ÷ data kelas itu; F1 = 2PR ÷ (P + R); macro-F1 = rata-rata F1 semua kelas</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-11"><span class="nomor-langkah">11</span>Data pasangan Model 2 (target)</h3></div><p class="rumus">pasangan = Σ<sub>pesan</sub> jumlah kandidat (roster ditambah pemain semu sampai minimal 6)</p><p>775 pesan pilot (offend 322, defend 323, neutral 130; 31 kasus) dibagi train/validation/test 496/124/155 pesan; 400 sesi tambahan ikut train dan 100 sesi menjadi uji tambahan → train/validation/test/uji tambahan 5.377/745/931/600 pasangan (± 6,0 kandidat per pesan). Learning rate terbaik: 1×10⁻⁵ → 0,9457; 2×10⁻⁵ → 0,9513; 3×10⁻⁵ → 0,9527.</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-12"><span class="nomor-langkah">12</span>Metrik test Model 2 (target)</h3></div><p class="rumus">macro-F1 relasi = rata-rata F1 offend dan defend; exact match pesan = proporsi pesan yang daftar targetnya persis benar</p><p>Pasangan: accuracy 0,9817 (didominasi tidak_ada), F1 defend 0,957; F1 neutral 0,950; F1 offend 0,923; F1 tidak_ada 0,989. Macro-F1 relasi = (0,923 + 0,957) ÷ 2 = <b>0,940</b>; F1 neutral 0,950. Per pesan: exact match <b>0,903</b>, target precision 0,959, recall 0,927. Uji tambahan (100 sesi kasus sulit yang tidak dilatih): exact match 0,890. Perbandingan dengan model target lama yang dipakai game sampai 27 Oktober (run 16 Okt), dihitung lewat kode NLU game pada test yang sama dengan label baru: intent benar (label): exact match lama 0,852 → baru <b>0,903</b>, precision 0,891 → 0,952, recall 0,921 → 0,927; kondisi game (intent ditebak): exact match lama 0,542 → baru <b>0,858</b>, precision 0,594 → 0,890, recall 0,563 → 0,854. Pada kondisi game, model lama memakai intent 25 Sep dan model baru memakai intent 27 Okt, jadi sebagian besar kenaikan berasal dari Model 1. Recall offend turun (0,950 → 0,900; 3 dari 60 target) karena model baru lebih hati-hati menunjuk nama: salah tuduh turun dari 9 menjadi 4.</p></section>
+<section class="kartu langkah"><div class="kepala-kartu"><h3 id="hitung-13"><span class="nomor-langkah">13</span>Aturan minimal satu target (ambang)</h3></div><p class="rumus">pesan offend/defend tanpa pasangan berelasi → kandidat dengan p(relasi intent) tertinggi dipakai bila ≥ ambang; selain itu target = tidak_diketahui. Pesan neutral boleh tanpa target.</p><p>Ambang IndoBERT = <b>0,5</b> (dipilih dari validation). Pada test exact match dengan dan tanpa ambang sama (0,903), jadi aturan ini jarang terpakai pada data pilot; di game aturan yang sama ada di <code>NLUIndoBERT.target</code>.</p></section>
+<aside class="ringkasan" aria-label="Ringkasan bagian 6"><p class="ringkasan-judul">Ringkasan bagian 6</p><ul><li>Angka diambil dari artefak run yang sudah ada; tidak ada pelatihan ulang saat dokumen dibangun.</li><li>Perbandingan model lama dan baru memakai data yang sama dan label baru.</li></ul></aside>
+<h2 id="kesimpulan">Kesimpulan akhir</h2>
+<p>Bot membaca chat dengan dua model IndoBERT: Model 1 menebak niat chat, Model 2 menebak siapa yang dituju dan relasinya. Keduanya dilatih di notebook dengan data yang dibersihkan dan dibagi sebelum pemilihan apa pun, lalu dimuat game hanya untuk membaca. Model target membaca bentuk teks yang sama dengan saat pelatihan, model intent merata-ratakan tiga varian nama, dan bacaan setiap chat disimpan di memo bersama sebelum menjadi bukti otak fuzzy.</p><p><strong>Dokumen lain:</strong> <a href="dataset-nlu.html">Dataset NLU</a> (cara dataset dibuat, kasus, dan contoh), <a href="kode-nlu-intent.html">Kode NLU Intent</a> dan <a href="kode-nlu-target.html">Kode NLU Target</a> (notebook sel demi sel), <a href="cara-kerja-bot.html">Cara Kerja Bot</a> (jalur kode satu langkah bot), <a href="diagram-alir-fuzzy.html">Diagram Alir Fuzzy</a> (apa yang terjadi sesudah chat dibaca), <a href="proses-ai.html">Proses AI</a> (penjelasan awam dan asal setiap parameter), dan <a href="bedah-otak-fuzzy.html">Bedah Otak Fuzzy</a> (bukti dan aturan fuzzy).</p>
+</main>
+</div>
+<template id="kode-n1" data-untuk="n1"><p class="pk-judul" role="heading" aria-level="2">Kode: Model 1 di game</p><p>Sumber rilis a6e9b8c. Tautan membuka berkas yang sesuai dengan kode saat ini.</p><ul><li><a target="_blank" rel="noopener" href="https://github.com/Andysaputra1/GamesSilentTerror/blob/a6e9b8c/backend/app/bot/nlu.py">backend/app/bot/nlu.py</a></li></ul></template>
+<template id="kode-n4" data-untuk="n4"><p class="pk-judul" role="heading" aria-level="2">Kode: Model 2 di game</p><p>Sumber rilis a6e9b8c. Tautan membuka berkas yang sesuai dengan kode saat ini.</p><ul><li><a target="_blank" rel="noopener" href="https://github.com/Andysaputra1/GamesSilentTerror/blob/a6e9b8c/backend/app/bot/nlu.py">backend/app/bot/nlu.py</a></li></ul></template>
+<template id="kode-n5" data-untuk="n5"><p class="pk-judul" role="heading" aria-level="2">Kode: NLU dipakai di game</p><p>Sumber rilis a6e9b8c. Tautan membuka berkas yang sesuai dengan kode saat ini.</p><ul><li><a target="_blank" rel="noopener" href="https://github.com/Andysaputra1/GamesSilentTerror/blob/a6e9b8c/backend/app/bot/nlu.py">backend/app/bot/nlu.py</a></li></ul></template>
+<div id="pohon-pop" role="tooltip" hidden></div>
+<div id="panel-kode" class="panel-kode" role="dialog" aria-modal="true" aria-labelledby="panel-kode-judul" hidden><div class="panel-isi"><button type="button" class="panel-tutup" aria-label="Tutup kode">×</button><button type="button" class="panel-kembali" hidden>← kembali</button><div class="panel-badan"></div></div></div>
+
+<script>
+(() => {
+  // Pop-up kotak diagram (dari mana, artinya, dipakai untuk) dan angka bergaris titik (kenapa segini). Hover atau fokus
+  // menampilkan; di layar sentuh ketukan pertama menampilkan, ketukan kedua pada kotak bertautan membuka tautannya.
+  const pop = document.getElementById('pohon-pop');
+  const DATA = JSON.parse((document.getElementById('data-angka') || {}).textContent || '{}');
+  let aktif = null, sentuh = false, timer = 0;
+  const paragraf = (label, teks) => {
+    const p = document.createElement('p'), b = document.createElement('b'); b.textContent = label + ': '; p.append(b, teks); return p;
+  };
+  const isiPohon = a => {
+    const d = a.dataset;
+    const j = document.createElement('p'); j.className = 'pop-judul'; j.textContent = d.pJudul;
+    if (d.pKodeNama) { const c = document.createElement('code'); c.textContent = d.pKodeNama; j.append(' ', c); }
+    pop.append(j);
+    if (d.pDari) pop.append(paragraf('Dari mana', d.pDari));
+    if (d.pArti) pop.append(paragraf('Artinya', d.pArti));
+    if (d.pPakai) pop.append(paragraf('Dipakai untuk', d.pPakai));
+    const href = a.getAttribute('href') || a.getAttribute('data-href');
+    if (href) { const l = document.createElement('a'); l.href = href; l.textContent = 'Baca lengkap →'; pop.append(l); }
+    if (d.pKode && document.getElementById(d.pKode)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pop-kode'; b.textContent = 'Lihat kode';
+      b.addEventListener('click', () => bukaKode(d.pKode, a)); pop.append(b);
+    }
+  };
+  const cari = k => { while (k) { if (DATA[k]) return [k, DATA[k]]; const i = k.lastIndexOf('.'); if (i < 0) break; k = k.slice(0, i); } return [null, null]; };
+  const isiAngka = el => {
+    const kunci = el.dataset.a, [induk, d] = cari(kunci);
+    const j = document.createElement('p'); j.className = 'pop-judul';
+    const teks = el.textContent.trim();
+    if (kunci.startsWith('kartu:') || !/^[A-Z]/.test(kunci)) j.textContent = `Angka ${/\d/.test(teks) ? teks : d.n} ${d.j}`;
+    else j.textContent = `${kunci} = ${kunci !== induk && /\d/.test(teks) ? teks : d.n}`;
+    pop.append(j, paragraf(kunci.startsWith('kartu:') ? 'Rumusnya' : 'Artinya', d.a), paragraf('Kenapa segini', d.l));
+    if (d.f) pop.append(paragraf('Fase 9', d.f));
+    const s = document.createElement('p'), b = document.createElement('span');
+    b.className = 'asal-angka chip sb-' + d.s[0]; b.textContent = d.s[1]; s.append(b); pop.append(s);
+  };
+  const tampil = el => {
+    clearTimeout(timer);
+    if (aktif !== el) { aktif = el; pop.replaceChildren(); (el.dataset.a ? isiAngka : isiPohon)(el); }
+    pop.hidden = false;
+    const r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, lebar = document.documentElement.clientWidth;
+    const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), lebar - w - 8);
+    let y = r.bottom + 8; if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+    pop.style.left = (x + scrollX) + 'px'; pop.style.top = (y + scrollY) + 'px';
+  };
+  const tutup = () => { pop.hidden = true; aktif = null; };
+  const nanti = () => { clearTimeout(timer); timer = setTimeout(tutup, 250); };
+  document.querySelectorAll('main code').forEach(c => {
+    if (DATA[c.textContent] && !c.closest('.angka, pre, a, button')) { c.classList.add('angka'); c.dataset.a = c.textContent; }
+  });
+  const pasang = (el, bukaTautan) => {
+    if (!el.hasAttribute('tabindex') && el.tagName !== 'A' && el.tagName !== 'a') el.setAttribute('tabindex', '0');
+    el.addEventListener('mouseenter', () => tampil(el));
+    el.addEventListener('mouseleave', nanti);
+    el.addEventListener('focus', () => tampil(el));
+    el.addEventListener('blur', nanti);
+    el.addEventListener('pointerdown', e => { sentuh = e.pointerType !== 'mouse'; });
+    el.addEventListener('click', e => {
+      if (!bukaTautan || (sentuh && (aktif !== el || pop.hidden))) { e.preventDefault(); e.stopPropagation(); tampil(el); }
+      sentuh = false;
+    });
+    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !el.getAttribute('href')) { e.preventDefault(); tampil(el); } });
+  };
+  document.querySelectorAll('main [data-p-judul]').forEach(el => pasang(el, !!el.getAttribute('href')));
+  document.querySelectorAll('.angka[data-a]').forEach(el => { if (cari(el.dataset.a)[1]) pasang(el, false); });
+  pop.addEventListener('mouseenter', () => clearTimeout(timer));
+  pop.addEventListener('mouseleave', nanti);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') tutup(); });
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('[data-p-judul], .angka')) tutup(); });
+  document.querySelectorAll('.pohon-gulir, .fig-scroll, .tabel').forEach(g => g.addEventListener('scroll', tutup, { passive: true }));
+
+  // Daftar isi dari heading halaman: bagian (h2) dan subbagian (h3), subbagian dilipat di bawah bagiannya.
+  const nav = document.getElementById('daftar-isi'), wadah = nav.querySelector('.di-isi'), tombol = nav.querySelector('.di-tombol');
+  const daftar = document.createElement('ul'), tautan = new Map();
+  let lipat = null;
+  for (const h of document.querySelectorAll('main h2[id], main h3[id]')) {
+    if (h.closest('template')) continue;
+    const a = document.createElement('a'); a.href = '#' + h.id;
+    const nomor = h.querySelector('.nomor');
+    const teks = [...h.childNodes].filter(n => !(n.classList && (n.classList.contains('nomor') || n.classList.contains('tombol-kode') || n.classList.contains('lencana-kartu') || n.classList.contains('letak') || n.classList.contains('panah-lipat'))))
+                                  .map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();
+    if (h.tagName === 'H2') {
+      const li = document.createElement('li'); li.className = 'di-h1';
+      if (nomor) { const s = document.createElement('span'); s.className = 'nomor'; s.textContent = nomor.textContent; a.append(s); }
+      a.append(teks);
+      li.append(a); daftar.append(li);
+      lipat = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = 'subbagian';
+      lipat.append(sm, document.createElement('ul')); li.append(lipat); li.lipat = lipat;
+    } else if (lipat) {
+      a.textContent = teks;
+      const li = document.createElement('li'); li.append(a); lipat.lastChild.append(li);
+    }
+    tautan.set(h.id, a);
+  }
+  daftar.querySelectorAll('details').forEach(d => { if (!d.lastChild.children.length) d.remove(); });
+  wadah.append(daftar);
+  tombol.addEventListener('click', () => { const b = nav.classList.toggle('buka'); tombol.setAttribute('aria-expanded', b); });
+  wadah.addEventListener('click', e => { if (e.target.closest('a')) { nav.classList.remove('buka'); tombol.setAttribute('aria-expanded', false); } });
+  const terlihat = new Set();
+  const sorot = () => {
+    const urut = [...tautan.keys()].filter(id => terlihat.has(id));
+    const id = urut[0]; if (!id) return;
+    tautan.forEach(a => a.classList.remove('aktif'));
+    const a = tautan.get(id); a.classList.add('aktif');
+    const d = a.closest('details') || a.parentElement.lipat; if (d) d.open = true;
+    if (getComputedStyle(nav).position === 'sticky' && innerWidth >= 1100) a.scrollIntoView({ block: 'nearest' });
+  };
+  const amati = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? terlihat.add(e.target.id) : terlihat.delete(e.target.id)); sorot(); },
+                                         { rootMargin: '0px 0px -70% 0px' });
+  tautan.forEach((_, id) => amati.observe(document.getElementById(id)));
+
+  // Panel Kode: <template id="kode-..." data-untuk="id"> memasang tombol "Kode" di heading atau kartu sasarannya. Panel berisi
+  // kode asli bernomor baris, file:baris, penjelasan per blok, ringkasan alur, dan "Terhubung ke" yang bisa diklik.
+  const panel = document.getElementById('panel-kode'), badan = panel.querySelector('.panel-badan');
+  const tutupKode = panel.querySelector('.panel-tutup'), kembali = panel.querySelector('.panel-kembali');
+  let pemicu = null, riwayat = [];
+  function bukaKode(id, dari, tanpaRiwayat) {
+    const tpl = document.getElementById(id);
+    if (!tpl) return;
+    if (dari) { pemicu = dari; riwayat = []; }
+    else if (!tanpaRiwayat && panel.dataset.kini) riwayat.push(panel.dataset.kini);
+    tutup();
+    badan.replaceChildren(tpl.content.cloneNode(true));
+    panel.dataset.kini = id;
+    const j = badan.querySelector('.pk-judul'); if (j) j.id = 'panel-kode-judul';
+    badan.querySelectorAll('.angka[data-a]').forEach(el => { if (cari(el.dataset.a)[1]) pasang(el, false); });
+    kembali.hidden = !riwayat.length;
+    panel.hidden = false; document.body.classList.add('panel-buka'); badan.scrollTop = 0; tutupKode.focus();
+  }
+  const tutupPanel = () => {
+    panel.hidden = true; document.body.classList.remove('panel-buka'); tutup(); delete panel.dataset.kini; riwayat = [];
+    if (pemicu) pemicu.focus();
+  };
+  document.querySelectorAll('template[id^="kode-"][data-untuk]').forEach(tpl => {
+    const sasaran = document.getElementById(tpl.dataset.untuk);
+    if (!sasaran) return;
+    const kepala = sasaran.matches('h2, h3, h4') ? sasaran : sasaran.querySelector('.kepala-kartu, h3, h4, h2') || sasaran;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tombol-kode'; b.textContent = 'Kode'; b.setAttribute('aria-haspopup', 'dialog');
+    const nama = (tpl.content.querySelector('.pk-judul') || {}).textContent || kepala.textContent;
+    b.setAttribute('aria-label', 'Lihat kode: ' + nama.replace(/^Kode:\s*/, '').trim().slice(0, 80));
+    b.addEventListener('click', () => bukaKode(tpl.id, b));
+    kepala.append(' ', b);
+  });
+  document.querySelectorAll('main [data-buka-kode]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); bukaKode(el.dataset.bukaKode, el); }));
+  tutupKode.addEventListener('click', tutupPanel);
+  kembali.addEventListener('click', () => { const id = riwayat.pop(); if (id) bukaKode(id, null, true); });
+  panel.addEventListener('click', e => {
+    if (e.target === panel) { tutupPanel(); return; }
+    const a = e.target.closest('a[data-kode]');
+    if (a) { e.preventDefault(); bukaKode(a.dataset.kode); return; }
+    if (e.target.closest('a[href^="#"]')) { panel.hidden = true; document.body.classList.remove('panel-buka'); tutup(); }
+  });
+  panel.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); tutupPanel(); return; }
+    if (e.key !== 'Tab') return;
+    const bisa = [...panel.querySelectorAll('button:not([hidden]), a[href], [tabindex]:not([tabindex="-1"]), summary')];
+    const awal = bisa[0], akhir = bisa[bisa.length - 1];
+    if (e.shiftKey && document.activeElement === awal) { e.preventDefault(); akhir.focus(); }
+    else if (!e.shiftKey && document.activeElement === akhir) { e.preventDefault(); awal.focus(); }
+  });
+
+  // Lipat: struktur dibangkitkan dari heading. Isi sesudah h2 (Heading 1) sampai h2 berikutnya dibungkus satu bagian, di
+  // dalamnya h3 (Heading 2), lalu h4 (Heading 3); isi kartu sesudah kepalanya juga bisa dilipat. Bawaan terbuka (kartu
+  // .tutup-awal bawaan tertutup), keadaan yang diubah pembaca diingat di localStorage bila boleh, Ctrl+F membuka isi
+  // tertutup lewat hidden="until-found", dan tautan #jangkar membuka induknya lebih dulu.
+  const main = document.querySelector('main');
+  const bisaCari = 'onbeforematch' in document.body;
+  const gerak = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const kunciSimpan = 'lipat:' + location.pathname;
+  let keadaan = {}, nomorLipat = 0;
+  try { keadaan = JSON.parse(localStorage.getItem(kunciSimpan) || '{}') || {}; } catch (e) { keadaan = {}; }
+  const simpan = () => { try { localStorage.setItem(kunciSimpan, JSON.stringify(keadaan)); } catch (e) { /* penyimpanan tidak tersedia */ } };
+  const semuaLipat = [];
+  const sembunyikan = isi => { if (bisaCari) isi.setAttribute('hidden', 'until-found'); else isi.hidden = true; };
+  const atur = (l, buka, animasi, ingat) => {
+    const { isi, tombol, wadah } = l;
+    if (isi._anim) { isi._anim.cancel(); isi._anim = null; isi.style.overflow = ''; }
+    tombol.setAttribute('aria-expanded', buka);
+    tombol.setAttribute('aria-label', (buka ? 'Tutup: ' : 'Buka: ') + l.nama);
+    wadah.classList.toggle('tertutup', !buka);
+    if (ingat) { keadaan[l.kunci] = buka; simpan(); }
+    if (buka) {
+      isi.removeAttribute('hidden');
+      if (animasi && gerak && isi.animate) {
+        const h = isi.scrollHeight; isi.style.overflow = 'hidden';
+        isi._anim = isi.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+        isi._anim.onfinish = () => { isi.style.overflow = ''; isi._anim = null; };
+      }
+    } else if (animasi && gerak && isi.animate && !isi.hasAttribute('hidden')) {
+      const h = isi.scrollHeight; isi.style.overflow = 'hidden';
+      isi._anim = isi.animate([{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 180, easing: 'ease-in' });
+      isi._anim.onfinish = () => { isi.style.overflow = ''; isi._anim = null; sembunyikan(isi); };
+    } else sembunyikan(isi);
+  };
+  const pasangLipat = (wadah, judul, isi) => {
+    const kunci = judul.id || ('lipat-' + (++nomorLipat));
+    isi.id = isi.id || 'isi-' + kunci;
+    const tombol = document.createElement('button');
+    tombol.type = 'button'; tombol.className = 'panah-lipat'; tombol.setAttribute('aria-controls', isi.id);
+    judul.prepend(tombol);
+    const nama = [...judul.childNodes].filter(n => !(n.classList && ['panah-lipat', 'tombol-kode', 'nomor', 'lencana-kartu'].some(c => n.classList.contains(c))))
+                                     .map(n => n.textContent).join('').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const l = { wadah, judul, isi, tombol, kunci, nama };
+    semuaLipat.push(l);
+    tombol.addEventListener('click', e => { e.stopPropagation(); atur(l, tombol.getAttribute('aria-expanded') !== 'true', true, true); });
+    isi.addEventListener('beforematch', () => atur(l, true, false, true));
+    atur(l, kunci in keadaan ? !!keadaan[kunci] : !wadah.classList.contains('tutup-awal'), false, false);
+  };
+  const bungkus = (wadah, tag, tingkat) => {
+    let isi = null;
+    for (const el of [...wadah.children]) {
+      if (el.tagName === tag) {
+        const bagian = document.createElement('section'); bagian.className = 'lipat l' + tingkat;
+        isi = document.createElement('div'); isi.className = 'isi-lipat';
+        el.before(bagian); bagian.append(el, isi);
+        continue;
+      }
+      if (isi) isi.append(el);
+    }
+    return [...wadah.querySelectorAll(':scope > section.lipat.l' + tingkat)];
+  };
+  const tingkat1 = bungkus(main, 'H2', 1);
+  const tingkat2 = tingkat1.flatMap(b => bungkus(b.querySelector(':scope > .isi-lipat'), 'H3', 2));
+  tingkat2.forEach(b => bungkus(b.querySelector(':scope > .isi-lipat'), 'H4', 3));
+  for (const b of main.querySelectorAll('section.lipat')) {
+    const isi = b.querySelector(':scope > .isi-lipat');
+    if (isi && isi.childNodes.length) pasangLipat(b, b.firstElementChild, isi);
+  }
+  for (const k of main.querySelectorAll('.kartu')) {
+    const kepala = k.querySelector(':scope > .kepala-kartu') || k.querySelector(':scope > h3, :scope > h4');
+    if (!kepala) continue;
+    const isi = document.createElement('div'); isi.className = 'isi-lipat';
+    let n = kepala.nextSibling;
+    while (n) { const lanjut = n.nextSibling; isi.append(n); n = lanjut; }
+    if (!isi.textContent.trim() && !isi.querySelector('img, svg, table')) { kepala.after(...isi.childNodes); continue; }
+    k.append(isi);
+    pasangLipat(k, kepala.matches('h3, h4') ? kepala : (kepala.querySelector('h3, h4') || kepala), isi);
+  }
+  const bukaInduk = el => {
+    for (let x = el; x && x !== main; x = x.parentElement) {
+      if (x.classList && x.classList.contains('isi-lipat') && x.hasAttribute('hidden')) {
+        const l = semuaLipat.find(y => y.isi === x); if (l) atur(l, true, false, true);
+      }
+    }
+  };
+  const bukaJangkar = id => {
+    let el = null;
+    try { el = id && document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+    if (el && !el.closest('template')) bukaInduk(el);
+    return el;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a && !(a.dataset.kode && a.closest('.panel-kode'))) bukaJangkar(a.getAttribute('href').slice(1));
+  }, true);
+  addEventListener('hashchange', () => { const el = bukaJangkar(location.hash.slice(1)); if (el) el.scrollIntoView(); });
+  if (location.hash) { const el = bukaJangkar(location.hash.slice(1)); if (el) setTimeout(() => el.scrollIntoView(), 0); }
+  document.querySelectorAll('[data-lipat-semua]').forEach(b => b.addEventListener('click', () => {
+    const buka = b.dataset.lipatSemua === 'buka';
+    semuaLipat.forEach(l => atur(l, buka, false, true));
+  }));
+  addEventListener('beforeprint', () => semuaLipat.forEach(l => { if (l.isi.hasAttribute('hidden')) { l.dicetak = true; atur(l, true, false, false); } }));
+  addEventListener('afterprint', () => semuaLipat.forEach(l => { if (l.dicetak) { l.dicetak = false; atur(l, false, false, false); } }));
+})();
+</script>
+
+</body>
+</html>

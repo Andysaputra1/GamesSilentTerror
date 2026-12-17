@@ -4,34 +4,20 @@ This file is the reference for game rules, NPC bot behavior, and role compositio
 explained in [CODE_GUIDE.md](CODE_GUIDE.md); setup instructions are in [README.md](README.md).
 
 Silent Terror is a multiplayer web-based social deduction game with asymmetric hidden roles. It focuses on
-deduction through conversation, alibis, and voting. There is no economy, item purchasing, or ransom. These rules
-follow the original GDD with several changes (see [Changes from the original GDD](#changes-from-the-original-gdd)).
+deduction through conversation, alibis, and voting. There is no economy, item purchasing, or ransom. The rules below describe the current implementation.
 
 ## Terminology
 
-| Term | Meaning |
-| --- | --- |
-| Townspeople (Warga) | The Spy, Stalker, and Civilian team |
-| Syndicate | The Hitman team |
-| Hostage | A nighttime hostage-taking action by the Syndicate. The victim remains alive but loses all actions |
-| Gag Order (Gag) | Silences one player's public chat during the day |
-| Guard | Protects one player from Hostage that night (Spy) |
-| Peek | Reveals one player's actual role privately (Stalker) |
-| Tribunal | The voting phase for executing one suspect |
-| Snapshot | Match data sent by the server for one player; other players' private information is excluded |
-
-## Changes from the original GDD
-
-| Since | Change |
-| --- | --- |
-| Initial version | Small modes for 4 and 5 players; phase durations depend on participant count |
-| October 23, 2026 | Round order: day → Tribunal → night (no Tribunal in round 1). Hostage victims lose all actions, including night skills |
-| October 26, 2026 | Every Hitman receives the team's Hostage result each night (success, or failure because of Guard) |
-| November 1, 2026 | Hostage victims are announced to all players at the end of the night, and their markers remain until the match ends |
-| November 3, 2026 | Guard may target the same player on consecutive nights; a Tribunal tie adds time once; Spies know each other in rooms with ≥ 2 Spies; Hitmen and Spies have nighttime team chat in rooms that started with ≥ 2 players of their role |
-| November 17, 2026 | Public chat is limited to one message per 2 seconds and 5 messages per 20 seconds per player; abandoned rooms are removed automatically |
-| December 10, 2026 | Tribunal adds a **Skip** vote (most Skip votes, a tie, or a lone top vote = no execution); dead human players see every role (not who is a bot); a typing bubble shows on humans who are typing and on bots composing a chat; only the threatened card shakes; the phase sign and phase pills became one sliding phase track; the preparation minimum is 20 seconds and Ready starts the game in 3 seconds; bot step stages appear only in the administrator panel, since a field only bots carry revealed who is a bot |
-| December 9, 2026 | Execution needs at least 2 votes for the sole leading suspect; once all living humans agree, Tribunal skips to its last 5 seconds; once all humans click Ready, the preparation countdown jumps to 5 seconds |
+| Term                | Meaning                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Townspeople (Warga) | The Spy, Stalker, and Civilian team                                                                |
+| Syndicate           | The Hitman team                                                                                    |
+| Hostage             | A nighttime hostage-taking action by the Syndicate. The victim remains alive but loses all actions |
+| Gag Order (Gag)     | Silences one player's public chat during the day                                                   |
+| Guard               | Protects one player from Hostage that night (Spy)                                                  |
+| Peek                | Reveals one player's actual role privately (Stalker)                                               |
+| Tribunal            | The voting phase for executing one suspect                                                         |
+| Snapshot            | Match data sent by the server for one player; other players' private information is excluded       |
 
 ## Rooms and roles
 
@@ -42,24 +28,22 @@ follow the original GDD with several changes (see [Changes from the original GDD
   Hitmen and Spies, always one Stalker, and Civilians fill the remaining seats. The server randomizes roles for
   humans and NPCs. Everyone knows each role's count (`composition` in the snapshot); the holders remain secret.
 
-| Participants | Hitman | Spy | Stalker | Civilian | Town win rate (Fuzzy only, 200 games, 6 steps per phase, Nov 7, 2026) | Average rounds |
-| --- | --- | --- | --- | --- | --- | --- |
-| 4 | 1 | 1 | 1 | 1 | 47.0% ± 6.9 | 2.00 |
-| 5 | 1 | 1 | 1 | 2 | 47.0% ± 6.9 | 2.39 |
-| 6 | 1 | 1 | 1 | 3 | 46.0% ± 6.9 | 3.23 |
-| 7 | 2 | 2 | 1 | 2 | 60.5% ± 6.8 (1000 games: 55.1% ± 3.1) | 3.88 |
-| 8 | 2 | 2 | 1 | 3 | 52.5% ± 6.9 | 4.82 |
-| 9 | 2 | 2 | 1 | 4 | 56.0% ± 6.9 | 6.05 |
-| 10 | 2 | 2 | 1 | 5 | 59.5% ± 6.8 | 7.23 |
-
-The measurement method and history are in [Composition balance](#composition-balance).
+| Participants | Hitman | Spy | Stalker | Civilian |
+| ------------ | ------ | --- | ------- | -------- |
+| 4            | 1      | 1   | 1       | 1        |
+| 5            | 1      | 1   | 1       | 2        |
+| 6            | 1      | 1   | 1       | 3        |
+| 7            | 2      | 2   | 1       | 2        |
+| 8            | 2      | 2   | 1       | 3        |
+| 9            | 2      | 2   | 1       | 4        |
+| 10           | 2      | 2   | 1       | 5        |
 
 - The host adds NPCs individually (**+ Tambah bot**, Add Bot, one bot per click) and removes them the same way,
   up to 5 bots per room. The bot count is the host's selection, capped by empty seats (capacity minus humans).
   A human joining a full room replaces the last bot. The roster locks after starting; existing members may
   reconnect. Players who leave during a match cannot rejoin that match.
 - One account occupies one room. Leave the lobby before switching rooms. A completed room is released
-  automatically when a player creates or joins another room; its survey can still be submitted.
+  automatically when a player creates or joins another room; the Google Form can still be opened from its reminder.
 - The server removes rooms abandoned without using Leave (for example, by closing a tab): lobbies not opened by
   a member for one hour, and completed rooms idle for 30 minutes. Active matches are never removed. The server
   supports at most 500 rooms at once.
@@ -75,11 +59,11 @@ The measurement method and history are in [Composition balance](#composition-bal
 Round order: **day → Tribunal → night**. Round 1 skips Tribunal (day goes directly to night), since there are no
 night events to discuss before voting. The first Tribunal occurs in round 2, always immediately after day discussion.
 
-| Phase | Interaction and resolution |
-| --- | --- |
-| Day | Public discussion. Hitmen can use Gag Order instantly. |
+| Phase    | Interaction and resolution                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Day      | Public discussion. Hitmen can use Gag Order instantly.                                                                                                                                                                                                                                                                                                                                                                                          |
 | Tribunal | From round 2 onward. Eligible players choose a suspect; votes may be canceled and recast until time runs out. A sole vote leader with **at least 2 votes** is executed; a lone vote never executes (it counts as Skip). Players may also vote **Skip**: if Skip has the most votes, no one is executed, and Skip tied with a suspect counts as a tie. In rooms with ≥ 2 Hitmen, the remaining living Hitman count is announced after execution. |
-| Night | The screen dims and public chat locks (team chat: see [Abilities and statuses](#abilities-and-statuses)). Hostage, Guard, and Peek are selected privately and resolved together when the timer expires; Guard resolves before Hostage. Night results appear on the morning curtain and become visible from the next round's day phase. |
+| Night    | The screen dims and public chat locks (team chat: see [Abilities and statuses](#abilities-and-statuses)). Hostage, Guard, and Peek are selected privately and resolved together when the timer expires; Guard resolves before Hostage. Night results appear on the morning curtain and become visible from the next round's day phase.                                                                                                          |
 
 **Tribunal ties.** If ≥ 2 candidates lead when time expires, the Tribunal gets **one** extension: 30 seconds
 (10 in fast mode). A note and the public `tribunal_extra` flag announce it. Existing votes remain; humans can
@@ -98,10 +82,10 @@ are not announced.
 Durations depend on the initial participant count N (humans + NPCs) and remain fixed throughout the match.
 A tie extension only moves that Tribunal's `deadline`. The server timer continues even when tabs are closed.
 
-| Mode | Day | Tribunal | Night |
-| --- | --- | --- | --- |
-| Standard | 20N seconds | 7.5N rounded up, + 30 seconds | 5N seconds |
-| Fast | 10N/3 rounded up | 2.5N rounded up | 2.5N rounded up |
+| Mode     | Day              | Tribunal                      | Night           |
+| -------- | ---------------- | ----------------------------- | --------------- |
+| Standard | 20N seconds      | 7.5N rounded up, + 30 seconds | 5N seconds      |
+| Fast     | 10N/3 rounded up | 2.5N rounded up               | 2.5N rounded up |
 
 The extra 30 seconds in standard Tribunal gives players time to consider and lock votes after discussion.
 Standard examples (day/Tribunal/night): 4 players 80/60/20 seconds, 6 players 120/75/30 seconds, 10 players
@@ -137,12 +121,12 @@ count (`agreed`/`humans`), the viewer's `consented` and `can_skip`, and `skip_to
 
 ## Abilities and statuses
 
-| Role | Team | Abilities |
-| --- | --- | --- |
-| Hitman | Syndicate | Hitmen know each other (`me.allies`). The Syndicate takes **one** player hostage per night: each Hitman chooses, and the most selected target wins (`me.ally_actions` shows teammates' choices). A human/bot tie favors the human choice; ties among humans or among bots use the earliest choice. Gag Order silences one player during the day, **once for the entire Syndicate**, with a full-round cooldown (round 1, then round 3). Hostage and Gag cannot target teammates; voting for them is allowed. After each night, every Hitman knows the team's Hostage result (`me.syndicate_hostages`): success, or failure because Guard protected the target. |
-| Spy | Town | Guard one player, including yourself, and the same target may be chosen on consecutive nights. Guard prevents Hostage that night but does not free existing victims. In rooms starting with ≥ 2 Spies, Spies know each other (`me.spy_allies`) and see teammates' Guard choices that night (`me.spy_actions`). |
-| Stalker | Town | Peek at one player's actual role; the private result arrives after night ends. Available every other round: round 1, then round 3. |
-| Civilian | Town | No night skill; observes, debates, and votes. |
+| Role     | Team      | Abilities                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hitman   | Syndicate | Hitmen know each other (`me.allies`). The Syndicate takes **one** player hostage per night: each Hitman chooses, and the most selected target wins (`me.ally_actions` shows teammates' choices). A human/bot tie favors the human choice; ties among humans or among bots use the earliest choice. Gag Order silences one player during the day, **once for the entire Syndicate**, with a full-round cooldown (round 1, then round 3). Hostage and Gag cannot target teammates; voting for them is allowed. After each night, every Hitman knows the team's Hostage result (`me.syndicate_hostages`): success, or failure because Guard protected the target. |
+| Spy      | Town      | Guard one player, including yourself, and the same target may be chosen on consecutive nights. Guard prevents Hostage that night but does not free existing victims. In rooms starting with ≥ 2 Spies, Spies know each other (`me.spy_allies`) and see teammates' Guard choices that night (`me.spy_actions`).                                                                                                                                                                                                                                                                                                                                                 |
+| Stalker  | Town      | Peek at one player's actual role; the private result arrives after night ends. Available every other round: round 1, then round 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Civilian | Town      | No night skill; observes, debates, and votes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **Team chat.** Available only at night to living Hitmen in rooms starting with ≥ 2 Hitmen, and living Spies who
 are not hostages in rooms starting with ≥ 2 Spies. Hitman and Spy channels are separate and invisible to each
@@ -156,12 +140,12 @@ night skills. This is stricter than the original GDD, which retained night skill
 actions, snapshot `can_act` is always `false`, and hostage bots also stop acting. Victims remain on the town team.
 
 - At night end, victims are **announced to all players**: the public roster includes `hostage: true` and
-  `hostage_round` (the night they were captured), and a *Disandera* (Hostage) stamp stays on their card until
+  `hostage_round` (the night they were captured), and a _Disandera_ (Hostage) stamp stays on their card until
   the match ends.
 - Existing hostages cannot be taken hostage or Gagged again (the engine rejects this and the UI disables them
   as targets), avoiding wasted Syndicate nights.
-- During the night, only Hitmen see the *Disandera* stamp for their team's victim that night. Guard-protected
-  targets remain secret from the town; Hitmen see a *Disandera* stamp marked *GAGAL* (FAILED), fading next day.
+- During the night, only Hitmen see the _Disandera_ stamp for their team's victim that night. Guard-protected
+  targets remain secret from the town; Hitmen see a _Disandera_ stamp marked _GAGAL_ (FAILED), fading next day.
 
 **Gag Order.** Restricts only public chat until the next day (including that round's Tribunal, if any). Voting
 and night skills remain available, and Gag does not reduce the town's voting strength for win conditions.
@@ -213,7 +197,7 @@ players, all phases including preparation and completion) includes `hitman_remai
 Single-Hitman rooms have `hitman_remaining: null` and unchanged execution text. In single-Hitman rooms, the
 town already knows whether the executed player was a Hitman because the game ends or continues. This announcement
 provides equivalent information in multi-Hitman rooms without revealing the victim's role. Without it, a two-Hitman
-Syndicate is too strong (see [Measurement history](#measurement-history)). The count changes only through
+Syndicate is too strong (see [Composition balance](#composition-balance)). The count changes only through
 execution or leaving.
 
 The results screen shows the winning team, the reason, the current account's victory or defeat, counts of living,
@@ -270,53 +254,28 @@ so chat, votes, and actions remain usable.
 
 ## Match end and survey
 
-The results screen congratulates the individual winner or winning team, lists winners with their roles, and
-shows final statistics. A **survey** appears below.
+The results screen shows the winning team, players' roles, and final statistics. Its survey button opens a
+Google Form, also opened automatically after a 10-second countdown. Choosing **Lihat meja** cancels that timer.
+`googleSurveyUrl` in `frontend/src/app/core/game.service.ts` prefills display name, role, outcome, and room code.
+The form opens in a new tab; if the browser blocks it, the current tab navigates to the form instead.
 
-- Administrators configure questions, answer types (stars, numeric scales, multiple choice, text), scale ranges,
-  and endpoint meanings in the **Survei** (Survey) panel, not in the frontend. Since November 13, 2026, the default
-  set contains ten formal research questions from migration V12; their list and the bot aspects measured are in
-  [V12 notes](backend/migrations/README.md#v12-notes).
-- A multiple-choice option named `Lainnya` (Other) opens a free-text field, stored as `Lainnya: <answer>`.
-- Optional multiple-choice, star, and scale answers can be cleared with "Kosongkan pilihan" (Clear Selection).
-  While Submit is disabled, incomplete question numbers appear above it. Entered answers remain when players
-  open "Lihat meja" (View Table) or "← Pengumuman" (Announcement), then return to the questionnaire.
-- New questions are appended at the bottom. Drag the ⋮⋮ handle or use ▲▼ (Alt+↑/↓) to reorder them; the order is
-  saved immediately through `PUT /api/panel/survey/questions/order` and used by the player form and CSV exports.
-- Each human account submits once per match; simultaneous duplicate submissions also return "already submitted".
-  Submissions with no answers are rejected (400), leaving the survey available. Responses store a snapshot of
-  each question at submission time plus the player's role, team, and outcome.
-- Surveys are tied to usernames. Usernames still present in participant archives or responses cannot be reused
-  by another account through registration, renaming, or admin creation, even after the original account is deleted.
-- Human participants of every completed match are archived in `match_participants`, allowing submissions after
-  leaving a room, room cleanup, or server restart. If archiving fails, the backend retains participants in memory
-  for 30 minutes. V12 removes archives for matches completed before November 13, 2026, so those older matches
-  can no longer receive surveys.
-- Until a survey is completed, Main shows "Mohon isi survei untuk pertandingan di ruangan …" (Please complete
-  the survey for the match in room …) above the binder, one scrollable row per match. X hides it only until Main
-  is reopened. Form text, thanks, and reminders use formal Indonesian ("Anda").
-- The Survey panel displays:
-  - One submission per person: one submission means one account answering for one match. For accounts answering
-    across matches, only the latest submission is shown and counted (latest timestamp; highest `match_id` breaks
-    ties). Older submissions remain in the database.
-  - Respondent and match counts, plus "N kiriman lama tidak ditampilkan" (N older submissions not shown), if any.
-  - Answer-distribution charts for each question, using each person's latest submission.
-  - A respondent list, one row per person, newest first, with the account's display name (username if deleted),
-    room, role, team, outcome, and answered-question count. Clicking a name opens every answer in that submission,
-    the match's bots, username, and match number. Data comes from `GET /api/panel/survey/respondents`
-    (`total_people`, `total_matches`, and `total_submissions_all` counts all submissions, including older ones).
-    The average-by-bot-method table was removed because the thesis no longer compares methods.
-- The Survey panel can also permanently delete all responses and participant archives (the administrator types
-  BERSIHKAN), then delete questions with no responses. CSV exports are explained in
-  [README.md](README.md#administrator-panel).
+Main obtains reminders from `GET /api/survey/pending`. Opening or dismissing a reminder hides it in localStorage
+for that account for eight days. The frontend filters reminders to matches from the last seven days; the backend
+returns up to 20 pending matches without that age filter. Opening the form
+does **not** prove it was submitted: Google Form answers are not reported back to the game or imported into MySQL.
+
+The backend still implements its own survey endpoints and the administrator **Survei** menu. These manage
+`survey_questions`, `survey_responses`, and archived match participants. Their charts and CSV exports describe
+answers submitted through that backend API; they do not include Google Form responses. Current player screens
+do not render `SurveyForm` or submit answers through `POST /api/rooms/{code}/survey`.
 
 ### Playing again in the same room
 
-"Main lagi" (Play again) on the results screen, the survey footer, and the board view, or PLAY AGAIN in a lobby
+"Main lagi" (Play again) on the results screen and the board view, or PLAY AGAIN in a lobby
 showing a finished match, calls `POST /api/rooms/{code}/rematch`. Any member may press it once the match has a
 winner. The room returns to the lobby with the same code, host, members, and bot count, and the presser goes to the
 lobby; the host starts the next match as usual. Members who have not come back yet are listed as `away` in the room
-snapshot ("Masih di hasil" on their seat). They keep seeing their results and can still submit that match's survey
+snapshot ("Masih di hasil" on their seat). They keep seeing their results and can still open that match's Google Form
 (`GET /game` keeps serving the finished match to its players). Opening the lobby or joining by code counts as coming
 back. When the host starts, members still away are dropped from the room instead of being pulled into the new match,
 and an away member who creates or joins another room is released, just as with a finished room.
@@ -364,12 +323,13 @@ for survey analysis. Code locations are in [CODE_GUIDE.md](CODE_GUIDE.md#bot-bra
      being a bot or AI, no role/action leaks, target named), then sent immediately; IndoBERT reads it afterward.
      All routes fail or no key → persona-specific template variants. The writing route is recorded in traces
      (`penulis`).
-   - Prompts include the triggering chat (accusation, Tribunal vote, or question directed at the bot) and the bot's
-     previous sentence, without template examples. Bots therefore respond to actual events and may address their
-     accuser or questioner. LLM sentences that barely paraphrase recently heard dialogue (similarity ≥ 0.75)
-     are rejected and rewritten.
-   - Pre-send IndoBERT rereading was archived on November 4, 2026 because it took longer than the LLM itself
-     (median 5.7 seconds, p95 21 seconds); the archive is outside the repository at `../arsip_validasi_nlg_2026-11-04/`.
+   - Public prompts include the triggering chat, up to 12 recent messages, up to four of the bot's recent
+     messages, and short style examples. They request one short informal sentence, usually 3–7 words, at most
+     220 characters, with consistent aku/kamu or gue/lu pronouns and no saya. Examples guide style; the plan
+     still determines the target and allowed facts. The rule checker permits at most two sentences.
+   - Public LLM dialogue uses the persona description; templates, prepared facts, and team-chat prompts still
+     use the persona's configured pronouns. Team prompts request 1–2 sentences and may contain the team role.
+     LLM sentences too similar to recently heard dialogue (similarity ≥ 0.75) are rejected and rewritten.
 
 ### Scheduling and speaking turns
 
@@ -462,13 +422,6 @@ Details are in the `npc_fuzzy` notebook's per-role strategy section.
   per night. Messages explain the bot's chosen target and reason, agreement/disagreement with a teammate, or
   a target switch. LLMs or templates write them without IndoBERT. Team-chat content does not change targets.
 
-### Archived methods
-
-Utility AI and Behavior Tree once alternated with Fuzzy, then were archived on November 3, 2026 outside the repo
-at `../arsip_bt_utility_2026-11-03/` (last commit containing both: `2d0e9b9`; restoration instructions are in that
-folder's README). Historical `match_bots`, `checker_traces`, and survey data may retain those method values,
-and the panel can still display them.
-
 ## Composition balance
 
 Target: a 40–60% town win rate for every room size. All figures here come from bot-versus-bot matches, so they
@@ -485,71 +438,9 @@ human-match data indicates otherwise.
 - Selection rule: if a composition with ≥ 2 Hitmen gives a 40–60% town win rate, choose the one closest to 50%.
   Hitman and Spy counts must not decrease as participant count rises, and 4–6-player rooms retain one Hitman.
 
-### Current figures (November 7, 2026)
+### Checking the current release
 
-The [Rooms and roles](#rooms-and-roles) table was measured on November 7, 2026 using Fuzzy only, after three bot
-fixes that day: scoring all eligible Hitman accusation types, using possible nights in Peek claims, and avoiding
-repeated Stalker claims within a round. Illegal actions: 0; matches without a winner: 0.
-
-- Compared with November 6 (`be1bf7f`, same seeds), 4–6 and 10 players were unchanged; 7/8/9 players shifted
-  +2.5/−1.5/+1.0 percentage points (paired differences).
-- **7 players (60.5%) slightly exceeded the target in 200 games**, so the test was rerun with 1000 games (same
-  first 200 seeds): 55.1% ± 3.1. Before the fixes: 54.6% ± 3.1 (paired difference +0.5 ± 1.1; 19 games flipped
-  to town, 14 to Hitman). Composition was unchanged.
-- **10 players (59.5%) remain close to the upper target bound.**
-- Before the brain rework (Fuzzy only, `1f11806`), rates were 40.0/65.5/70.0/25.0/28.0/41.0/46.5% for 4–10 players.
-
-### Forced-vote A/B test
-
-`PAKSA_VOTE_KRITIS` enabled versus disabled, Fuzzy only, 200 games per size, 6 steps per phase, identical seeds
-for both policies. Measured November 6, 2026 at `4a5e48f`, before Hostage tie-breaking changes and handling claims
-by proven Hitmen. Reproduction script: `backend/tests/simulasi/uji_ab_vote.py`.
-
-| Town wins | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| No forced vote | 65.0% | 58.0% | 54.0% | 39.5% | 37.0% | 40.0% | 39.5% |
-| Force when critical | 49.5% | 48.0% | 54.5% | 55.5% | 53.5% | 50.5% | 54.0% |
-
-Without forced voting, 4 players exceed 60% and 7–10 players are at or below 40%. With it, every size is at
-48–56%. Therefore, **forced voting remains enabled**. The reasoning matches the rules: a critically threatened
-town that abstains lets another vote, possibly a Hitman's, decide the execution.
-
-History: the older test (6 players, `PAKSA_VOTE_BUKTI_LEMAH` without a critical-state condition, mixed methods
-still present) selected Fuzzy without forced voting (forced → unforced: October 26, 50.5% → 58.5%; November 1,
-52.0% → 60.0%).
-
-### Measurement history
-
-Measurements before November 3, 2026 used **mixed methods**: Fuzzy, Utility AI, and Behavior Tree alternated as
-bot brains. Entries below are newest first.
-
-- **November 1, 2026** (after announcing Hostage victims to everyone and switching Hitman targets after Hostage
-  failed against the same target on two consecutive nights): the same composition yielded
-  49.5/65.5/71.0/46.5/43.5/50.0/58.0% for 4–10 players. Composition stayed unchanged: 7–10 players remained at
-  40–60%, with no stalled matches. The voting-policy A/B test repeated the same direction (Fuzzy unforced 60.0%
-  vs forced 52.0%; Utility AI forced 81.0% vs 30.5%; Behavior Tree forced 97.5% vs 61.5%), so per-method policies
-  were unchanged.
-- **October 27, 2026** (after Hitman bots stopped opening votes and Utility AI bots adopted forced voting):
-  7–10 players all reached 40–60% for the first time: 47.5/42.5/56.5/59.5%; 4–6 players: 47.5/61.5/70.0%.
-  Comparisons: 7 players, 1/1/1 64.0% and 2/1/1 36.5%; 8 players, 2/1/1 40.0%; 9 players, 2/1/1 46.0%
-  (Spy count decreases, disallowed) and 3/2/1 19.0%; 10 players, 2/1/1 53.0% (Spy count decreases, disallowed),
-  3/2/1 27.5%, 3/1/1 27.0%.
-- **October 23, 2026** (new rules: day → Tribunal → night, no round-1 Tribunal, Hostage disables all actions,
-  Tribunal +30 seconds; 6 steps per phase):
-  - **7 players** changed from 1/1/1 (75.0% town wins) to 2 Hitmen + 2 Spies (42.0%); 2/1/1 gave only 26.0%.
-  - **8 players** retained 2/2/1 (48.5%; 2/1/1: 42.0%).
-  - **9 and 10 players** retained 2/2/1 despite town win rates of 64.5% and 67.0%. The only 40–60% candidate was
-    2/1/1 (57.0% and 59.5%), which reduced Spy count, while three Hitmen were too strong (9: 3/2/1 15.0%;
-    10: 3/2/1 29.5%, 3/1/1 17.0%).
-- **Initial selection** (old order: day → night → Tribunal). If no composition with ≥ 2 Hitmen reached 40–60%,
-  that size retained one Hitman.
-  - Rejected comparisons: 7 players with two Hitmen + one Spy 26.0%, and two Hitmen + two Spies 37.5% (both below
-    40%, so one Hitman remained); two Hitmen + one Spy at 8 and 9 players 37.5% and 39.0%; three Hitmen at
-    9 and 10 players 4–16%; at 10 players, two Hitmen + one Spy 46.5% was closer to 50%, but Spy count could not
-    drop from two (at 9 players), so two Spies were chosen (57.0%).
-  - Without remaining-Hitman announcements, two Hitmen were too strong: town won only 21–32% at 8–10 players.
-  - Selection was repeated with 6 decision steps per phase because 9–10-player results were sensitive to step
-    count. The table stayed: 8 and 9 players balanced (53.5% and 52.0%). At 10 players, no candidate reached
-    40–60% (2/2/1: 64.5%; 2/1/1: 61.5% but Spy count cannot decrease; 3/2/1: 29.0%; 3/1/1: 15.5%), so the
-    closest-to-50% composition satisfying the monotonic rule was chosen: 2/2/1, favoring town. Seven players
-    deliberately retained one Hitman despite favoring town (71%), because two Hitmen gave only 32–37.5%.
+Run the simulation against the commit being evaluated and report its commit, seeds, room sizes, and policy.
+The current implementation enables forced voting in critical situations (`PAKSA_VOTE_KRITIS`). The comparison
+script is `backend/tests/simulasi/uji_ab_vote.py`. Bot-only simulations use controlled NLU labels and do not
+measure player survey results or production response times.

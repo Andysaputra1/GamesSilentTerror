@@ -1,2 +1,4 @@
 <router-outlet></router-outlet>
-<app-fullscreen-invite />
+@if (!dokumentasiTerbuka) {
+  <app-fullscreen-invite />
+}

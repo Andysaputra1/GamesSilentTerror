@@ -24,6 +24,21 @@ const angularApp = new AngularNodeAppEngine();
  * MIDDLEWARE: sajikan aset hasil build browser sebelum memproses route halaman.
  */
 app.use(
+  '/dokumen',
+  express.static(join(browserDistFolder, 'dokumen'), {
+    maxAge: 0,
+    index: false,
+    redirect: false,
+    setHeaders(response) {
+      response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      response.setHeader(
+        'Content-Security-Policy',
+        "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+      );
+    },
+  }),
+);
+app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
     index: false,

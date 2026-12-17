@@ -98,8 +98,10 @@ class PanelTests(unittest.TestCase):
             self.assertIn(judul, page.text)
             self.assertTrue(page.headers["content-type"].startswith("text/html"))
             self.assertTrue(
-                page.headers["content-security-policy"].startswith("sandbox allow-scripts;")
+                page.headers["content-security-policy"].startswith("sandbox allow-scripts ")
             )
+            self.assertNotIn("allow-same-origin", page.headers["content-security-policy"])
+            self.assertIn("allow-popups-to-escape-sandbox", page.headers["content-security-policy"])
         self.assertEqual(self.client.get("/panel/dokumen/..%2Fpanel%2Fpanel.js").status_code, 404)
         self.assertEqual(self.client.get("/panel/dokumen/lain").status_code, 422)
         # Dokumen metode yang diarsipkan keluar dari daftar, bukan menjadi 500 karena berkasnya hilang.

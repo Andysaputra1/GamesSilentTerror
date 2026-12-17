@@ -357,7 +357,7 @@ lagi untuk membuka kartu tahapnya. Jumlah di setiap kotak dihitung dari file saa
 <p class="sub-kartu">Jalur Model 2 (target)</p>
 <ol class="alur-kotak" aria-label="Jalur data Model 2"><li><a class="ak " href="#t-sumber" data-p-judul="Kalimat sumber" data-p-dari="jobs.json: satu baris dataset_final3.csv per job (source_csv_row, source_group)." data-p-arti="Label intent sumber menjadi intent pesan utama; kasus menentukan bentuk riwayatnya." data-p-pakai="Prompt pilot manual."><b>Kalimat sumber</b><span>775 job, 31 kasus × 25</span></a></li><li><a class="ak " href="#t-pilot" data-p-judul="Pilot manual 25" data-p-dari="label_target_manual.py: prompt ditempel ke LLM web, jawaban JSON diimpor dan divalidasi." data-p-arti="LLM menulis riwayat, roster, pesan utama, dan anotasi target per kasus." data-p-pakai="Sesi lolos ke tahap periksa."><b>Pilot manual 25</b><span>775/775 lolos validasi</span></a></li><li><a class="ak " href="#t-revisi" data-p-judul="Periksa dan revisi" data-p-dari="revisi_log.jsonl dan ringkasan_revisi.md di manual_pilot_25." data-p-arti="Kalimat tidak natural, label, singkatan, dan aturan game diperbaiki." data-p-pakai="351 sesi bertanda direvisi."><b>Periksa dan revisi</b><span>826 pesan di 351 sesi</span></a></li><li><a class="ak tegas" href="#t-relabel" data-p-judul="Relabel 26 Okt" data-p-dari="ATURAN_LABEL.md bagian target; log yang sama." data-p-arti="Terutama target neutral baru untuk pesan riwayat." data-p-pakai="Dataset target sekarang (775 sesi)."><b>Relabel 26 Okt</b><span>261 pesan berubah</span></a></li><li><a class="ak " href="#t-tambahan-target" data-p-judul="Tambahan 27 Okt" data-p-dari="dataset_target_tambahan.csv ditulis Codex, dicek cek_tambahan.py." data-p-arti="Kasus yang paling sering salah; riwayat ditulis ulang agar tidak berulang." data-p-pakai="80% train, 20% uji tambahan."><b>Tambahan 27 Okt</b><span>+500 sesi, 14 kasus</span></a></li><li><a class="ak " href="#t-bagi-target" data-p-judul="Pembagian per grup" data-p-dari="StratifiedGroupKFold: grup kalimat sumber, strata kasus." data-p-arti="Train / validation / test; satu kalimat sumber tidak pernah di dua sisi." data-p-pakai="Uji tambahan 100 sesi dilaporkan terpisah."><b>Pembagian per grup</b><span>train 496+400, val 124, test 155 sesi</span></a></li><li><a class="ak " href="#t-pasangan" data-p-judul="Pasangan kandidat" data-p-dari="bentuk_pasangan: satu teks per pemain roster, ditambah pemain semu." data-p-arti="Nama disamarkan; label relasi atau tidak_ada." data-p-pakai="Train / validation / test Model 2."><b>Pasangan kandidat</b><span>train 5.377, val 745, test 931</span></a></li><li><a class="ak aksi" href="#s-bagi" data-p-judul="Siap dilatih" data-p-dari="training_summary.json Model 2 (dicocokkan saat build)." data-p-arti="Jumlah ini sama dengan artefak model yang dimuat game." data-p-pakai="Fine-tuning IndoBERT di nlu_target.ipynb."><b>Siap dilatih</b><span>train 5.377 pasangan</span></a></li></ol>
 <p class="sub-kartu">Jalur uji (bukan data latih)</p>
-<ol class="alur-kotak" aria-label="Jalur uji kalimat bot"><li><a class="ak " href="#t-uji-rombak" data-p-judul="Kalimat bot rombak" data-p-dari="uji_kalimat_rombak.csv: kalimat templat bot sesudah rombak otak (Fase 8)." data-p-arti="Bukan data latih; harapan intent dan target ditulis per kalimat." data-p-pakai="Uji V3 model yang sedang dipakai."><b>Kalimat bot rombak</b><span>414 kalimat templat</span></a></li><li><a class="ak " href="#t-uji-rombak" data-p-judul="Dibaca model" data-p-dari="uji_kalimat_rombak_hasil_fase8.csv." data-p-arti="Kalimat yang salah baca dikumpulkan." data-p-pakai="Bahan Fase 10."><b>Dibaca model</b><span>intent 414/414, target 380/414</span></a></li><li><a class="ak tegas" href="#k-fase10" data-p-judul="Fase 10" data-p-dari="Rencana rombak otak (plan05 bagian 15)." data-p-arti="Label tetap tiga; aturan kalimat bot ditambah ke ATURAN_LABEL.md." data-p-pakai="Model baru untuk game."><b>Fase 10</b><span>latih ulang oleh pemilik proyek</span></a></li></ol>
+<ol class="alur-kotak" aria-label="Jalur uji kalimat bot"><li><a class="ak " href="#t-uji-rombak" data-p-judul="Kalimat bot rombak" data-p-dari="uji_kalimat_rombak.csv: kalimat templat bot sesudah rombak otak (Fase 8)." data-p-arti="Bukan data latih; harapan intent dan target ditulis per kalimat." data-p-pakai="Uji V3 model yang sedang dipakai."><b>Kalimat bot rombak</b><span>414 kalimat templat</span></a></li><li><a class="ak " href="#t-uji-rombak" data-p-judul="Dibaca model" data-p-dari="uji_kalimat_rombak_hasil_fase8.csv." data-p-arti="Kalimat yang salah baca dikumpulkan." data-p-pakai="Bahan Fase 10."><b>Dibaca model</b><span>intent 414/414, target 380/414</span></a></li><li><a class="ak tegas" href="#" data-p-judul="Fase 10" data-p-dari="Rencana rombak otak (plan05 bagian 15)." data-p-arti="Label tetap tiga; aturan kalimat bot ditambah ke ATURAN_LABEL.md." data-p-pakai="Model baru untuk game."><b>Fase 10</b><span>latih ulang oleh pemilik proyek</span></a></li></ol>
 <p class="kecil">Kotak putus-putus = relabel atau rencana yang mengubah label; kotak tebal = data yang sudah dicocokkan dengan
 artefak model. Dua jalur bertemu di tahap <b>Pesan sesi</b>: sesi train Model 2 ikut melatih Model 1.</p>
 <h3 id="tahap-intent">Tahap jalur Model 1</h3>
@@ -943,59 +943,8 @@ tabel <a href="#s-kasus-target">bagian 4</a>.</p>
 <a href="kode-nlu-target#b-transformer-indobert">Kode NLU Target</a> dan <a href="diagram-alir-nlu#hitung">Diagram Alir NLU</a>.</p>
 <aside class="ringkasan" aria-label="Ringkasan bagian 6"><p class="ringkasan-judul">Ringkasan bagian 6</p><ul><li>Model 1 dilatih dengan 8.623 chat; validation 842 dan test 1.123 hanya dari dataset_final3.</li><li>Model 2 dilatih dengan 5.377 pasangan; sebagian besar berlabel tidak_ada karena kebanyakan pemain bukan target.</li><li>Label offend paling banyak (46,9% chat bersih) dan defend paling sedikit.</li><li>Relasi neutral di pesan utama jauh lebih sedikit dari offend dan defend, jadi skornya perlu dibaca hati-hati.</li></ul></aside>
 
-<h2 id="s-kekurangan"><span class="nomor">7</span> Kekurangan dan rencana</h2>
-<p class="guna">Hal yang perlu diketahui sebelum memakai angka dataset dan model ini sebagai klaim skripsi.</p>
-<section class="kartu rumus" id="k-sintetis"><div class="kepala-kartu"><h4>Semua kalimat sintetis, belum diukur di chat pertandingan</h4><span class="letak">kekurangan</span></div>
-<p>Kalimat intent ditulis LLM dari prompt niat dan persona, sesi target ditulis LLM web dan agen Codex. Tidak ada chat
-pertandingan manusia di data latih maupun test. Skor test hanya menunjukkan model mampu meniru gaya data sintetis;
-ketepatan di chat sungguhan belum diukur. Pencatat NLU pertandingan (<code>baca_chat</code>) sudah menyimpan bacaan chat
-dalam format dataset, jadi bahan untuk pengukuran itu bisa dikumpulkan.</p></section><section class="kartu rumus" id="k-pelabel"><div class="kepala-kartu"><h4>Pelabel dan pemeriksa bukan manusia independen</h4><span class="letak">kekurangan</span></div>
-<p>Label awal dan relabel 26 Oktober dikerjakan LLM atau agen dengan aturan tertulis; tinjauan makna data tambahan juga oleh
-Codex. Belum ada kesepakatan antar-penilai manusia (inter-annotator agreement). Kode aturan per kalimat tidak disimpan di
-dataset, hanya di log relabel (593 baris), jadi sebaran O-*, D-*, N-* untuk seluruh data tidak diketahui.</p></section><section class="kartu rumus" id="k-memori"><div class="kepala-kartu"><h4>Anotasi riwayat di data selalu benar</h4><span class="letak">kekurangan</span></div>
-<p>Di dataset, anotasi pesan riwayat (memori) adalah label benar. Di game, anotasi itu berasal dari bacaan model sebelumnya
-yang bisa salah, dan kesalahan bisa menular ke pesan berikutnya. Skor Model 2 di test adalah batas atas. Konteks yang dibaca
-dibatasi 12 pesan terakhir.</p></section><section class="kartu rumus" id="k-salah-baca"><div class="kepala-kartu"><h4>Salah baca yang diketahui</h4><span class="letak">kekurangan</span></div>
-<ul>
-<li><q>Aku bukan Hitman ya, aku warga biasa. Jangan vote aku dulu.</q> Pada uji main 7 November 2026 kalimat ini dikirim
-pemain uji otomatis, dan IndoBERT membacanya sebagai <b>membela orang lain</b>, bukan hanya pengirim (riwayat chat lengkap
-pertandingan itu tidak tersimpan di berkas dataset). Diulang dengan model yang sama lewat <code>sumber/cek_salah_baca.py</code>
-(13 November): tanpa riwayat, sesudah dituduh, atau bila pertanyaan pengirim sudah dijawab, targetnya hanya pengirim (defend);
-bila pesan terakhir sebelumnya adalah pertanyaan pengirim ke Citra (pemain uji itu memang bertanya ke pemain lain lebih dulu),
-Citra ikut terbaca defend. Dataset punya kalimat yang mirip, misalnya
-<q>aku bukan Hitman, aku warga biasa; itu sebabnya nggak ada skill buat kulaporkan</q> (D-b, tambahan 27 Oktober), tetapi
-jarang dengan riwayat berupa pertanyaan pengirim sendiri.</li>
-<li><q>Aku orang baik kok.</q> Di uji kalimat rombak Fase 8, intent <span class="lab lab-defend">defend</span> sudah benar, tetapi
-target <b>menambah pemain lain</b>: harapan <code>[{&quot;Nara&quot;: &quot;defend&quot;}]</code>, bacaan model
-<code>{&quot;Nara&quot;: &quot;defend&quot;, &quot;Andi&quot;: &quot;defend&quot;}</code>, dengan riwayat <q>Andi: Nara, kamu role apa?</q>. Polanya sama dengan kalimat di
-atas: lawan bicara terakhir ikut mendapat relasi pesan. Kalimat "orang baik" juga belum tertulis di aturan dan sangat jarang
-di data.</li>
-<li>Kalimat bot yang memuat fakta bukti dengan nama ketiga ("Eka sempat menuduh Budi, lalu Eka disandera") membuat Model 2
-memberi relasi ke nama ketiga itu atau membalik relasinya (<a href="#t-uji-rombak">uji kalimat rombak</a>).</li>
-</ul></section><section class="kartu rumus" id="k-catatan"><div class="kepala-kartu"><h4>Catatan yang tidak lagi cocok</h4><span class="letak">kekurangan</span></div>
-<ul>
-<li>Baris awal <code>ATURAN_LABEL.md</code> masih menyebut nama aksi bot lama (ungkap, klaim_palsu, info_sandera, ajak_bicara). Aksi
-chat bot sekarang di <code>INTENT_AKSI</code>: bela_diri, jawab, bela_orang, tuduh, tanya_info. Rencana Fase 10 memperbarui baris itu.</li>
-<li>Tugas kasus di <code>label_target.py</code> masih menulis "target kosong" untuk kasus neutral (neutral_names,
-neutral_status, nickname), padahal sejak relabel 26 Oktober pemain yang disebut atau disapa berelasi neutral. Kartu kasus
-yang terkena diberi catatan.</li>
-<li>Model yang dimuat game sama dengan artefak run 27 Oktober yang dicocokkan di halaman ini: intent dan target
-(<code>metrics.json</code> salinan di <code>backend/artifacts/indobert</code> sama byte per byte).</li>
-</ul></section><section class="kartu rumus" id="k-fase10"><div class="kepala-kartu"><h4>Rencana Fase 10: latih ulang oleh pemilik proyek</h4><span class="letak">rencana</span></div>
-<p>Rencana rombak otak bot (<code>plan/plan05.md</code> bagian 15) menetapkan label tetap tiga
-(<span class="lab lab-offend">offend</span>, <span class="lab lab-defend">defend</span>, <span class="lab lab-neutral">neutral</span>). Coder menyiapkan contoh, menguji, menulis data tambahan, dan membuat
-laporan; <b>pelatihan dijalankan pemilik proyek</b>. Bahannya:</p>
-<ul>
-<li>Kalimat templat bot di <code>uji_kalimat_rombak.csv</code> (414 kalimat) beserta harapan intent dan targetnya.</li>
-<li>Keputusan label kalimat bot yang ditulis ke <code>ATURAN_LABEL.md</code> di awal fase, sebelum data ditulis, misalnya:
-"Aku orang baik kok." = defend (D-a) ke pengirim; "Aku Stalker, kemarin aku Peek Budi, dia bersih." = Budi defend,
-pengirim bukan target; "Pindah dari Eko ke Budi aja." = Budi offend, Eko bukan target; "Yang nuduh aku malah berubah-ubah."
-= penuduh offend, pengirim bukan target; "Setuju vote Budi, Dodi?" = Budi offend, Dodi bukan target; "Kok Dodi diam aja?"
-= Dodi offend (O-d).</li>
-<li>Salah baca yang diketahui di atas, terutama pembelaan diri dan fakta bukti dengan nama ketiga.</li>
-<li>Uji V3 per kasus sesudah model baru, lalu model disalin ke <code>backend/artifacts/indobert</code>.</li>
-</ul></section>
-<aside class="ringkasan" aria-label="Ringkasan bagian 7"><p class="ringkasan-judul">Ringkasan bagian 7</p><ul><li>Data latih dan test seluruhnya sintetis; ketepatan pada chat pertandingan nyata belum diukur.</li><li>Label dibuat LLM atau agen dengan aturan tertulis, tanpa kesepakatan antar-penilai manusia.</li><li>Skor Model 2 adalah batas atas, karena anotasi riwayat di data selalu benar.</li><li>Salah baca yang diketahui: pembelaan diri terbaca membela orang lain, “Aku orang baik kok.” menambah target, dan fakta bukti dengan nama ketiga.</li><li>Fase 10 melatih ulang IndoBERT dengan label tetap tiga; pelatihannya dijalankan pemilik proyek.</li></ul></aside><h2 id="kesimpulan">Kesimpulan akhir</h2>
+
+<h2 id="kesimpulan">Kesimpulan akhir</h2>
 
 <p>Dataset NLU Silent Terror terdiri dari dua bagian. Dataset intent berisi 5.615 kalimat chat buatan LLM
 yang dilabel ulang dengan aturan tertulis (O-*, D-*, N-*), ditambah 100 chat untuk pola yang sering
@@ -1048,60 +997,60 @@ belum diukur. Salah baca yang sudah diketahui menjadi bahan Fase 10, saat pemili
 <span class="no">76</span>
 <span class="no">77</span>)</code></pre><p class="pk-file"><code>training/prethesis/lama/generateDataset/generate.py</code>, baris 83–141</p><pre class="kode-asli" tabindex="0"><code><span class="no">83</span><span class="wk">def</span> <span class="wf">generate_dataset</span>():
 <span class="no">84</span>    print(<span class="ws">"Mulai men-generate dataset sintetis menggunakan "</span> + model + <span class="ws">"...\n"</span>)
-<span class="no">85</span>    
+<span class="no">85</span>
 <span class="no">86</span>    os.makedirs(<span class="ws">"data"</span>, exist_ok=<span class="wk">True</span>)
 <span class="no">87</span>    dataset_path = <span class="ws">"data/chat_dataset2.csv"</span>
-<span class="no">88</span>    
+<span class="no">88</span>
 <span class="no">89</span>    file_exists = os.path.isfile(dataset_path)
-<span class="no">90</span>    
+<span class="no">90</span>
 <span class="no">91</span>    <span class="wk">with</span> open(dataset_path, <span class="ws">"a"</span>, newline=<span class="ws">""</span>, encoding=<span class="ws">"utf-8"</span>) <span class="wk">as</span> file:
 <span class="no">92</span>        writer = csv.writer(file)
-<span class="no">93</span>        
+<span class="no">93</span>
 <span class="no">94</span>        <span class="wk">if</span> <span class="wk">not</span> file_exists:
 <span class="no">95</span>            writer.writerow([<span class="ws">"teks_chat"</span>, <span class="ws">"label_intent"</span>])
-<span class="no">96</span>                    
+<span class="no">96</span>
 <span class="no">97</span>        <span class="wk">for</span> intent_name, intent_desc <span class="wk">in</span> intent_dict.items():
 <span class="no">98</span>            print(<span class="ws">f"Memproses kelas: [{intent_name}]..."</span>)
-<span class="no">99</span>                     
-<span class="no">100</span>                        
+<span class="no">99</span>
+<span class="no">100</span>
 <span class="no">101</span>            <span class="wk">for</span> idx, current_persona <span class="wk">in</span> enumerate(personas):
 <span class="no">102</span>                nama_persona_log = current_persona.split(<span class="ws">'.'</span>)[<span class="wn">0</span>].strip()
 <span class="no">103</span>                print(<span class="ws">f"  &gt; Iterasi ke-{idx+1} untuk {intent_name} ({nama_persona_log})..."</span>)
 <span class="no">104</span>                prompt = prompt_template.format(intent_name=intent_name, intent_desc=intent_desc, persona=current_persona)
-<span class="no">105</span>                
+<span class="no">105</span>
 <span class="no">106</span>                <span class="wk">try</span>:
 <span class="no">107</span>                    response = llm.invoke(prompt)
-<span class="no">108</span>                    
+<span class="no">108</span>
 <span class="no">109</span>                    <span class="wc"># 1. Bersihkan markdown jika LLM ngeyel menambahkan blok kode</span>
 <span class="no">110</span>                    output_text = response.content.strip()
 <span class="no">111</span>                    output_text = output_text.replace(<span class="ws">"```csv"</span>, <span class="ws">""</span>).replace(<span class="ws">"```text"</span>, <span class="ws">""</span>).replace(<span class="ws">"```"</span>, <span class="ws">""</span>).strip()
-<span class="no">112</span>                    
+<span class="no">112</span>
 <span class="no">113</span>                    lines = output_text.split(<span class="ws">'\n'</span>)
 <span class="no">114</span>                    <span class="wk">for</span> line <span class="wk">in</span> lines:
 <span class="no">115</span>                        <span class="wk">if</span> <span class="wk">not</span> line.strip():
 <span class="no">116</span>                            <span class="wk">continue</span>
-<span class="no">117</span>                            
+<span class="no">117</span>
 <span class="no">118</span>                        <span class="wc"># 2. Pisahkan berdasarkan simbol pipa (|)</span>
 <span class="no">119</span>                        parts = line.split(<span class="ws">'|'</span>)
-<span class="no">120</span>                        
+<span class="no">120</span>
 <span class="no">121</span>                        <span class="wk">if</span> len(parts) != <span class="wn">2</span>:
 <span class="no">122</span>                            <span class="wk">continue</span>
-<span class="no">123</span>                        
+<span class="no">123</span>
 <span class="no">124</span>                        chat, label = parts
-<span class="no">125</span>                        
+<span class="no">125</span>
 <span class="no">126</span>                        <span class="wc"># 3. Validasi label</span>
 <span class="no">127</span>                        <span class="wk">if</span> label.strip() == intent_name:
 <span class="no">128</span>                            writer.writerow([
 <span class="no">129</span>                                chat.strip(),
 <span class="no">130</span>                                label.strip()
 <span class="no">131</span>                            ])
-<span class="no">132</span>                                                                                                        
-<span class="no">133</span>                    file.flush() 
+<span class="no">132</span>
+<span class="no">133</span>                    file.flush()
 <span class="no">134</span>                    sleep(<span class="wn">2</span>)
-<span class="no">135</span>                    
+<span class="no">135</span>
 <span class="no">136</span>                <span class="wk">except</span> Exception <span class="wk">as</span> e:
 <span class="no">137</span>                    print(<span class="ws">f" [X] Error saat memproses {intent_name} iterasi {idx+1}: {e}\n"</span>)
-<span class="no">138</span>                    
+<span class="no">138</span>
 <span class="no">139</span>            print(<span class="ws">f"Selesai mengumpulkan data untuk {intent_name}!\n"</span>)
 <span class="no">140</span>
 <span class="no">141</span>    print(<span class="ws">f"Selesai! Dataset berhasil disimpan di: {dataset_path}"</span>)</code></pre>
@@ -1133,7 +1082,7 @@ belum diukur. Salah baca yang sudah diketahui menjadi bahan Fase 10, saat pemili
 <span class="no">13</span>    report = {
 <span class="no">14</span>        <span class="ws">"dataset_path"</span>: str(path),
 <span class="no">15</span>        <span class="ws">"rows_raw"</span>: len(raw),
-<span class="no">16</span>        <span class="ws">"missing_cells_raw"</span>: raw[[<span class="ws">"teks_chat"</span>, <span class="ws">"label_intent"</span>]].isna().sum().to_dict(),    
+<span class="no">16</span>        <span class="ws">"missing_cells_raw"</span>: raw[[<span class="ws">"teks_chat"</span>, <span class="ws">"label_intent"</span>]].isna().sum().to_dict(),
 <span class="no">17</span>    }
 <span class="no">18</span>
 <span class="no">19</span>
@@ -1510,120 +1459,8 @@ belum diukur. Salah baca yang sudah diketahui menjadi bahan Fase 10, saat pemili
 <p><strong>Jadi apa:</strong> Pasangan train, validation, test, dan uji tambahan.</p>
 <p><strong>Terhubung ke:</strong></p><div class="mini-alur"><div class="mk-kolom"><a class="mini-kotak f2" data-kode="kode-pasangan" href="#t-pasangan"><span class="mk-nama">pasangan</span><code class="mk-kode">buat_teks_pasangan</code><span class="mk-letak">training/prethesis/ai_2_dataset_baru/nlu_target.ipynb sel 29:2</span></a></div><span class="mk-panah" aria-hidden="true">→</span><div class="mk-kolom"><span class="mini-kotak f2 ini"><span class="mk-nama">pembagian target</span><code class="mk-kode">_split_rows</code><span class="mk-letak">training/prethesis/ai_2_dataset_baru/nlu_target.ipynb sel 36:3</span></span></div><span class="mk-panah" aria-hidden="true">→</span><div class="mk-kolom"><span class="mk-kosong">awal</span></div></div></div>
 </template>
-<template id="kode-game-anotasi" data-untuk="model-2">
-<h2 class="pk-judul">Kode: membaca satu chat di game</h2>
-<p class="pk-tujuan">Model 1, Model 2, dan aturan nama untuk satu chat.</p>
-<p class="pk-letak"><strong>Letak:</strong> <code>backend/app/bot/nlu.py:311–338</code>, <code>backend/app/bot/nlu.py:200–228</code>, <code>backend/app/bot/nlu.py:284–308</code></p>
-<p><strong>Alur di kode:</strong></p><ul class="pk-alur"><li><code>anotasi_chat</code> dipanggil oleh <code>baca_chat_baru</code> (nlu.py:352), <code>baca_chat</code> (nlu.py:373)</li><li><code>NLUIndoBERT.target</code> dipanggil oleh <code>anotasi_chat</code> (nlu.py:330)</li><li><code>pemain_disebut</code> dipanggil oleh <code>anotasi_chat</code> (nlu.py:332)</li></ul>
-<p class="pk-file"><code>backend/app/bot/nlu.py</code>, baris 311–338</p><pre class="kode-asli" tabindex="0"><code><span class="no">311</span><span class="wc"># Persepsi: membaca satu chat dengan IndoBERT, Model 1 (intent) lalu Model 2 (target per pemain roster). Pesan neutral</span>
-<span class="no">312</span><span class="wc"># juga mendapat target neutral dari aturan nama (pemain_disebut); target dari kedua sumber digabung per pemain.</span>
-<span class="no">313</span><span class="wc"># Menerima nlu = NLUIndoBERT (atau pembungkus dengan intent/target yang sama); chat = {id, ronde, fase, waktu,</span>
-<span class="no">314</span><span class="wc">#   pengirim, teks}; riwayat = chat sebelumnya yang sudah beranotasi (12 terakhir menjadi konteks Model 2);</span>
-<span class="no">315</span><span class="wc">#   daftar_pemain = roster.</span>
-<span class="no">316</span><span class="wc"># Hasilnya chat yang sama + intent, conf_intent (0–1), dan target [{pemain, relasi, prob, sumber}].</span>
-<span class="no">317</span><span class="wc">#   sumber = ["indobert"], ["nama"], atau keduanya. Hanya relasi offend/defend yang menjadi bukti (relasi_chat);</span>
-<span class="no">318</span><span class="wc">#   target neutral menandai pemain yang diajak bicara (konteks "penanya").</span>
-<span class="no">319</span><span class="wc"># Dipanggil oleh baca_chat_baru (setiap chat baru di ingatan bot) dan baca_chat (pencatat NLU pertandingan).</span>
-<span class="no">320</span><span class="wc"># Alur: 1 Model 1: intent -&gt; 2 konteks 12 chat terakhir -&gt; 3 Model 2: target -&gt; 4 pesan neutral:</span>
-<span class="no">321</span><span class="wc">#       tambah target dari aturan nama</span>
-<span class="no">322</span><span class="wk">def</span> <span class="wf">anotasi_chat</span>(nlu, chat, riwayat, daftar_pemain):
-<span class="no">323</span>    intent, confidence = nlu.intent(chat[<span class="ws">"teks"</span>], daftar_pemain)
-<span class="no">324</span>    konteks = [{
-<span class="no">325</span>        <span class="ws">"pengirim"</span>: c[<span class="ws">"pengirim"</span>], <span class="ws">"teks_chat"</span>: c[<span class="ws">"teks"</span>], <span class="ws">"label_intent"</span>: c.get(<span class="ws">"intent"</span>) <span class="wk">or</span> <span class="ws">"neutral"</span>,
-<span class="no">326</span>        <span class="ws">"target"</span>: [{<span class="ws">"pemain"</span>: t[<span class="ws">"pemain"</span>], <span class="ws">"relasi"</span>: t[<span class="ws">"relasi"</span>]} <span class="wk">for</span> t <span class="wk">in</span> c.get(<span class="ws">"target"</span>, [])],
-<span class="no">327</span>    } <span class="wk">for</span> c <span class="wk">in</span> riwayat[-KONTEKS_MAKS:]]
-<span class="no">328</span>    sumber_model = getattr(nlu, <span class="ws">"sumber"</span>, <span class="ws">"indobert"</span>)  <span class="wc"># pembungkus NLU cadangan di backend menamai sumbernya sendiri</span>
-<span class="no">329</span>    target = [{**t, <span class="ws">"sumber"</span>: [sumber_model]}
-<span class="no">330</span>              <span class="wk">for</span> t <span class="wk">in</span> nlu.target(chat[<span class="ws">"pengirim"</span>], chat[<span class="ws">"teks"</span>], konteks, daftar_pemain, intent)]
-<span class="no">331</span>    <span class="wk">if</span> intent == <span class="ws">"neutral"</span>:
-<span class="no">332</span>        <span class="wk">for</span> nama <span class="wk">in</span> pemain_disebut(chat[<span class="ws">"teks"</span>], daftar_pemain, chat[<span class="ws">"pengirim"</span>], getattr(nlu, <span class="ws">"common_words"</span>, ())):
-<span class="no">333</span>            sama = next((t <span class="wk">for</span> t <span class="wk">in</span> target <span class="wk">if</span> t[<span class="ws">"pemain"</span>] == nama), <span class="wk">None</span>)
-<span class="no">334</span>            <span class="wk">if</span> sama <span class="wk">is</span> <span class="wk">None</span>:
-<span class="no">335</span>                target.append({<span class="ws">"pemain"</span>: nama, <span class="ws">"relasi"</span>: <span class="ws">"neutral"</span>, <span class="ws">"prob"</span>: <span class="wk">None</span>, <span class="ws">"sumber"</span>: [<span class="ws">"nama"</span>]})
-<span class="no">336</span>            <span class="wk">else</span>:
-<span class="no">337</span>                sama[<span class="ws">"sumber"</span>].append(<span class="ws">"nama"</span>)
-<span class="no">338</span>    <span class="wk">return</span> {**chat, <span class="ws">"intent"</span>: intent, <span class="ws">"conf_intent"</span>: confidence, <span class="ws">"target"</span>: target}</code></pre><p class="pk-file"><code>backend/app/bot/nlu.py</code>, baris 200–228</p><pre class="kode-asli" tabindex="0"><code><span class="no">200</span>    <span class="wc"># Model 2: relasi setiap pemain roster terhadap pesan ini: offend/defend (dituduh/dibela) atau neutral (diajak</span>
-<span class="no">201</span>    <span class="wc"># bicara atau dibicarakan). Sama dengan gabung_target di nlu_target: pesan neutral boleh tanpa target, dan aturan</span>
-<span class="no">202</span>    <span class="wc"># minimal satu target serta "tidak_diketahui" hanya untuk offend/defend.</span>
-<span class="no">203</span>    <span class="wc"># Alur: 1 satu teks pasangan per kandidat -&gt; 2 relasi tiap kandidat -&gt; 3.1 neutral: hanya relasi</span>
-<span class="no">204</span>    <span class="wc">#       neutral -&gt; 3.2 offend/defend: aturan minimal satu target, lalu tidak_diketahui</span>
-<span class="no">205</span>    <span class="wk">def</span> <span class="wf">target</span>(self, pengirim, teks, konteks, daftar_pemain, label_intent):
-<span class="no">206</span>        config = self.target_model.config
-<span class="no">207</span>        labels = [config.id2label[i] <span class="wk">for</span> i <span class="wk">in</span> range(len(config.id2label))]
-<span class="no">208</span>        <span class="wk">if</span> label_intent == <span class="ws">"neutral"</span> <span class="wk">and</span> <span class="ws">"neutral"</span> <span class="wk">not</span> <span class="wk">in</span> labels:
-<span class="no">209</span>            <span class="wk">return</span> []  <span class="wc"># model target lama belum mengenal relasi neutral</span>
-<span class="no">210</span>        texts = [buat_teks_pasangan(pengirim, teks, konteks, daftar_pemain, kandidat, self.common_words, label_intent)
-<span class="no">211</span>                 <span class="wk">for</span> kandidat <span class="wk">in</span> daftar_pemain]
-<span class="no">212</span>        probs = self._probabilitas(self.target_tokenizer, self.target_model, texts,
-<span class="no">213</span>                                   getattr(config, <span class="ws">"nlu_max_length"</span>, <span class="wn">512</span>))
-<span class="no">214</span>        hasil = []
-<span class="no">215</span>        <span class="wk">for</span> kandidat, baris <span class="wk">in</span> zip(daftar_pemain, probs):
-<span class="no">216</span>            relasi = labels[int(baris.argmax())]
-<span class="no">217</span>            <span class="wk">if</span> relasi != <span class="ws">"tidak_ada"</span>:
-<span class="no">218</span>                hasil.append({<span class="ws">"pemain"</span>: kandidat, <span class="ws">"relasi"</span>: relasi, <span class="ws">"prob"</span>: float(baris.max())})
-<span class="no">219</span>        <span class="wk">if</span> label_intent == <span class="ws">"neutral"</span>:
-<span class="no">220</span>            <span class="wc"># Target pesan neutral selalu berelasi neutral (aturan dataset nlu_target); tanpa target = untuk semua.</span>
-<span class="no">221</span>            <span class="wk">return</span> [t <span class="wk">for</span> t <span class="wk">in</span> hasil <span class="wk">if</span> t[<span class="ws">"relasi"</span>] == <span class="ws">"neutral"</span>]
-<span class="no">222</span>        <span class="wc"># Aturan minimal satu target (hanya offend/defend): sama dengan evaluasi di nlu_target.</span>
-<span class="no">223</span>        <span class="wk">if</span> <span class="wk">not</span> hasil <span class="wk">and</span> self.ambang &gt; <span class="wn">0</span> <span class="wk">and</span> label_intent <span class="wk">in</span> labels:
-<span class="no">224</span>            kolom = labels.index(label_intent)
-<span class="no">225</span>            terbaik = int(probs[:, kolom].argmax())
-<span class="no">226</span>            <span class="wk">if</span> probs[terbaik, kolom] &gt;= self.ambang:
-<span class="no">227</span>                hasil.append({<span class="ws">"pemain"</span>: daftar_pemain[terbaik], <span class="ws">"relasi"</span>: label_intent, <span class="ws">"prob"</span>: float(probs[terbaik, kolom])})
-<span class="no">228</span>        <span class="wk">return</span> hasil <span class="wk">or</span> [{<span class="ws">"pemain"</span>: <span class="ws">"tidak_diketahui"</span>, <span class="ws">"relasi"</span>: label_intent, <span class="ws">"prob"</span>: <span class="wk">None</span>}]</code></pre><p class="pk-file"><code>backend/app/bot/nlu.py</code>, baris 284–308</p><pre class="kode-asli" tabindex="0"><code><span class="no">284</span><span class="wc"># Aturan nama, sumber kedua target neutral: pemain roster yang disebut nama atau panggilannya di teks. Pencocokan sama</span>
-<span class="no">285</span><span class="wc"># dengan samarkan_nama: nama persis, atau panggilan/akhiran (_nama_cocok) yang cocok dengan tepat satu pemain; kata</span>
-<span class="no">286</span><span class="wc"># ganti, istilah game, dan kata umum (common_words) tidak pernah dianggap nama. Pengirim tidak dihitung.</span>
-<span class="no">287</span><span class="wc"># Menerima teks, daftar_pemain (roster), pengirim, common_words (pair_builder.json Model 2; kosong bila tidak ada).</span>
-<span class="no">288</span><span class="wc"># Hasilnya daftar nama pemain yang disebut, urut kemunculan pertama.</span>
-<span class="no">289</span><span class="wc"># Dipanggil oleh anotasi_chat (hanya untuk pesan neutral, jadi aturan ini tidak pernah membuat target offend/defend).</span>
-<span class="no">290</span><span class="wc"># Alur: 1 tiap kata: nama persis atau panggilan unik -&gt; 2 lewati kata ganti, istilah, kata umum,</span>
-<span class="no">291</span><span class="wc">#       dan pengirim -&gt; 3 nama unik sesuai urutan muncul</span>
-<span class="no">292</span><span class="wk">def</span> <span class="wf">pemain_disebut</span>(teks, daftar_pemain, pengirim, common_words):
-<span class="no">293</span>    lowered = {name.casefold(): name <span class="wk">for</span> name <span class="wk">in</span> daftar_pemain}
-<span class="no">294</span>    disebut = []
-<span class="no">295</span>    <span class="wk">for</span> word <span class="wk">in</span> re.findall(<span class="ws">r"\w+"</span>, teks):
-<span class="no">296</span>        key = word.casefold()
-<span class="no">297</span>        <span class="wk">if</span> key <span class="wk">in</span> lowered:
-<span class="no">298</span>            nama = lowered[key]
-<span class="no">299</span>        <span class="wk">elif</span> key <span class="wk">in</span> KATA_GANTI <span class="wk">or</span> key <span class="wk">in</span> ISTILAH_GAME <span class="wk">or</span> key <span class="wk">in</span> common_words:
-<span class="no">300</span>            <span class="wk">continue</span>
-<span class="no">301</span>        <span class="wk">else</span>:
-<span class="no">302</span>            matches = [name <span class="wk">for</span> name <span class="wk">in</span> daftar_pemain <span class="wk">if</span> _nama_cocok(word, name)]
-<span class="no">303</span>            <span class="wk">if</span> len(matches) != <span class="wn">1</span>:
-<span class="no">304</span>                <span class="wk">continue</span>
-<span class="no">305</span>            nama = matches[<span class="wn">0</span>]
-<span class="no">306</span>        <span class="wk">if</span> nama != pengirim <span class="wk">and</span> nama <span class="wk">not</span> <span class="wk">in</span> disebut:
-<span class="no">307</span>            disebut.append(nama)
-<span class="no">308</span>    <span class="wk">return</span> disebut</code></pre>
-<p class="sub-kartu">Penjelasan per blok</p><ol class="pk-blok"><li><span class="pk-baris">baris 322–338</span> Persepsi: membaca satu chat dengan IndoBERT, Model 1 (intent) lalu Model 2 (target per pemain roster). Pesan neutral juga mendapat target neutral dari aturan nama (pemain_disebut); target dari kedua sumber digabung per pemain.</li><li><span class="pk-baris">baris 205–219</span> Model 2: relasi setiap pemain roster terhadap pesan ini: offend/defend (dituduh/dibela) atau neutral (diajak bicara atau dibicarakan). Sama dengan gabung_target di nlu_target: pesan neutral boleh tanpa target, dan aturan minimal satu target serta &quot;tidak_diketahui&quot; hanya untuk offend/defend.</li><li><span class="pk-baris">baris 221</span> Target pesan neutral selalu berelasi neutral (aturan dataset nlu_target); tanpa target = untuk semua.</li><li><span class="pk-baris">baris 223–228</span> Aturan minimal satu target (hanya offend/defend): sama dengan evaluasi di nlu_target.</li><li><span class="pk-baris">baris 292–308</span> Aturan nama, sumber kedua target neutral: pemain roster yang disebut nama atau panggilannya di teks. Pencocokan sama dengan samarkan_nama: nama persis, atau panggilan/akhiran (_nama_cocok) yang cocok dengan tepat satu pemain; kata ganti, istilah game, dan kata umum (common_words) tidak pernah dianggap nama. Pengirim tidak dihitung.</li></ol>
-<div class="pk-ringkas"><p class="sub-kartu">Ringkasan alur</p>
-<p><span class="tahap-badge proses">PROSES</span> <span class="kecil">hitungan rumus, sistem fuzzy, urutan, atau ambang</span></p>
-<p><strong>Proses apa:</strong></p><ul><li>1 Model 1: intent</li><li>2 konteks 12 chat terakhir</li><li>3 Model 2: target</li><li>4 pesan neutral: tambah target dari aturan nama</li><li>1 satu teks pasangan per kandidat</li><li>2 relasi tiap kandidat</li><li>3.1 neutral: hanya relasi neutral</li><li>3.2 offend/defend: aturan minimal satu target, lalu tidak_diketahui</li></ul>
-<p><strong>Untuk apa:</strong> Memakai model hasil dataset ini pada chat pertandingan.</p>
-<p><strong>Jadi apa:</strong> Chat beranotasi intent, keyakinan, dan target.</p>
-<p><strong>Terhubung ke:</strong></p><div class="mini-alur"><div class="mk-kolom"><span class="mk-kosong">awal</span></div><span class="mk-panah" aria-hidden="true">→</span><div class="mk-kolom"><span class="mini-kotak f2 ini"><span class="mk-nama">anotasi chat</span><code class="mk-kode">anotasi_chat</code><span class="mk-letak">nlu.py:322</span></span></div><span class="mk-panah" aria-hidden="true">→</span><div class="mk-kolom"><a class="mini-kotak aksi" data-kode="kode-game-bukti" href="#model-1"><span class="mk-nama">bukti chat</span><code class="mk-kode">MIN_CONF_INTENT</code><span class="mk-letak">ingatan.py:281</span></a></div></div></div>
-</template>
-<template id="kode-game-bukti" data-untuk="model-1">
-<h2 class="pk-judul">Kode: chat menjadi bukti</h2>
-<p class="pk-tujuan">Hanya offend/defend yang cukup yakin menjadi bukti bot.</p>
-<p class="pk-letak"><strong>Letak:</strong> <code>backend/app/bot/ingatan.py:280–281</code>, <code>backend/app/bot/ingatan.py:328–333</code>, <code>backend/app/bot/fuzzy_controller.py:434–435</code></p>
-<p><strong>Alur di kode:</strong></p><ul class="pk-alur"><li><code>relasi_chat</code> dipanggil oleh <code>diserang_ronde_ini</code> (fuzzy_controller.py:1137), <code>_konteks_permainan</code> (ingatan.py:569), <code>hitung_bukti</code> (ingatan.py:654) dan 2 tempat lain</li></ul>
-<p class="pk-file"><code>backend/app/bot/ingatan.py</code>, baris 280–281</p><pre class="kode-asli" tabindex="0"><code><span class="no">280</span><span class="wc"># Keyakinan intent minimal agar chat terbaca jelas; offend/defend di bawahnya tidak menjadi bukti.</span>
-<span class="no">281</span>MIN_CONF_INTENT = <span class="wn">0.60</span></code></pre><p class="pk-file"><code>backend/app/bot/ingatan.py</code>, baris 328–333</p><pre class="kode-asli" tabindex="0"><code><span class="no">328</span><span class="wc"># Pasangan (pemain, relasi) dari chat yang cukup jelas untuk dijadikan bukti.</span>
-<span class="no">329</span><span class="wk">def</span> <span class="wf">relasi_chat</span>(chat, roster):
-<span class="no">330</span>    <span class="wk">if</span> chat.get(<span class="ws">"intent"</span>) <span class="wk">not</span> <span class="wk">in</span> {<span class="ws">"offend"</span>, <span class="ws">"defend"</span>} <span class="wk">or</span> (chat.get(<span class="ws">"conf_intent"</span>) <span class="wk">or</span> <span class="wn">0.0</span>) &lt; MIN_CONF_INTENT:
-<span class="no">331</span>        <span class="wk">return</span> []
-<span class="no">332</span>    <span class="wk">return</span> [(t[<span class="ws">"pemain"</span>], t[<span class="ws">"relasi"</span>]) <span class="wk">for</span> t <span class="wk">in</span> chat.get(<span class="ws">"target"</span>, [])
-<span class="no">333</span>            <span class="wk">if</span> t[<span class="ws">"pemain"</span>] <span class="wk">in</span> roster <span class="wk">and</span> t[<span class="ws">"relasi"</span>] <span class="wk">in</span> {<span class="ws">"offend"</span>, <span class="ws">"defend"</span>}]</code></pre><p class="pk-file"><code>backend/app/bot/fuzzy_controller.py</code>, baris 434–435</p><pre class="kode-asli" tabindex="0"><code><span class="no">434</span><span class="wc"># Intent tiap aksi chat, dipakai rencana_chat bila kandidat tidak membawa intent atau jenis.</span>
-<span class="no">435</span>INTENT_AKSI = {<span class="ws">"bela_diri"</span>: <span class="ws">"defend"</span>, <span class="ws">"jawab"</span>: <span class="ws">"neutral"</span>, <span class="ws">"bela_orang"</span>: <span class="ws">"defend"</span>, <span class="ws">"tuduh"</span>: <span class="ws">"offend"</span>, <span class="ws">"tanya_info"</span>: <span class="ws">"neutral"</span>}</code></pre>
-<p class="sub-kartu">Penjelasan per blok</p><ol class="pk-blok"><li><span class="pk-baris">baris 281</span> Keyakinan intent minimal agar chat terbaca jelas; offend/defend di bawahnya tidak menjadi bukti.</li><li><span class="pk-baris">baris 329–333</span> Pasangan (pemain, relasi) dari chat yang cukup jelas untuk dijadikan bukti.</li><li><span class="pk-baris">baris 435</span> Intent tiap aksi chat, dipakai rencana_chat bila kandidat tidak membawa intent atau jenis.</li></ol>
-<div class="pk-ringkas"><p class="sub-kartu">Ringkasan alur</p>
-<p><span class="tahap-badge output">OUTPUT</span> <span class="kecil">keluaran ke game, kalimat, atau dokumen</span></p>
-<p><strong>Proses apa:</strong></p><ul><li>Keyakinan intent minimal agar chat terbaca jelas; offend/defend di bawahnya tidak menjadi bukti.</li><li>Pasangan (pemain, relasi) dari chat yang cukup jelas untuk dijadikan bukti.</li><li>Intent tiap aksi chat, dipakai rencana_chat bila kandidat tidak membawa intent atau jenis.</li></ul>
-<p><strong>Untuk apa:</strong> Menentukan chat mana yang masuk hitungan bukti fuzzy.</p>
-<p><strong>Jadi apa:</strong> Pasangan (pemain, relasi) per chat.</p>
-<p><strong>Terhubung ke:</strong></p><div class="mini-alur"><div class="mk-kolom"><a class="mini-kotak f2" data-kode="kode-game-anotasi" href="#model-2"><span class="mk-nama">anotasi chat</span><code class="mk-kode">anotasi_chat</code><span class="mk-letak">nlu.py:322</span></a></div><span class="mk-panah" aria-hidden="true">→</span><div class="mk-kolom"><span class="mini-kotak aksi ini"><span class="mk-nama">bukti chat</span><code class="mk-kode">MIN_CONF_INTENT</code><span class="mk-letak">ingatan.py:281</span></span></div><span class="mk-panah" aria-hidden="true">→</span><div class="mk-kolom"><span class="mk-kosong">awal</span></div></div></div>
-</template>
+<template id="kode-game-anotasi" data-untuk="model-2"><p class="pk-judul" role="heading" aria-level="2">Kode: membaca satu chat di game</p><p>Sumber rilis a6e9b8c. Tautan membuka berkas yang sesuai dengan kode saat ini.</p><ul><li><a target="_blank" rel="noopener" href="https://github.com/Andysaputra1/GamesSilentTerror/blob/a6e9b8c/backend/app/bot/nlu.py">backend/app/bot/nlu.py</a></li></ul></template>
+<template id="kode-game-bukti" data-untuk="model-1"><p class="pk-judul" role="heading" aria-level="2">Kode: chat menjadi bukti</p><p>Sumber rilis a6e9b8c. Tautan membuka berkas yang sesuai dengan kode saat ini.</p><ul><li><a target="_blank" rel="noopener" href="https://github.com/Andysaputra1/GamesSilentTerror/blob/a6e9b8c/backend/app/bot/ingatan.py">backend/app/bot/ingatan.py</a></li><li><a target="_blank" rel="noopener" href="https://github.com/Andysaputra1/GamesSilentTerror/blob/a6e9b8c/backend/app/bot/fuzzy_controller.py">backend/app/bot/fuzzy_controller.py</a></li></ul></template>
 <div id="pohon-pop" role="tooltip" hidden></div>
 <div id="panel-kode" class="panel-kode" role="dialog" aria-modal="true" aria-labelledby="panel-kode-judul" hidden><div class="panel-isi"><button type="button" class="panel-tutup" aria-label="Tutup kode">×</button><button type="button" class="panel-kembali" hidden>← kembali</button><div class="panel-badan"></div></div></div>
 

@@ -4,8 +4,25 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "dist/frontend/browser",
-  "rewrites": [{ "source": "/((?!api/|socket\\.io/).*)", "destination": "/index.csr.html" }],
+  "rewrites": [
+    { "source": "/((?!api/|socket\\.io/|dokumen/).*)", "destination": "/index.csr.html" }
+  ],
   "headers": [
+    {
+      "source": "/dokumen/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        {
+          "key": "Content-Security-Policy",
+          "value": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/dokumentasi(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
     {
       "source": "/(.*)",
       "headers": [

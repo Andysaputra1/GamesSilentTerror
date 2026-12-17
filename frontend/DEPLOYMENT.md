@@ -16,8 +16,8 @@ browser to `BACKEND_URL` + `/panel`.
    - Build Command: `npm run build:vercel`
    - Output Directory: `dist/frontend/browser`
    - `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` headers for all pages.
-     Vercel sends HSTS itself. Content-Security-Policy is intentionally omitted: an incomplete policy could break
-     Google login (`accounts.google.com` scripts and iframes).
+     Vercel sends HSTS itself. Content-Security-Policy applies only to `/dokumen/` assets; game pages retain
+     their existing policy so Google login (`accounts.google.com` scripts and iframes) continues to work.
 4. Deploy, then make sure the project's Production Branch is `main`. Subsequent pushes to `main` automatically
    build and update the production deployment.
 
@@ -41,6 +41,23 @@ work. API requests fail because no backend is configured. Vercel does not create
 - Verify login, room creation/joining with two browsers, real-time chat, phase transitions, and reconnection after
   a connection loss. Two tabs in the same browser share one account, so test two accounts using separate browsers,
   profiles, or an incognito window.
+
+## Documentation URL
+
+`/dokumentasi` opens the document map; `/dokumentasi/kode-nlg` opens the NLG documentation directly.
+The alternate spelling `/dokuemntais` redirects to `/dokumentasi`. These routes require no login and are
+not linked from game menus. They continue working when the backend is offline. Hiding a menu link does not
+restrict access: these documents are public, with `noindex, nofollow` headers on Vercel.
+
+The canonical HTML files live in `backend/public/dokumen/`. After editing them, run `npm run docs:sync` from
+`frontend` and commit `public/dokumen/` and `src/app/features/documentation/documents.ts` along with the source.
+Start/build scripts also run the sync. When only the frontend directory is available, the script verifies the
+committed copies against `public/dokumen/manifest.json`. Checksums normalize Windows line endings.
+
+Documents are static assets under `/dokumen/`, excluded from the SPA rewrite and displayed in a sandboxed
+iframe. Links between documents use `.html` filenames. Vercel and the Express server send sandbox CSP headers
+for these assets, allow source-code links to open a separate tab, and revalidate their cache on each visit.
+Do not add `allow-same-origin` to the sandbox or put secrets in the published HTML.
 
 ## Local development
 

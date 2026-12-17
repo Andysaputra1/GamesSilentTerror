@@ -9,6 +9,18 @@ import { activeMatchGuard } from './core/active-match.service';
 
 export const routes: Routes = [
   { path: 'panel', component: PanelRedirect },
+  // Dibuka lewat URL saja; tidak ditautkan dari UI game dan tidak membutuhkan sesi pemain.
+  {
+    path: 'dokumentasi',
+    loadComponent: () =>
+      import('./features/documentation/documentation').then((module) => module.Documentation),
+  },
+  {
+    path: 'dokumentasi/:nama',
+    loadComponent: () =>
+      import('./features/documentation/documentation').then((module) => module.Documentation),
+  },
+  { path: 'dokuemntais', redirectTo: '/dokumentasi', pathMatch: 'full' },
   { path: '', redirectTo: '/login', pathMatch: 'full' },
   { path: 'login', component: Auth, canActivate: [activeMatchGuard, loginRedirectGuard] },
   { path: 'main', component: MainPage, canActivate: [authGuard, activeMatchGuard] },

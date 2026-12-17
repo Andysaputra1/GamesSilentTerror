@@ -15,30 +15,33 @@ the code still use the project's former name, Shadow Heist.
 
 ## Documentation map
 
-| File | Contents | Read when |
-| --- | --- | --- |
-| `README.md` (this file) | Overview, local setup, admin panel, containers, and data | Opening the repository for the first time |
-| [GAME_CONCEPT.md](GAME_CONCEPT.md) | Game rules, bot behavior, and role composition balance | Learning how to play or how bots behave |
-| [CODE_GUIDE.md](CODE_GUIDE.md) | Folder structure, layer boundaries, code style, bot and fuzzy logic changes, tests, and simulations | Changing the code |
-| [backend/README.md](backend/README.md) | Environment variables, panel settings, running the backend without Docker, and model SQL patterns | Configuring `.env`, keys, or models |
-| [backend/migrations/README.md](backend/migrations/README.md) | SQL migration list and how to add migrations | Changing database tables |
-| [backend/deployment/README.md](backend/deployment/README.md) | Routine backend updates on an Azure VM: backups, migrations, and builds | Updating production |
-| [backend/deployment/AZURE_SETUP.md](backend/deployment/AZURE_SETUP.md) | Initial Azure VM setup, DNS, Google OAuth, and Vercel | Setting up a new server |
-| [OLLAMA.md](OLLAMA.md) | Local Ollama and LLM endpoints for bot dialogue generation | Using your own LLM |
-| [ai-docker/README.md](ai-docker/README.md) | Exposing a laptop-hosted LLM to the VM through Cloudflare Tunnel | Letting the VM use your laptop's GPU |
-| [frontend/STYLING.md](frontend/STYLING.md) | Color tokens, fonts, and per-page CSS files | Changing the appearance |
-| [frontend/DEPLOYMENT.md](frontend/DEPLOYMENT.md) | Deploying the frontend to Vercel | Publishing the frontend |
-| [frontend/docker/README.md](frontend/docker/README.md) | Running a local frontend against the production backend | Working only on the frontend |
+| File                                                                   | Contents                                                                                            | Read when                                 |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `README.md` (this file)                                                | Overview, local setup, admin panel, containers, and data                                            | Opening the repository for the first time |
+| [GAME_CONCEPT.md](GAME_CONCEPT.md)                                     | Game rules, bot behavior, and role composition balance                                              | Learning how to play or how bots behave   |
+| [CODE_GUIDE.md](CODE_GUIDE.md)                                         | Folder structure, layer boundaries, code style, bot and fuzzy logic changes, tests, and simulations | Changing the code                         |
+| [backend/README.md](backend/README.md)                                 | Environment variables, panel settings, running the backend without Docker, and model SQL patterns   | Configuring `.env`, keys, or models       |
+| [backend/migrations/README.md](backend/migrations/README.md)           | SQL migration list and how to add migrations                                                        | Changing database tables                  |
+| [backend/deployment/README.md](backend/deployment/README.md)           | Routine backend updates on an Azure VM: backups, migrations, and builds                             | Updating production                       |
+| [backend/deployment/AZURE_SETUP.md](backend/deployment/AZURE_SETUP.md) | Initial Azure VM setup, DNS, Google OAuth, and Vercel                                               | Setting up a new server                   |
+| [OLLAMA.md](OLLAMA.md)                                                 | Local Ollama and LLM endpoints for bot dialogue generation                                          | Using your own LLM                        |
+| [ai-docker/README.md](ai-docker/README.md)                             | Exposing a laptop-hosted LLM to the VM through Cloudflare Tunnel                                    | Letting the VM use your laptop's GPU      |
+| [frontend/STYLING.md](frontend/STYLING.md)                             | Color tokens, fonts, and per-page CSS files                                                         | Changing the appearance                   |
+| [frontend/DEPLOYMENT.md](frontend/DEPLOYMENT.md)                       | Deploying the frontend to Vercel                                                                    | Publishing the frontend                   |
+| [frontend/docker/README.md](frontend/docker/README.md)                 | Running a local frontend against the production backend                                             | Working only on the frontend              |
 
-**Web documentation** is available in the administrator panel under **08 Dokumen** (files in
-`backend/public/dokumen/`). Start with **Peta Dokumen** (Documentation Map), which explains the contents and
+**Web documentation** opens directly at the frontend URL `/dokumentasi`, without login or a link in the game UI.
+Individual documents also open at `/dokumentasi/kode-nlg`, `/dokumentasi/kode-fuzzy`, and the other document names.
+It is also available in the administrator panel under **08 Dokumen**. Start with **Peta Dokumen** (Documentation Map), which explains the contents and
 suggested reading order: System Architecture, ERD, AI Process, Backend Flow Walkthrough, NLU Dataset, NLU
 Flowchart, NLU Intent Code, NLU Target Code, Fuzzy Logic Flowchart, Fuzzy Brain Walkthrough, How Bots Work,
 Fuzzy Logic Code, and NLG Code. Each document card identifies its source: **Training** (built from notebooks and
 datasets in the prethesis repository), **Backend** (built from game code), or **Panduan** (a guide summarizing
-other documents). The HTML files in this repository are copies of generated documents from
-`communicationfolder/<topic>-<date>/`, a local folder excluded from Git. Edit the source, regenerate the
-documents, and copy the output to `backend/public/dokumen/`.
+other documents). The maintained HTML source is `backend/public/dokumen/`. After editing it, run
+`npm --prefix frontend run docs:sync` and commit the generated `frontend/public/dokumen/` copies and document
+registry together with the source. The frontend serves these static copies independently of the backend.
+Older generation scripts in the local, Git-ignored `communicationfolder/` need to be checked against current
+code before reuse; they are not the source of truth for runtime behavior.
 
 **Thesis notebooks** live outside this repository in `../training/prethesis/ai_2_dataset_baru/`
 (`npc_fuzzy.ipynb`, `npc_nlg.ipynb`, and the NLU notebooks). The notebooks are for the research report only.
@@ -53,8 +56,10 @@ The source of bot logic is `backend/app/bot/`; see [CODE_GUIDE.md](CODE_GUIDE.md
   Only the room creator can manage bots and start the game.
 - Server-assigned random roles, a preparation screen, day → Tribunal → night rounds (no Tribunal in round 1)
   until a team wins, skills and cooldowns, voting, executions, nighttime team chat, and win conditions.
-- A post-match survey with questions managed through the panel. The default set contains ten formal research
-  questions from migration V12 ([V12 notes](backend/migrations/README.md#v12-notes)).
+- A post-match Google Form with the player's name, role, outcome, and room prefilled. Google Form answers
+  are collected outside the game; they are not imported into the administrator panel.
+- A four-tab case file (Panduan, Role, Updates, Riset), opened automatically on the first main-page visit
+  for each account in that browser.
 - An administrator panel at `/panel` with eight menus (see [Administrator panel](#administrator-panel)).
 
 Roles: **Hitman** (Hostage, Gag Order), **Spy** (Guard), **Stalker** (Peek), and **Civilian**. Detailed rules,
@@ -62,13 +67,13 @@ phase durations, and bot behavior are documented in [GAME_CONCEPT.md](GAME_CONCE
 
 ## System overview
 
-| Component | Technology | Location |
-| --- | --- | --- |
-| Frontend | Angular 21 | `frontend/` |
-| Backend | Python 3.11, FastAPI for HTTP, Socket.IO for chat | `backend/app/` |
-| Database | MySQL 8.4, database `shadow_heist` | `backend/migrations/` (schema) |
-| Bot brain | IndoBERT (chat interpretation), Mamdani fuzzy logic (21 systems), NLG (LLM or templates) | `backend/app/bot/` |
-| Gateway | Local Nginx (`proxy/nginx.conf`); Caddy on Azure | `proxy/`, `backend/deployment/` |
+| Component | Technology                                                                               | Location                        |
+| --------- | ---------------------------------------------------------------------------------------- | ------------------------------- |
+| Frontend  | Angular 21                                                                               | `frontend/`                     |
+| Backend   | Python 3.11, FastAPI for HTTP, Socket.IO for chat                                        | `backend/app/`                  |
+| Database  | MySQL 8.4, database `shadow_heist`                                                       | `backend/migrations/` (schema)  |
+| Bot brain | IndoBERT (chat interpretation), Mamdani fuzzy logic (21 systems), NLG (LLM or templates) | `backend/app/bot/`              |
+| Gateway   | Local Nginx (`proxy/nginx.conf`); Caddy on Azure                                         | `proxy/`, `backend/deployment/` |
 
 The backend is the source of truth. The match engine validates every action, vote, and chat message, including
 those from bots. If a bot brain fails, engine fallback actions fill in missing actions. Human chat is only
@@ -77,14 +82,13 @@ validated, stored, and broadcast; bots interpret it independently through IndoBE
 The bot brain has three stages. See [GAME_CONCEPT.md](GAME_CONCEPT.md#npc-bot-brain) for details and
 [CODE_GUIDE.md](CODE_GUIDE.md#bot-brain-in-code) for the corresponding code locations.
 
-| Stage | Purpose |
-| --- | --- |
-| NLU (IndoBERT, two models: intent and target) | Interprets chat as an intent (accuse, defend, or neutral) and identifies the target |
-| Reasoning (Mamdani fuzzy logic) | Selects accusations, defenses, votes, and night actions |
-| NLG (an LLM writer chain, then templates) | Turns plans into dialogue. Failed LLM routes are skipped; if no route is available, the bot uses templates |
+| Stage                                         | Purpose                                                                                                    |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| NLU (IndoBERT, two models: intent and target) | Interprets chat as an intent (accuse, defend, or neutral) and identifies the target                        |
+| Reasoning (Mamdani fuzzy logic)               | Selects accusations, defenses, votes, and night actions                                                    |
+| NLG (an LLM writer chain, then templates)     | Turns plans into dialogue. Failed LLM routes are skipped; if no route is available, the bot uses templates |
 
-All bots use the fuzzy brain. Previously archived methods are listed in
-[GAME_CONCEPT.md](GAME_CONCEPT.md#archived-methods).
+All bots use the fuzzy brain.
 
 ## Running locally
 
@@ -136,10 +140,10 @@ You do not need Python, Node.js, or MySQL installed on the host when running eve
 4. **Choose a Compose file.** Both are standalone files (not a base/override pair), with the same services, ports,
    and volumes. Do not run both at once, and use the same file for every subsequent command.
 
-   | File | Use case |
-   | --- | --- |
-   | `docker-compose.yml` | CPU, including MacBooks and machines without NVIDIA GPUs. Commands without `-f` use this file |
-   | `docker-compose.gpu.yml` | NVIDIA GPU. Add `-f docker-compose.gpu.yml` to every command |
+   | File                     | Use case                                                                                      |
+   | ------------------------ | --------------------------------------------------------------------------------------------- |
+   | `docker-compose.yml`     | CPU, including MacBooks and machines without NVIDIA GPUs. Commands without `-f` use this file |
+   | `docker-compose.gpu.yml` | NVIDIA GPU. Add `-f docker-compose.gpu.yml` to every command                                  |
 
 5. **Start the stack** using one of the modes below: [A. Local Ollama](#a-local-llm-through-ollama) or
    [B. OpenRouter](#b-llm-through-openrouter-without-ollama).
@@ -208,16 +212,16 @@ default is `qwen/qwen3-14b`. The production model is documented in
 
 ### Local addresses
 
-| Destination | Address |
-| --- | --- |
-| Application | http://localhost:4200 |
-| Administrator panel | http://localhost:8000/panel |
-| Backend status (database, provider, model) | http://localhost:8000/app-status |
-| Database and migration readiness, IndoBERT status | http://localhost:8000/ready |
-| API documentation (local only; disabled in production) | http://localhost:8000/docs |
-| phpMyAdmin | http://localhost:8000/phpmyadmin/ |
-| MySQL from the host or a database client | `localhost:3307`, database `shadow_heist` |
-| Ollama from the host (mode A) | http://localhost:11435 |
+| Destination                                            | Address                                   |
+| ------------------------------------------------------ | ----------------------------------------- |
+| Application                                            | http://localhost:4200                     |
+| Administrator panel                                    | http://localhost:8000/panel               |
+| Backend status (database, provider, model)             | http://localhost:8000/app-status          |
+| Database and migration readiness, IndoBERT status      | http://localhost:8000/ready               |
+| API documentation (local only; disabled in production) | http://localhost:8000/docs                |
+| phpMyAdmin                                             | http://localhost:8000/phpmyadmin/         |
+| MySQL from the host or a database client               | `localhost:3307`, database `shadow_heist` |
+| Ollama from the host (mode A)                          | http://localhost:11435                    |
 
 Log in to phpMyAdmin with `MYSQL_USER` and `MYSQL_PASSWORD` from `.env`, not a game account. The backend and
 phpMyAdmin share port `8000` through the Nginx gateway; port `3307` is only for MySQL connections. Both ports are
@@ -235,8 +239,8 @@ the **Manajemen user** panel, or the CLI below.
    or **− Kurangi bot** (Remove Bot) to remove them individually. Bots let you try the game alone; without bots,
    prepare at least 4 accounts.
 4. The room owner clicks **Mulai Permainan** (Start Game); other members click **Masuk Permainan** (Enter Game).
-5. After the match, complete the survey, return to the lobby → leave the room → create a new room. Each room is
-   used for only one match.
+5. After the match, open the Google Form survey. Choose **Main lagi** (Play again) to return to the same
+   room's lobby, or leave and create/join another room. The host starts each new match.
 
 Use standard phase durations to try AI chat. Bot decisions or dialogue completed after a phase changes are
 discarded, so the short phases in fast mode can prevent many bot messages from appearing.
@@ -255,16 +259,24 @@ The panel is available at http://localhost:8000/panel and uses a separate admini
 above). Game accounts cannot sign in to the panel. Panel sessions last 8 hours and are invalidated when the
 panel password changes.
 
-| Menu | Contents |
-| --- | --- |
-| 01 Konfigurasi AI (AI Configuration) | Provider (`api` or `docker`), OpenRouter key source, custom LLM endpoint URL and token, local model |
-| 02 Checker | Per-room phase, composition, and live bot state; traces for each human message (validate → store → broadcast) and bot step (NLU, reasoning, dialogue writing), with a process flow showing the active stage, stage durations, and explicit errors (type, message, failed stage); an **Antrean** (Queue) box for the brain worker (1 thread) and writer workers (6 threads) shared across all rooms, plus panel simulation workers (1 reasoning thread, 2 writer threads) |
-| 03 Riwayat chat (Chat History) | MySQL chat archives with filters and CSV export, including IndoBERT intent, target, and interpretation context |
-| 04 Manajemen user (User Management) | Add users, edit display names or usernames, reset local account passwords, and delete accounts without deleting chat history |
-| 05 Otak NPC (NPC Brain) | Dialogue writer, writer chain order, OpenRouter model, custom endpoint LLM model, **Tes koneksi semua prioritas** (Test All Priority Connections) button, and IndoBERT NLU status |
-| 06 Survei (Survey) | Survey questions and ordering, respondent count, per-question answer charts, respondent list (latest submission per person), CSV exports per person or for all submissions, and response cleanup (details in [GAME_CONCEPT.md](GAME_CONCEPT.md#match-end-and-survey)) |
-| 07 Simulasi (Simulation) | Simulated matches with an administrator and 3–9 bots using the real brain: chat, an AI process flowchart highlighting each active stage, and the actual code for each stage |
-| 08 Dokumen (Documents) | System web documentation, starting with Peta Dokumen (see [Documentation map](#documentation-map)) |
+| Menu                                 | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 01 Konfigurasi AI (AI Configuration) | Provider (`api` or `docker`), OpenRouter key source, custom LLM endpoint URL and token, local model                                                                                                                                                                                                                                                                                                                                                                      |
+| 02 Checker                           | Per-room phase, composition, and live bot state; traces for each human message (validate → store → broadcast) and bot step (NLU, reasoning, dialogue writing), with a process flow showing the active stage, stage durations, and explicit errors (type, message, failed stage); an **Antrean** (Queue) box for the brain worker (1 thread) and writer workers (6 threads) shared across all rooms, plus panel simulation workers (1 reasoning thread, 2 writer threads) |
+| 03 Riwayat chat (Chat History)       | MySQL chat archives with filters and CSV export, including IndoBERT intent, target, and interpretation context                                                                                                                                                                                                                                                                                                                                                           |
+| 04 Manajemen user (User Management)  | Add users, edit display names or usernames, reset local account passwords, and delete accounts without deleting chat history                                                                                                                                                                                                                                                                                                                                             |
+| 05 Otak NPC (NPC Brain)              | Dialogue writer, writer chain order, OpenRouter model, custom endpoint LLM model, **Tes koneksi semua prioritas** (Test All Priority Connections) button, and IndoBERT NLU status                                                                                                                                                                                                                                                                                        |
+| 06 Survei (Survey)                   | Survey questions and ordering, respondent count, per-question answer charts, respondent list (latest submission per person), CSV exports per person or for all submissions, and response cleanup (details in [GAME_CONCEPT.md](GAME_CONCEPT.md#match-end-and-survey))                                                                                                                                                                                                    |
+| 07 Simulasi (Simulation)             | Simulated matches with an administrator and 3–9 bots using the real brain: chat, an AI process flowchart highlighting each active stage, and the actual code for each stage                                                                                                                                                                                                                                                                                              |
+| 08 Dokumen (Documents)               | System web documentation, starting with Peta Dokumen (see [Documentation map](#documentation-map))                                                                                                                                                                                                                                                                                                                                                                       |
+
+The **Survei** menu manages questions and responses stored by the backend survey API. The current player UI
+opens Google Forms, whose responses do not appear in these charts or CSV exports.
+
+**Checker history.** Checker shows 100 traces per page; use **Jejak lebih lama** to load older traces (this
+pauses automatic refresh). Activity is an in-memory feed with at most 200 entries returned per room, so it
+does not cover every historical event and is cleared on restart. Use **Riwayat chat** for persisted public
+chat. Nighttime team chat is held only in match memory and is not archived in Checker.
 
 **CSV exports.** Both survey and chat exports use UTF-8 with a BOM.
 
@@ -274,7 +286,7 @@ panel password changes.
   submission (one account in one match), including older submissions from repeat respondents. Columns are
   `created_at`, `match_id`, `room_code`, `username`, `display_name`, `role`, `team`, `outcome`, followed by one
   column for each question with answers, titled `code: question text` and ordered by panel position, and finally
-  `bots` (bots in that match, formatted as `name:method:persona` and separated by ` | `). Question values are
+  `bots` (bots in that match, formatted as `name:method:persona` and separated by `|`). Question values are
   numbers for scales or text for choices and free-text answers. Text starting with `=`, `+`, `-`, `@`, a tab, or
   CR is prefixed with `'` so spreadsheet applications do not execute it as a formula. Numbers remain numeric.
 - Chat history (`riwayat-chat.csv`) preserves message content exactly because it is used as an NLU dataset.
@@ -366,19 +378,19 @@ as source code. There is no `ng e2e` target yet. Test and build commands are in
 
 ## Troubleshooting
 
-| Symptom | What to check |
-| --- | --- |
-| Cannot connect to Docker | Make sure Docker Engine or Desktop is running; run `docker info` |
-| NVIDIA device or driver error | The GPU file is only for NVIDIA machines; on a Mac, use the CPU file or mode B |
-| Port already in use | Stop the other service using that port. Changing ports also requires updates to frontend URLs, CORS, and the proxy |
-| Login fails or the backend is not ready | Check `docker compose ps -a`, the `ai-engine` and `mysql` logs, and `/ready`. An existing database may be missing the latest migrations |
-| Bots are silent or their dialogue sounds rigid | Open **Otak NPC**: NLU must show IndoBERT, and at least one writer route must be available (or use `NPC_WRITER=templat`). Check `database_ready` in `/app-status` |
-| Bots respond slowly in large rooms | Open **Checker**: the process flow identifies slow stages, and the Antrean box shows jobs waiting for brain or writer threads. All rooms share these threads (see [Implementation limits](CODE_GUIDE.md#implementation-limits)) |
-| Cannot log in to the panel | Make sure `PANEL_PASSWORD_HASH` was generated with `setup_panel.py` and the backend has been recreated |
-| Room not found | The backend may have restarted, the invite code may be incorrect, or the room may have been idle too long (idle lobbies are removed after 1 hour; completed rooms after 30 minutes). Create a new room |
-| Chat too fast / too many attempts | Chat is limited to 1 message per 2 seconds and 5 per 20 seconds per player (rejected text returns to the input box); failed room joins are limited to 10 per account per minute; 10 incorrect passwords within 15 minutes temporarily block that account. Wait as instructed by the message |
-| Unexpected return to login with "Sesi berakhir" (Session expired) | The server rejected the stored token (account disabled, session revoked, or incorrect device time). Log in again |
-| Page reloads with "Akun berganti di tab lain" (Account changed in another tab) | Another tab in the same browser logged in with a different account. One browser uses one account; test two accounts using an incognito window or a separate browser profile |
+| Symptom                                                                        | What to check                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cannot connect to Docker                                                       | Make sure Docker Engine or Desktop is running; run `docker info`                                                                                                                                                                                                                            |
+| NVIDIA device or driver error                                                  | The GPU file is only for NVIDIA machines; on a Mac, use the CPU file or mode B                                                                                                                                                                                                              |
+| Port already in use                                                            | Stop the other service using that port. Changing ports also requires updates to frontend URLs, CORS, and the proxy                                                                                                                                                                          |
+| Login fails or the backend is not ready                                        | Check `docker compose ps -a`, the `ai-engine` and `mysql` logs, and `/ready`. An existing database may be missing the latest migrations                                                                                                                                                     |
+| Bots are silent or their dialogue sounds rigid                                 | Open **Otak NPC**: NLU must show IndoBERT, and at least one writer route must be available (or use `NPC_WRITER=templat`). Check `database_ready` in `/app-status`                                                                                                                           |
+| Bots respond slowly in large rooms                                             | Open **Checker**: the process flow identifies slow stages, and the Antrean box shows jobs waiting for brain or writer threads. All rooms share these threads (see [Implementation limits](CODE_GUIDE.md#implementation-limits))                                                             |
+| Cannot log in to the panel                                                     | Make sure `PANEL_PASSWORD_HASH` was generated with `setup_panel.py` and the backend has been recreated                                                                                                                                                                                      |
+| Room not found                                                                 | The backend may have restarted, the invite code may be incorrect, or the room may have been idle too long (idle lobbies are removed after 1 hour; completed rooms after 30 minutes). Create a new room                                                                                      |
+| Chat too fast / too many attempts                                              | Chat is limited to 1 message per 2 seconds and 5 per 20 seconds per player (rejected text returns to the input box); failed room joins are limited to 10 per account per minute; 10 incorrect passwords within 15 minutes temporarily block that account. Wait as instructed by the message |
+| Unexpected return to login with "Sesi berakhir" (Session expired)              | The server rejected the stored token (account disabled, session revoked, or incorrect device time). Log in again                                                                                                                                                                            |
+| Page reloads with "Akun berganti di tab lain" (Account changed in another tab) | Another tab in the same browser logged in with a different account. One browser uses one account; test two accounts using an incognito window or a separate browser profile                                                                                                                 |
 
 ## Security notes
 
