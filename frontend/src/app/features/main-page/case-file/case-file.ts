@@ -11,14 +11,20 @@ import {
   ViewChild,
 } from '@angular/core';
 import { RoleRevealCard } from '../../../core/role-reveal-card/role-reveal-card';
+import { STORAGE } from '../../../core/storage';
+import { CaseFileNotes } from './case-file-notes';
+import { VERSI_CATATAN } from './catatan';
 
-export type CaseFileTab = 'start' | 'phases' | 'roles' | 'status' | 'win';
+// Empat tab berkas, sama dengan empat pembatas binder di lobby.
+export type CaseFileTab = 'panduan' | 'roles' | 'updates' | 'riset';
+// Halaman di dalam tab Panduan, dibaca berurutan lewat kaki berkas.
+export type HalamanPanduan = 'start' | 'phases' | 'status' | 'win';
 
 // Sama dengan durasi .case-file-leave di case-file.css.
 const LEAVE_MS = 160;
 
-interface CaseFileTabOption {
-  id: CaseFileTab;
+interface PilihanTab<T> {
+  id: T;
   label: string;
 }
 
@@ -36,12 +42,13 @@ export const KOMPOSISI_PERAN: readonly {
   return { peserta, hitman, spy, stalker: 1, civilian: peserta - hitman - spy - 1 };
 });
 
-// CASE FILE: panduan lengkap dalam map kulit (Mulai, Alur ronde, Role, Status, Menang), dibaca per tab
-// atau berurutan lewat tombol Berikutnya. Dipakai di Main (lewat @defer) dan di room; induknya hanya
-// membuka dan memulihkan fokus.
+// CASE FILE (berkas meja): satu pop-up dengan empat tab, Panduan, Role, Updates, dan Riset, supaya pemain bisa
+// berpindah tanpa menutup dan membuka lagi. Panduan berisi empat halaman (Mulai, Alur ronde, Status, Menang) yang
+// dibaca berurutan lewat kaki berkas. Dipakai di room (pembatas binder) dan di Main (terbuka sendiri sesudah login
+// pertama, lewat @defer); induknya hanya membuka dan memulihkan fokus.
 @Component({
   selector: 'app-case-file',
-  imports: [RoleRevealCard],
+  imports: [RoleRevealCard, CaseFileNotes],
   templateUrl: './case-file.html',
   styleUrls: ['./case-file.css', './case-file-panels.css'],
 })
@@ -52,21 +59,32 @@ export class CaseFile {
   /** Jumlah peserta meja ini (dari room); baris komposisinya ditandai "Meja ini". */
   @Input() peserta?: number;
 
-  /** Halaman pertama yang dibuka, mis. 'roles' dari pembatas Role di Main. */
+  /** Tab pertama yang dibuka, mis. 'roles' dari pembatas Role di lobby. */
   @Input() set tabAwal(tab: CaseFileTab | undefined) {
-    if (tab) this.activeCaseTab = tab;
+    if (!tab) return;
+    this.activeCaseTab = tab;
+    if (tab === 'updates') this.tandaiCatatanDibaca();
   }
 
-  activeCaseTab: CaseFileTab = 'start';
+  activeCaseTab: CaseFileTab = 'panduan';
+  halaman: HalamanPanduan = 'start';
+  // Titik merah di tab Updates sampai catatan versi ini dibuka di perangkat ini.
+  adaCatatanBaru = false;
   readonly komposisi = KOMPOSISI_PERAN;
   // Sedang memainkan animasi tutup; `closed` baru dipancarkan sesudahnya. animate.leave tidak bisa
   // dipakai di sini karena yang dilepas Main adalah komponen ini, bukan elemen di dalamnya.
   leaving = false;
 
-  readonly caseFileTabs: readonly CaseFileTabOption[] = [
+  readonly caseFileTabs: readonly PilihanTab<CaseFileTab>[] = [
+    { id: 'panduan', label: 'Panduan' },
+    { id: 'roles', label: 'Role' },
+    { id: 'updates', label: 'Updates' },
+    { id: 'riset', label: 'Riset' },
+  ];
+
+  readonly halamanPanduan: readonly PilihanTab<HalamanPanduan>[] = [
     { id: 'start', label: 'Mulai' },
     { id: 'phases', label: 'Alur ronde' },
-    { id: 'roles', label: 'Role' },
     { id: 'status', label: 'Status' },
     { id: 'win', label: 'Menang' },
   ];
@@ -81,7 +99,12 @@ export class CaseFile {
     queueMicrotask(() => button.nativeElement.focus());
   }
 
-  constructor(@Inject(PLATFORM_ID) private readonly platformId: object) {}
+  constructor(@Inject(PLATFORM_ID) private readonly platformId: object) {
+    if (!isPlatformBrowser(platformId)) return;
+    try {
+      this.adaCatatanBaru = localStorage.getItem(STORAGE.notesSeen) !== VERSI_CATATAN;
+    } catch {}
+  }
 
   close(): void {
     if (this.leaving) return;
@@ -89,21 +112,41 @@ export class CaseFile {
     setTimeout(() => this.closed.emit(), LEAVE_MS);
   }
 
-  // Halaman baru selalu dibaca dari atas, baik lewat tab maupun tombol Sebelumnya/Berikutnya.
+  // Tab atau halaman baru selalu dibaca dari atas. Panduan dibuka lagi di halaman terakhir yang dibaca.
   selectCaseTab(tab: CaseFileTab): void {
     if (tab === this.activeCaseTab) return;
     this.activeCaseTab = tab;
-    this.caseFileBody?.nativeElement.scrollTo?.({ top: 0 });
+    if (tab === 'updates') this.tandaiCatatanDibaca();
+    this.gulirKeAtas();
   }
 
-  get indeksTab(): number {
-    return this.caseFileTabs.findIndex((tab) => tab.id === this.activeCaseTab);
+  pilihHalaman(halaman: HalamanPanduan): void {
+    if (halaman === this.halaman) return;
+    this.halaman = halaman;
+    this.gulirKeAtas();
+  }
+
+  get indeksHalaman(): number {
+    return this.halamanPanduan.findIndex((halaman) => halaman.id === this.halaman);
   }
 
   // Tombol Sebelumnya/Berikutnya di kaki berkas: membaca panduan berurutan seperti buku.
-  geserTab(langkah: number): void {
-    const tujuan = this.caseFileTabs[this.indeksTab + langkah];
-    if (tujuan) this.selectCaseTab(tujuan.id);
+  geserHalaman(langkah: number): void {
+    const tujuan = this.halamanPanduan[this.indeksHalaman + langkah];
+    if (tujuan) this.pilihHalaman(tujuan.id);
+  }
+
+  private gulirKeAtas(): void {
+    this.caseFileBody?.nativeElement.scrollTo?.({ top: 0 });
+  }
+
+  // Updates yang sudah dibuka dianggap terbaca untuk versi catatan ini (pembatas lobby membaca kunci yang sama).
+  private tandaiCatatanDibaca(): void {
+    this.adaCatatanBaru = false;
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      localStorage.setItem(STORAGE.notesSeen, VERSI_CATATAN);
+    } catch {}
   }
 
   @HostListener('document:keydown.escape', ['$event'])

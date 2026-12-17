@@ -67,31 +67,34 @@ describe('SurveyForm', () => {
     expect(fixture.nativeElement.querySelectorAll('.survey-question').length).toBe(2);
   });
 
-  it('selects one native rating, updates progress, and submits optional comments', async () => {
+  // Bintang memakai tombol role="radio": satu nilai terpilih (aria-checked), bintang menyala sampai nilai itu.
+  it('selects one star rating, updates progress, and submits optional comments', async () => {
     const { fixture, form } = create();
     await fixture.whenStable();
     const submit = vi
       .spyOn(TestBed.inject(GameService), 'submitSurvey')
       .mockReturnValue(of({ submitted: true, answers: 2 }));
     const page = fixture.nativeElement as HTMLElement;
-    const ratings = [...page.querySelectorAll<HTMLInputElement>('.rating-input')];
+    const ratings = [...page.querySelectorAll<HTMLButtonElement>('.scale [role="radio"]')];
     const button = page.querySelector<HTMLButtonElement>('.submit-survey')!;
 
     expect(ratings).toHaveLength(6);
-    expect(ratings.every((input) => input.type === 'radio')).toBe(true);
+    expect(ratings.every((rating) => rating.type === 'button')).toBe(true);
     expect(button.disabled).toBe(true);
     expect(form.progress).toBe(0);
-    expect(page.querySelectorAll('.question-answered')).toHaveLength(0);
+    expect(page.querySelectorAll('.scale .selected')).toHaveLength(0);
 
     ratings[4].click();
     fixture.detectChanges();
     expect(form.answers[1]?.value).toBe(5);
-    expect(ratings.filter((input) => input.checked)).toEqual([ratings[4]]);
+    expect(ratings.filter((rating) => rating.getAttribute('aria-checked') === 'true')).toEqual([
+      ratings[4],
+    ]);
+    expect(page.querySelectorAll('.scale .selected')).toHaveLength(5);
     expect(form.answeredCount).toBe(1);
     expect(form.requiredCount).toBe(1);
     expect(form.progress).toBe(100);
     expect(button.disabled).toBe(false);
-    expect(page.querySelectorAll('.question-answered')).toHaveLength(1);
 
     const comment = page.querySelector<HTMLTextAreaElement>('textarea')!;
     comment.value = 'Botnya seru, lanjutkan!';
@@ -147,7 +150,8 @@ describe('SurveyForm', () => {
     expect(form.complete).toBe(true);
   });
 
-  it('marks the form busy and freezes answers until the request finishes', () => {
+  // Selama permintaan berjalan, kirim kedua diabaikan dan tombol kirim terkunci dengan label "Mengirim…".
+  it('sends once and keeps the submit button busy until the request finishes', () => {
     const { fixture, form } = create();
     const response = new Subject<{ submitted: boolean; answers: number }>();
     const submit = vi.spyOn(TestBed.inject(GameService), 'submitSurvey').mockReturnValue(response);
@@ -159,21 +163,21 @@ describe('SurveyForm', () => {
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
 
-    const page = fixture.nativeElement as HTMLElement;
-    const inputs = [...page.querySelectorAll<HTMLInputElement>('input')];
+    const send = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.submit-survey',
+    )!;
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(page.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
-    expect(inputs.every((input) => input.matches(':disabled'))).toBe(true);
-    expect(page.querySelector('textarea')?.matches(':disabled')).toBe(true);
-    expect(page.querySelector<HTMLButtonElement>('.submit-survey')?.disabled).toBe(true);
+    expect(form.sending).toBe(true);
+    expect(send.disabled).toBe(true);
+    expect(send.textContent).toContain('Mengirim');
 
     response.next({ submitted: true, answers: 1 });
     response.complete();
     fixture.detectChanges();
     expect(done).toHaveBeenCalledTimes(1);
-    expect(page.querySelector('form')?.getAttribute('aria-busy')).toBe('false');
-    expect(inputs.every((input) => !input.matches(':disabled'))).toBe(true);
-    expect(page.querySelector('textarea')?.matches(':disabled')).toBe(false);
+    expect(form.sending).toBe(false);
+    expect(send.disabled).toBe(false);
+    expect(send.textContent).toContain('Kirim kuesioner');
   });
 
   // 409 = sudah dikirim dari tab lain: dianggap selesai; galat lain tampil dan boleh dicoba lagi.

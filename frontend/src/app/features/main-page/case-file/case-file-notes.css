@@ -1,0 +1,42 @@
+/* Tab Updates dan Riset di berkas meja: judul seperti .case-file-intro, catatan bertanggal dengan tulisan tangan. */
+:host {
+  display: block;
+  max-width: 64ch;
+}
+
+.notes-intro {
+  margin: 0 0 14px;
+  color: var(--cf-label);
+  font: 700 clamp(18px, 1.8vw, 22px) / 1.25 var(--home-serif);
+}
+
+.catatan {
+  font: clamp(17px, 1.6vw, 19px) / 1.4 var(--font-hand);
+}
+
+.catatan h3 {
+  margin: 16px 0 6px;
+  color: #8c3f2b;
+  font: 700 13px/1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.catatan h3:first-child {
+  margin-top: 0;
+}
+
+.catatan p {
+  margin: 0 0 6px;
+}
+
+.catatan ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.catatan b {
+  color: #5a2f18;
+}

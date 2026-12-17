@@ -24,7 +24,8 @@
 .side-panel .tribunal-vote-progress {
   text-align: center;
 }
-/* Tidak ada langkah untukmu di fase ini (mis. Civilian saat malam): kertas kosong tidak ditampilkan. */
-.side-panel .action-panel:not(:has(button, .tribunal-extra)) {
+/* Semua ukuran layar: tidak ada langkah untukmu di fase ini (mis. Civilian saat malam), jadi kertas kosong tidak
+   ditampilkan. Di HP dan tablet papan tersangka lalu memakai tinggi yang tersisa. */
+.action-panel:not(:has(button, .tribunal-extra)) {
   display: none;
 }

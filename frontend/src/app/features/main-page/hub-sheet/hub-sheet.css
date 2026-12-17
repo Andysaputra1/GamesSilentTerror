@@ -217,38 +217,6 @@ label.setelan__baris {
   font: 15px/1.35 var(--font-hand);
 }
 
-/* ---------- Updates dan Riset ---------- */
-.catatan {
-  font: 17px/1.4 var(--font-hand);
-}
-
-.catatan h3 {
-  margin: 14px 0 4px;
-  color: #8c3f2b;
-  font: 700 13px/1.2 var(--font-body);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.catatan h3:first-child {
-  margin-top: 0;
-}
-
-.catatan p {
-  margin: 0 0 6px;
-}
-
-.catatan ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 1.1em;
-}
-
-.catatan b {
-  color: #5a2f18;
-}
-
 .hub-sheet__close:focus-visible,
 .setelan__saklar:focus-visible,
 .setelan__pilihan input:focus-visible + span,

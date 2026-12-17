@@ -5,10 +5,14 @@ import {
   ChangeDetectorRef,
   Component,
   DestroyRef,
+  effect,
   Inject,
+  inject,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
+  signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
@@ -16,10 +20,12 @@ import { finalize, firstValueFrom } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AssetPreloader, MAIN_PAGE_IMAGES } from '../../core/asset-preloader';
+import { BootLoader } from '../../core/boot-loader';
+import { StatusUndanganLayarPenuh } from '../../core/fullscreen-invite';
 import { ProfileMenu } from '../../core/profile-menu';
 import { RoleRevealCard } from '../../core/role-reveal-card/role-reveal-card';
-import { HubSheet } from './hub-sheet/hub-sheet';
-import { JenisLembar } from './hub-sheet/catatan';
+import { CaseFile } from './case-file/case-file';
+import { HubSheet, type JenisLembar } from './hub-sheet/hub-sheet';
 import { PengaturanService } from '../../core/pengaturan';
 import { Room, RoomService } from '../../core/room.service';
 import { SessionService } from '../../core/session.service';
@@ -43,14 +49,28 @@ interface RoleCardPreview {
 // Skin pemain sendiri dipilih di lemari skin halaman room, bukan di sini.
 @Component({
   selector: 'app-main-page',
-  imports: [RouterLink, ProfileMenu, RoleRevealCard, FormsModule, SurveyReminder, HubSheet],
+  imports: [
+    RouterLink,
+    ProfileMenu,
+    RoleRevealCard,
+    FormsModule,
+    SurveyReminder,
+    HubSheet,
+    CaseFile,
+  ],
   templateUrl: './main-page.html',
   styleUrls: ['./main-page.css', './main-page-responsive.css', './main-page-hub.css'],
 })
 export class MainPage implements OnInit, OnDestroy {
   username = 'guest';
-  // Lembar Pengaturan yang terbuka; null = tidak ada. Panduan, Role, Updates, dan Riset ada di lobby.
+  // Lembar Pengaturan yang terbuka; null = tidak ada. Panduan, Role, Updates, dan Riset ada di berkas meja (lobby).
   lembar: JenisLembar | null = null;
+  // Berkas meja terbuka sendiri sekali per akun di perangkat ini, sesudah login pertama. Menunggu layar loading
+  // memudar dan undangan layar penuh dijawab, supaya tidak bertumpuk dengan pop-up itu.
+  readonly perluBerkasPertama = signal(false);
+  readonly berkasTerbuka = signal(false);
+  private readonly bootLoader = inject(BootLoader);
+  private readonly undanganLayarPenuh = inject(StatusUndanganLayarPenuh);
   menyiapkanSolo = false;
 
   // Status form buat dan gabung room.
@@ -101,6 +121,15 @@ export class MainPage implements OnInit, OnDestroy {
     // Setelah render pertama di browser: unduh + decode skin, kartu, dan aset Main.
     // Tidak dijalankan saat SSR dan tidak menahan render.
     afterNextRender(() => void preloader.preload(MAIN_PAGE_IMAGES));
+    effect(() => {
+      if (
+        this.perluBerkasPertama() &&
+        this.bootLoader.done() &&
+        this.undanganLayarPenuh.selesai()
+      ) {
+        untracked(() => this.bukaBerkasPertama());
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -109,6 +138,9 @@ export class MainPage implements OnInit, OnDestroy {
       const storedUser = localStorage.getItem(STORAGE.user);
       const user = storedUser ? (JSON.parse(storedUser) as { username?: string }) : null;
       this.username = user?.username || this.username;
+    } catch {}
+    try {
+      this.perluBerkasPertama.set(!localStorage.getItem(this.kunciBerkasPertama));
     } catch {}
     // Pesan titipan, mis. akun berganti di tab lain sebelum halaman ini dimuat ulang.
     this.error = ambilPemberitahuan();
@@ -161,6 +193,23 @@ export class MainPage implements OnInit, OnDestroy {
     if (!this.roleDeckShuffleTimer) return;
     clearInterval(this.roleDeckShuffleTimer);
     this.roleDeckShuffleTimer = undefined;
+  }
+
+  private get kunciBerkasPertama(): string {
+    return `${STORAGE.guideShown}:${this.username}`;
+  }
+
+  // Dicatat begitu terbuka: menutup halaman sebelum membaca tidak membuat berkas muncul lagi di kunjungan berikutnya.
+  private bukaBerkasPertama(): void {
+    this.perluBerkasPertama.set(false);
+    try {
+      localStorage.setItem(this.kunciBerkasPertama, '1');
+    } catch {}
+    this.berkasTerbuka.set(true);
+  }
+
+  tutupBerkas(): void {
+    this.berkasTerbuka.set(false);
   }
 
   // Buka lembar hub (di halaman ini: Pengaturan dari tombol roda gigi).

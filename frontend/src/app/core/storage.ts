@@ -21,6 +21,8 @@ export const STORAGE = {
   settings: 'shadow_heist_settings',
   // localStorage: versi catatan "Updates" terakhir yang sudah dibuka di perangkat ini.
   notesSeen: 'shadow_heist_notes_seen',
+  // localStorage: berkas meja sudah terbuka sendiri sesudah login pertama, per akun (kunci + ':' + username).
+  guideShown: 'shadow_heist_guide_shown',
 } as const;
 
 // Header Bearer untuk API backend; bawaannya token sesi yang sedang tersimpan.

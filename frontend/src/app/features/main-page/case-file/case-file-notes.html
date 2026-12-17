@@ -1,0 +1,57 @@
+<!-- Tab Updates dan Riset di berkas meja (dulu lembar terpisah di lobby). -->
+@if (jenis === 'updates') {
+  <p class="notes-intro">Catatan meja terbaru</p>
+  <div class="catatan">
+    <h3>11 Des 2026</h3>
+    <ul>
+      <li>
+        Tombol <b>Main lagi</b> di layar hasil: main lagi di ruang yang sama, dengan pemain dan bot
+        yang sama.
+      </li>
+      <li>
+        Panduan, Role, Updates, dan Riset jadi satu berkas dengan empat tab. Buka dari pembatas
+        binder lobby. Berkas ini juga terbuka sendiri saat pertama kali login.
+      </li>
+      <li>Halaman utama punya tombol <b>Pengaturan</b> dan pilihan <b>main dengan 5 bot</b>.</li>
+      <li>
+        Di layar lebar, tombol vote dan aksi pindah ke kolom kiri di bawah kartu role. Kertas aksi
+        kosong tidak muncul lagi saat kamu tidak punya langkah di fase itu.
+      </li>
+    </ul>
+    <h3>10 Des 2026</h3>
+    <ul>
+      <li>
+        Tribunal punya pilihan <b>Skip</b>. Tidak ada eksekusi bila Skip terbanyak, suara seri, atau
+        tersangka teratas hanya mendapat 1 suara.
+      </li>
+      <li>Pemain yang sudah mati bisa melihat role semua pemain.</li>
+      <li>Gelembung mengetik muncul saat seseorang sedang menulis chat.</li>
+      <li>
+        Persiapan paling cepat 20 detik. Begitu semua pemain menekan Siap, ronde mulai dalam 3
+        detik.
+      </li>
+    </ul>
+    <h3>9 Des 2026</h3>
+    <ul>
+      <li>Begitu semua pemain hidup sepakat, Tribunal melompat ke 5 detik terakhir.</li>
+    </ul>
+  </div>
+} @else {
+  <p class="notes-intro">Kamu sedang membantu penelitian</p>
+  <div class="catatan">
+    <p>
+      Silent Terror dibuat untuk penelitian skripsi tentang bot AI dalam permainan social deduction.
+      Meja bisa berisi bot yang dijalankan AI.
+    </p>
+    <h3>Yang dicatat</h3>
+    <ul>
+      <li>Pesan chat selama pertandingan.</li>
+      <li>Jalannya dan hasil pertandingan: role, tim, menang atau kalah.</li>
+      <li>Jawaban kuesioner setelah pertandingan.</li>
+    </ul>
+    <h3>Siapa yang melihat</h3>
+    <p>Hanya tim peneliti, lewat panel admin.</p>
+    <h3>Ada pertanyaan?</h3>
+    <p>Hubungi tim peneliti: Andy, Janice, atau Kimberly.</p>
+  </div>
+}

@@ -13,12 +13,12 @@ import {
   ViewChild,
 } from '@angular/core';
 import { PengaturanService, UkuranChat } from '../../../core/pengaturan';
-import { JenisLembar } from './catatan';
 
-export type { JenisLembar } from './catatan';
+// Jenis lembar yang bisa dibuka. Updates dan Riset pindah ke berkas meja (case-file) sebagai tab.
+export type JenisLembar = 'pengaturan';
 
-// LEMBAR HUB: satu dialog kertas untuk Pengaturan (Main) serta Updates dan Riset (lobby). Memakai <dialog> bawaan
-// (showModal): fokus terkunci di dalam, Esc menutup, dan halaman di belakangnya tidak bisa diklik.
+// LEMBAR HUB: dialog kertas untuk Pengaturan di Main. Memakai <dialog> bawaan (showModal): fokus terkunci di dalam,
+// Esc menutup, dan halaman di belakangnya tidak bisa diklik.
 @Component({
   selector: 'app-hub-sheet',
   templateUrl: './hub-sheet.html',

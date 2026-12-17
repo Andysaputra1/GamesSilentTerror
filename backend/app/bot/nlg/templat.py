@@ -13,10 +13,10 @@ from difflib import SequenceMatcher
 MIRIP_MAKS = 0.75
 
 PERSONA = {
-    "santai": {"deskripsi": "santai dan ramah, memakai aku/kamu, sesekali 'sih', 'deh', atau 'nih'",
+    "santai": {"deskripsi": "santai dan ramah",
                "aku": "aku", "kamu": "kamu"},
-    "gaul": {"deskripsi": "gaul ala anak Jakarta, memakai gw/lu, kalimat pendek", "aku": "gw", "kamu": "lu"},
-    "kalem": {"deskripsi": "tenang dan sopan, kalimat lengkap, memakai saya/kamu", "aku": "saya", "kamu": "kamu"},
+    "gaul": {"deskripsi": "ceplas-ceplos, heboh, agak nyolot", "aku": "gw", "kamu": "lu"},
+    "kalem": {"deskripsi": "irit ngomong, tetap ngetik santai", "aku": "saya", "kamu": "kamu"},
 }
 
 # Persona bergiliran untuk bot dalam satu room; tanpa daftar, persona tetap dari hash nama.

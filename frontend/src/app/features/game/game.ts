@@ -19,7 +19,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { filter, finalize, first, fromEvent } from 'rxjs';
+import { filter, finalize, fromEvent, take } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import {
   GameMessage,
@@ -1049,11 +1049,13 @@ export class Game implements OnInit, OnDestroy {
       // Browser privacy settings can disable session storage; still honor the requested immediate redirect.
     }
     // Halaman dibuka langsung pada pertandingan yang sudah selesai: hitungan baru mulai sesudah layar
-    // loading hilang, supaya pemain tetap mendapat sepuluh detik penuh melihat hasilnya.
+    // loading hilang, supaya pemain tetap mendapat sepuluh detik penuh melihat hasilnya. take(1), bukan
+    // first(): bila halaman ditutup sebelum loading selesai, toObservable selesai tanpa nilai dan first()
+    // akan melempar EmptyError.
     if (this.bootLoader.done()) this.mulaiHitungMundur();
     else
       toObservable(this.bootLoader.done, { injector: this.injector })
-        .pipe(filter(Boolean), first(), takeUntilDestroyed(this.destroyRef))
+        .pipe(filter(Boolean), take(1), takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.mulaiHitungMundur());
   }
 
