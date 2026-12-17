@@ -44,7 +44,9 @@ work. API requests fail because no backend is configured. Vercel does not create
 
 ## Documentation URL
 
-`/dokumentasi` opens the document map; `/dokumentasi/kode-nlg` opens the NLG documentation directly.
+`/dokumentasi` opens a catalog with one card per document, grouped like the panel's document menu.
+No document is loaded until a card is selected. The reader has a **Semua dokumen** link back to the catalog;
+`/dokumentasi/kode-nlg` opens the NLG documentation directly.
 The alternate spelling `/dokuemntais` redirects to `/dokumentasi`. These routes require no login and are
 not linked from game menus. They continue working when the backend is offline. Hiding a menu link does not
 restrict access: these documents are public, with `noindex, nofollow` headers on Vercel.

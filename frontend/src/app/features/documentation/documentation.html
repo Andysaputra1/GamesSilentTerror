@@ -1,0 +1,47 @@
+@if (isCatalog()) {
+  <main class="catalog">
+    <header class="catalog-header">
+      <p class="eyebrow">SILENT TERROR · DOKUMENTASI</p>
+      <div class="heading-row">
+        <h1>Dokumen sistem</h1>
+        <span class="count">{{ count }} dokumen</span>
+      </div>
+      <p>Pilih kartu untuk membuka dokumen yang ingin kamu baca.</p>
+    </header>
+
+    @for (group of groups; track group.title; let i = $index) {
+      <section class="document-group" [attr.aria-labelledby]="'group-' + i">
+        <h2 [id]="'group-' + i">{{ i + 1 }}. {{ group.title }}</h2>
+        <p>{{ group.description }}</p>
+        <div class="document-grid">
+          @for (item of group.documents; track item.name) {
+            <a class="document-card" [routerLink]="['/dokumentasi', item.name]">
+              <span class="source" [attr.data-source]="item.source">{{ item.source }}</span>
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.description }}</p>
+              <span class="open-document">Buka dokumen <span aria-hidden="true">→</span></span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+  </main>
+} @else if (source(); as documentSource) {
+  <section class="reader" aria-label="Pembaca dokumen">
+    <header class="reader-toolbar">
+      <a routerLink="/dokumentasi"><span aria-hidden="true">←</span> Semua dokumen</a>
+      <span>Dokumentasi Silent Terror</span>
+    </header>
+    <iframe
+      [src]="documentSource"
+      [title]="document()?.title ?? 'Dokumentasi Silent Terror'"
+      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      referrerpolicy="strict-origin-when-cross-origin"
+    ></iframe>
+  </section>
+} @else {
+  <main class="catalog">
+    <h1>Dokumen tidak ditemukan</h1>
+    <a class="back-link" routerLink="/dokumentasi">Kembali ke daftar dokumen</a>
+  </main>
+}

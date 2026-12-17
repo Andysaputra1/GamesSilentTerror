@@ -3,8 +3,8 @@
     {
       "name": "arsitektur",
       "title": "Arsitektur Sistem Silent Terror",
-      "sourceSha256": "94b1fced54388a8a111e49cbd971b2d3ce28d623ecd1f36f3fcef425b9c2b774",
-      "sha256": "3d7aaec0a113470d916383fc5dea1dbcadfef544038e37fa7410e241f0c15528"
+      "sourceSha256": "b7ad8dea97a221d94298aa18e470feb6b4ed0cf6ee133748609ad4ccbe0c4ee7",
+      "sha256": "b4b504c402c71e381e1ed5938390b93aa02bce2ba8cfa42994b0a0c184056255"
     },
     {
       "name": "bedah-alur",
@@ -75,8 +75,8 @@
     {
       "name": "peta-dokumen",
       "title": "Peta Dokumen",
-      "sourceSha256": "df2bf77ec18b3884103e5929bcf99f93cbd0c3f158c8b792fe6dd41f9e46994b",
-      "sha256": "4bc63db2358a642190fc4768a68af94caf1afa4faa53730a9706a595f278d9f7"
+      "sourceSha256": "303301b31b3222dc636d16e3ebfd1ee7119535cf68df62f2d3d6cdd7ed805620",
+      "sha256": "cf59e5c1b42cd7fe7096e2f1bedac0bd2c8aeed1d8ee52db53a90f00ed26f41b"
     },
     {
       "name": "proses-ai",

@@ -31,6 +31,7 @@ the code still use the project's former name, Shadow Heist.
 | [frontend/docker/README.md](frontend/docker/README.md)                 | Running a local frontend against the production backend                                             | Working only on the frontend              |
 
 **Web documentation** opens directly at the frontend URL `/dokumentasi`, without login or a link in the game UI.
+The landing page shows one card per document; select a card to open its contents and use **Semua dokumen** to return.
 Individual documents also open at `/dokumentasi/kode-nlg`, `/dokumentasi/kode-fuzzy`, and the other document names.
 It is also available in the administrator panel under **08 Dokumen**. Start with **Peta Dokumen** (Documentation Map), which explains the contents and
 suggested reading order: System Architecture, ERD, AI Process, Backend Flow Walkthrough, NLU Dataset, NLU
